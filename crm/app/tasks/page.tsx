@@ -497,7 +497,6 @@ const [openActionsTaskId, setOpenActionsTaskId] =
     useState<string | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
-
   const [form, setForm] =
     useState<TaskForm>(EMPTY_FORM);
   const [walkInMode, setWalkInMode] = useState(false);
@@ -1980,7 +1979,7 @@ const isSalesperson =
     await updateTaskStatus(task, "completed");
   };
 
-  const runBulkAction = async (action: "assign" | "reschedule" | "priority") => {
+  const runBulkAction = async (action: "assign" | "reschedule" | "priority" | "intake") => {
     const selected = filteredTasks.filter((task) => selectedTaskIds.includes(task.id));
     if (!selected.length) { setError("Select at least one task first."); return; }
     let patch: Record<string, unknown> = {};
@@ -2003,12 +2002,49 @@ const isSalesperson =
         if (Number.isNaN(parsed.getTime())) { setError("Enter a valid date and time, for example 2026-11-20 14:30."); return; }
         patch = { due_at: parsed.toISOString() };
       } else patch = { due_at: null };
-    } else {
+    } else if (action === "priority") {
       const priority = window.prompt("Set priority: high, medium or low.", "medium");
       if (priority === null) return;
       const normalized = priority.trim().toLowerCase();
       if (!TASK_PRIORITIES.includes(normalized as TaskPriority)) { setError("Priority must be high, medium or low."); return; }
       patch = { priority: normalized };
+    } else {
+      const intakeOptions = [
+        { value: "unassigned", label: "Needs intake assignment", year: null, month: null },
+        { value: "2026-11", label: "November 2026", year: 2026, month: 11 },
+        { value: "2027-2", label: "February 2027", year: 2027, month: 2 },
+        { value: "2027-4", label: "April 2027", year: 2027, month: 4 },
+        { value: "2027-8", label: "August 2027", year: 2027, month: 8 },
+        { value: "2027-11", label: "November 2027", year: 2027, month: 11 },
+        { value: "2028-2", label: "February 2028", year: 2028, month: 2 },
+      ];
+      const optionsText = intakeOptions.map((option, index) => `${index + 1}. ${option.label}`).join("\n");
+      const selectedNumber = window.prompt(`Choose the new intake for ${selected.length} selected task(s):\n${optionsText}`);
+      if (selectedNumber === null) return;
+      if (!/^\d+$/.test(selectedNumber.trim())) { setError("Enter the number of an intake from the list."); return; }
+      const chosenIntake = intakeOptions[Number(selectedNumber.trim()) - 1];
+      if (!chosenIntake) { setError("Choose a valid intake number from the list."); return; }
+      patch = { intake_year: chosenIntake.year, intake_month: chosenIntake.month };
+      const linkedLeadIds = Array.from(new Set(selected.map((task) => task.lead_id).filter((id): id is string => Boolean(id))));
+      const scope = `Change intake to ${chosenIntake.label} for ${selected.length} selected task(s)${linkedLeadIds.length ? ` and update ${linkedLeadIds.length} linked lead(s) plus their follow-up tasks` : ""}?`;
+      if (!window.confirm(scope)) return;
+      try {
+        setBulkBusy(true); setError(""); setSuccess("");
+        if (linkedLeadIds.length) {
+          const { error: leadUpdateError } = await supabase.from("leads").update({ intake_year: chosenIntake.year, intake_month: chosenIntake.month }).in("id", linkedLeadIds);
+          if (leadUpdateError) throw leadUpdateError;
+          const { error: linkedTasksError } = await supabase.from("tasks").update({ ...patch, updated_at: new Date().toISOString() }).in("lead_id", linkedLeadIds);
+          if (linkedTasksError) throw linkedTasksError;
+        }
+        const { error: selectedTasksError } = await supabase.from("tasks").update({ ...patch, updated_at: new Date().toISOString() }).in("id", selected.map((task) => task.id));
+        if (selectedTasksError) throw selectedTasksError;
+        setSelectedTaskIds([]);
+        setSuccess(`Changed intake to ${chosenIntake.label} for the selected tasks and linked records.`);
+        await loadAll();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Bulk intake update failed.");
+      } finally { setBulkBusy(false); }
+      return;
     }
     if (!window.confirm(`Apply this change to ${selected.length} selected task(s)?`)) return;
     try {
@@ -3525,6 +3561,7 @@ const isSalesperson =
               <button type="button" disabled={bulkBusy} onClick={() => void runBulkAction("assign")} style={{ border: "1px solid #b8d4c5", background: "#fff", borderRadius: 7, padding: "6px 9px", color: "#075442", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Reassign</button>
               <button type="button" disabled={bulkBusy} onClick={() => void runBulkAction("reschedule")} style={{ border: "1px solid #b8d4c5", background: "#fff", borderRadius: 7, padding: "6px 9px", color: "#075442", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Reschedule</button>
               <button type="button" disabled={bulkBusy} onClick={() => void runBulkAction("priority")} style={{ border: "1px solid #b8d4c5", background: "#fff", borderRadius: 7, padding: "6px 9px", color: "#075442", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Set priority</button>
+              <button type="button" disabled={bulkBusy} onClick={() => void runBulkAction("intake")} style={{ border: "1px solid #b8d4c5", background: "#fff", borderRadius: 7, padding: "6px 9px", color: "#075442", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Change intake</button>
               <button type="button" onClick={() => setSelectedTaskIds([])} style={{ border: "none", background: "transparent", color: "#64748b", fontSize: 11, cursor: "pointer" }}>Clear selection</button>
             </div>
           )}
