@@ -301,9 +301,54 @@ export default function StudentEnrolmentPage() {
           intake_month: row.intake_month && Number.isFinite(Number(row.intake_month)) ? Number(row.intake_month) : null };
       }).filter(row => row.name && row.phone);
       if (!contacts.length) throw new Error("No valid contacts found. Include a header row with name and phone columns, then at least one contact with both values.");
-      const { error: insertError } = await supabase.from("leads").insert(contacts);
-      if (insertError) throw insertError;
-      setNotice(contacts.length + " contact" + (contacts.length === 1 ? "" : "s") + " imported. Rows without a name or phone were skipped. Existing contacts were not overwritten."); await loadData();
+
+      const { data: existingData, error: existingError } = await fetchAllPages(
+        supabase.from("leads").select("id,name,phone,email,ciu_number")
+      );
+      if (existingError) throw existingError;
+      const existing = (existingData || []) as Pick<Lead, "id" | "name" | "phone" | "email" | "ciu_number">[];
+      const key = (value: string | null | undefined) => (value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const seenPhones = new Set<string>();
+      const seenEmails = new Set<string>();
+      const seenCiuNumbers = new Set<string>();
+      const uniqueContacts: typeof contacts = [];
+      const duplicates: { name: string; phone: string; matchedName: string; matchedPhone: string; reason: string }[] = [];
+
+      for (const contact of contacts) {
+        const phoneKey = key(contact.phone);
+        const emailKey = key(contact.email);
+        const ciuKey = key(contact.ciu_number);
+        const matched = existing.find(lead =>
+          (phoneKey && key(lead.phone) === phoneKey) ||
+          (emailKey && key(lead.email) === emailKey) ||
+          (ciuKey && key(lead.ciu_number) === ciuKey)
+        );
+        const repeatedInFile = (phoneKey && seenPhones.has(phoneKey)) ||
+          (emailKey && seenEmails.has(emailKey)) ||
+          (ciuKey && seenCiuNumbers.has(ciuKey));
+        if (matched || repeatedInFile) {
+          const reason = matched
+            ? (phoneKey && key(matched.phone) === phoneKey ? "Phone number already exists" : emailKey && key(matched.email) === emailKey ? "Email already exists" : "CIU/student number already exists")
+            : "Duplicate row in this CSV";
+          duplicates.push({ name: contact.name, phone: contact.phone, matchedName: matched?.name || "Earlier row in this CSV", matchedPhone: matched?.phone || contact.phone, reason });
+          continue;
+        }
+        uniqueContacts.push(contact);
+        if (phoneKey) seenPhones.add(phoneKey);
+        if (emailKey) seenEmails.add(emailKey);
+        if (ciuKey) seenCiuNumbers.add(ciuKey);
+      }
+
+      if (uniqueContacts.length) {
+        const { error: insertError } = await supabase.from("leads").insert(uniqueContacts);
+        if (insertError) throw insertError;
+      }
+      const summary = uniqueContacts.length + " new contact" + (uniqueContacts.length === 1 ? "" : "s") + " imported.";
+      setNotice(summary + (duplicates.length ? " " + duplicates.length + " duplicate row(s) were skipped; see the duplicate details below." : "") + " Rows without a name or phone were skipped. Existing contacts were not overwritten.");
+      if (duplicates.length) {
+        setError("Duplicate leads found:\n" + duplicates.map((d, i) => (i + 1) + ". " + d.name + " (" + d.phone + ") — " + d.reason + "; matching record: " + d.matchedName + " (" + d.matchedPhone + ")").join("\n"));
+      }
+      await loadData();
     } catch (err) { const detail = err instanceof Error ? err.message : (typeof err === "object" && err !== null && "message" in err ? String((err as { message: unknown }).message) : "Unknown import error"); setError("CSV import failed: " + detail); }
     finally { setCsvUploading(false); }
   };
