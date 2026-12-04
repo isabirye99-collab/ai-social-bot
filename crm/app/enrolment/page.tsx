@@ -71,11 +71,9 @@ export default function StudentEnrolmentPage() {
   const [section, setSection] = useState("all");
   const [selectedIntake, setSelectedIntake] = useIntakeSelection();
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
-  const [taskTitle, setTaskTitle] = useState("");
-  const [taskType, setTaskType] = useState("call");
-  const [dueDate, setDueDate] = useState("");
-  const [assignee, setAssignee] = useState("");
-  const [priority, setPriority] = useState("medium");
+  const [studentOutcome, setStudentOutcome] = useState("Follow up later");
+  const [feedbackDraft, setFeedbackDraft] = useState("");
+  const [nextFollowUpDraft, setNextFollowUpDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [showContactForm, setShowContactForm] = useState(false);
   const [contactSaving, setContactSaving] = useState(false);
@@ -163,41 +161,45 @@ export default function StudentEnrolmentPage() {
 
   const startFollowUp = (lead: Lead) => {
     setSelectedLead(lead);
-    setTaskTitle(`Student enrolment follow-up — ${lead.name || lead.ciu_number || "Student"}`);
-    setTaskType("call");
-    setDueDate(new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16));
-    setAssignee(lead.assigned_to || currentUserId);
-    setPriority("medium");
+    setStudentOutcome(isRegistered(lead) ? "Enrolled" : "Follow up later");
+    setFeedbackDraft("");
+    setNextFollowUpDraft("");
+    setError("");
     setNotice("");
   };
 
-  const saveFollowUp = async (event: FormEvent) => {
+  const saveStudentUpdate = async (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedLead || !taskTitle.trim() || !dueDate || !assignee) {
-      setError("Enter a task title, due date and staff member.");
+    if (!selectedLead || !studentOutcome) return;
+    if (studentOutcome === "Other" && !feedbackDraft.trim()) {
+      setError("Please explain the outcome in the feedback field.");
       return;
     }
     setSaving(true);
     setError("");
     setNotice("");
     try {
-      const { error: insertError } = await supabase.from("tasks").insert({
-        title: taskTitle.trim(),
-        description: `Student enrolment follow-up for ${selectedLead.name || "admitted student"}. Record the contact outcome and next action in CRM.`,
-        task_type: taskType,
-        lead_id: selectedLead.id,
-        assigned_to: assignee,
-        due_at: new Date(dueDate).toISOString(),
-        status: "pending",
-        priority,
-        created_by: currentUserId,
-      });
-      if (insertError) throw insertError;
+      const outcome = studentOutcome;
+      const status = outcome === "Enrolled"
+        ? "enrolled"
+        : ["Not interested", "Lost / withdrawn", "Wrong number"].includes(outcome)
+          ? (outcome === "Wrong number" ? "unqualified" : "lost")
+          : "contacted";
+      const { error: updateError } = await supabase.from("leads").update({
+        status,
+        follow_up_status: outcome,
+        feedback: feedbackDraft.trim() || null,
+        next_follow_up_at: outcome === "Enrolled" || ["Not interested", "Lost / withdrawn", "Wrong number"].includes(outcome)
+          ? null
+          : nextFollowUpDraft ? new Date(nextFollowUpDraft).toISOString() : null,
+        updated_at: new Date().toISOString(),
+      }).eq("id", selectedLead.id);
+      if (updateError) throw updateError;
       setSelectedLead(null);
-      setNotice("Follow-up task created and linked to the admitted student.");
+      setNotice(outcome === "Enrolled" ? "Student marked as enrolled." : "Student feedback and outcome saved.");
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create follow-up task.");
+      setError(err instanceof Error ? err.message : "Could not save the student's outcome. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -287,7 +289,7 @@ export default function StudentEnrolmentPage() {
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3"><h2 className="font-semibold text-slate-900">{section === "registered" ? "Registered students" : section === "due" ? "Follow-ups due" : section === "progress" ? "Registration follow-up in progress" : section === "risk" ? "Students at risk" : "Admitted students"}</h2><span className="text-xs text-slate-500">{filtered.length} records</span></div>
       {loading ? <div className="p-10 text-center text-sm text-slate-500">Loading admitted students…</div> : filtered.length === 0 ? <div className="p-10 text-center"><p className="font-medium text-slate-700">No students found in this view.</p><p className="mt-1 text-sm text-slate-500">Check the intake filter or confirm that admission outcomes are recorded on the lead or interaction.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[1000px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Student</th><th className="px-4 py-3">Programme / intake</th><th className="px-4 py-3">Assigned to</th><th className="px-4 py-3">Next follow-up</th><th className="px-4 py-3">Last contact</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr></thead><tbody className="divide-y divide-slate-100">
-        {filtered.map(({lead,registered,nextTask,lastContact,overdue}) => <tr key={lead.id} className="hover:bg-slate-50/70"><td className="px-4 py-3"><p className="font-semibold text-slate-900">{lead.name || "Name not recorded"}</p><p className="mt-0.5 text-xs text-slate-500">{lead.ciu_number || "No student number"}{lead.phone ? ` · ${lead.phone}` : ""}</p></td><td className="px-4 py-3"><p className="text-slate-800">{lead.product_service || "Programme not recorded"}</p><p className="mt-0.5 text-xs text-slate-500">{intakeLabel(lead)}</p></td><td className="px-4 py-3 text-slate-700">{personName(lead.assigned_to)}</td><td className="px-4 py-3"><p className={overdue ? "font-semibold text-red-700" : "text-slate-700"}>{nextTask ? dateLabel(nextTask.due_at) : dateLabel(lead.next_follow_up_at)}</p><p className="mt-0.5 max-w-[230px] truncate text-xs text-slate-500">{nextTask?.title || "No open follow-up task"}</p></td><td className="px-4 py-3 text-slate-600">{dateLabel(lastContact?.contacted_at)}</td><td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${registered ? "bg-emerald-50 text-emerald-700" : overdue ? "bg-red-50 text-red-700" : nextTask || lastContact ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{registered ? "Registered in CRM" : overdue ? "Overdue" : nextTask || lastContact ? "Follow-up active" : "Needs follow-up"}</span></td><td className="px-4 py-3">{registered ? <span className="text-xs text-emerald-700">Complete</span> : <button onClick={() => startFollowUp(lead)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Create follow-up</button>}</td></tr>)}
+        {filtered.map(({lead,registered,nextTask,lastContact,overdue}) => <tr key={lead.id} onClick={() => startFollowUp(lead)} className="cursor-pointer hover:bg-emerald-50/50"><td className="px-4 py-3"><button type="button" onClick={event => { event.stopPropagation(); startFollowUp(lead); }} className="text-left font-semibold text-emerald-800 underline-offset-2 hover:underline">{lead.name || "Name not recorded"}</button><p className="mt-0.5 text-xs text-slate-500">{lead.ciu_number || "No student number"}{lead.phone ? ` · ${lead.phone}` : ""}</p></td><td className="px-4 py-3"><p className="text-slate-800">{lead.product_service || "Programme not recorded"}</p><p className="mt-0.5 text-xs text-slate-500">{intakeLabel(lead)}</p></td><td className="px-4 py-3 text-slate-700">{personName(lead.assigned_to)}</td><td className="px-4 py-3"><p className={overdue ? "font-semibold text-red-700" : "text-slate-700"}>{nextTask ? dateLabel(nextTask.due_at) : dateLabel(lead.next_follow_up_at)}</p><p className="mt-0.5 max-w-[230px] truncate text-xs text-slate-500">{nextTask?.title || "No open follow-up task"}</p></td><td className="px-4 py-3 text-slate-600">{dateLabel(lastContact?.contacted_at)}</td><td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${registered ? "bg-emerald-50 text-emerald-700" : overdue ? "bg-red-50 text-red-700" : nextTask || lastContact ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{registered ? "Registered in CRM" : overdue ? "Overdue" : nextTask || lastContact ? "Follow-up active" : "Needs follow-up"}</span></td><td className="px-4 py-3"><button onClick={event => { event.stopPropagation(); startFollowUp(lead); }} className={`rounded-lg px-3 py-2 text-xs font-semibold ${registered ? "border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100" : "bg-emerald-700 text-white hover:bg-emerald-800"}`}>{registered ? "View / update" : "Record feedback"}</button></td></tr>)}
       </tbody></table></div>}
     </div>
     <p className="text-xs leading-5 text-slate-500">Student lists are assembled from lead admission status and recorded engagement outcomes, then matched to existing tasks by lead ID. Registration status is based on the current CRM lead status or a recorded enrolled/registered interaction; this screen does not independently verify registration with Campus Dynamics.</p>
@@ -303,11 +305,24 @@ export default function StudentEnrolmentPage() {
         <label className="block text-sm font-medium text-slate-700">Intake month<select value={contactDraft.intake_month} onChange={e => setContactDraft(v => ({...v,intake_month:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Not set</option>{[{value:"2",label:"February"},{value:"4",label:"April"},{value:"8",label:"August"},{value:"11",label:"November"}].map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       </div><div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setShowContactForm(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button><button disabled={contactSaving} type="submit" className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{contactSaving ? "Saving…" : "Save contact"}</button></div>
     </form></div>}
-    {selectedLead && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="followup-heading"><form onSubmit={saveFollowUp} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3"><div><h2 id="followup-heading" className="text-lg font-bold text-slate-900">Create enrolment follow-up</h2><p className="mt-1 text-sm text-slate-500">{selectedLead.name || "Admitted student"} · {selectedLead.product_service || "Programme not set"}</p></div><button type="button" onClick={() => setSelectedLead(null)} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button></div>
-      <label className="block text-sm font-medium text-slate-700">Task title<input value={taskTitle} onChange={e => setTaskTitle(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
-      <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium text-slate-700">Contact method<select value={taskType} onChange={e => setTaskType(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="call">Phone call</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="meeting">Meeting</option></select></label><label className="block text-sm font-medium text-slate-700">Priority<select value={priority} onChange={e => setPriority(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label></div>
-      <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium text-slate-700">Due date and time<input type="datetime-local" value={dueDate} onChange={e => setDueDate(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label><label className="block text-sm font-medium text-slate-700">Assigned staff<select value={assignee} onChange={e => setAssignee(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Choose staff</option>{staff.map(person => <option key={person.id} value={person.id}>{person.full_name || person.id}</option>)}</select></label></div>
-      <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setSelectedLead(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button><button disabled={saving} type="submit" className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving…" : "Save follow-up"}</button></div>
+    {selectedLead && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="student-update-heading"><form onSubmit={saveStudentUpdate} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
+      <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Student enrolment record</p><h2 id="student-update-heading" className="mt-1 text-lg font-bold text-slate-900">{selectedLead.name || "Student"}</h2><p className="mt-1 text-sm text-slate-500">{selectedLead.ciu_number || "No student number"} · {selectedLead.product_service || "Programme not recorded"}</p><p className="mt-1 text-sm text-slate-500">{selectedLead.phone || "No phone"}{selectedLead.email ? " · " + selectedLead.email : ""}</p></div><button type="button" onClick={() => setSelectedLead(null)} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button></div>
+      <label className="block text-sm font-semibold text-slate-700">Outcome<select value={studentOutcome} onChange={e => setStudentOutcome(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm">
+        <option value="Enrolled">Enrolled / registration confirmed</option>
+        <option value="Follow up later">Not enrolled — follow up later</option>
+        <option value="Financial issues">Not enrolled — financial issues / fees</option>
+        <option value="Still deciding">Not enrolled — still deciding</option>
+        <option value="No Answer">Not reached — no answer</option>
+        <option value="Unreachable">Not reached — phone unreachable</option>
+        <option value="Deferred">Not enrolled — deferred to another intake</option>
+        <option value="Not interested">Not enrolled — not interested</option>
+        <option value="Lost / withdrawn">Not enrolled — withdrawn / lost</option>
+        <option value="Wrong number">Incorrect phone number</option>
+        <option value="Other">Other reason</option>
+      </select></label>
+      <label className="block text-sm font-semibold text-slate-700">Feedback / reason<textarea value={feedbackDraft} onChange={e => setFeedbackDraft(e.target.value)} rows={4} placeholder="Record what the student said, any barriers, and the agreed next action…" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal" /></label>
+      {studentOutcome !== "Enrolled" && !["Not interested", "Lost / withdrawn", "Wrong number"].includes(studentOutcome) && <label className="block text-sm font-semibold text-slate-700">Next follow-up (optional)<input type="datetime-local" value={nextFollowUpDraft} onChange={e => setNextFollowUpDraft(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal" /><span className="mt-1 block text-xs font-normal text-slate-500">Leave blank if a follow-up date has not been agreed.</span></label>}
+      <div className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={() => { setSelectedLead(null); setError(""); }} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button><button disabled={saving} type="submit" className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving…" : "Save student update"}</button></div>
     </form></div>}
   </main>;
 }
