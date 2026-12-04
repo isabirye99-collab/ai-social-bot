@@ -395,6 +395,14 @@ export default function PartnershipsPage() {
           </div>
         )}
 
+        <nav aria-label="Partnership management sections" className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <a href="/partnerships/mous" className="inline-flex min-h-10 items-center rounded-lg bg-[#00695c] px-4 text-sm font-semibold text-white hover:bg-[#00574f]">MOU Register</a>
+          <a href="/partnerships/mous/commitments" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Commitments</a>
+          <a href="/partnerships/mous/scholarships" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Scholarships</a>
+          <a href="/partnerships/mous/reviews" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Quarterly Reviews</a>
+          <a href="/partnerships/mous/performance" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Performance</a>
+        </nav>
+
         <nav className="ciu-status-tabs" aria-label="Partnership status filters" style={{ marginBottom: 14 }}>
           {[
             { label: "All Partnerships", value: "all", count: records.length },
