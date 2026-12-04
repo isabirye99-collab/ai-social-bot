@@ -186,6 +186,11 @@ export default function LeadsPage() {
   const [intakeDraftMonth, setIntakeDraftMonth] = useState("2");
   const [intakeChangeReason, setIntakeChangeReason] = useState("");
   const [savingIntake, setSavingIntake] = useState(false);
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+  const [bulkIntakeYear, setBulkIntakeYear] = useState("2027");
+  const [bulkIntakeMonth, setBulkIntakeMonth] = useState("2");
+  const [bulkIntakeReason, setBulkIntakeReason] = useState("");
+  const [savingBulkIntake, setSavingBulkIntake] = useState(false);
 
   const [showHistoryModal, setShowHistoryModal] =
     useState(false);
@@ -887,6 +892,36 @@ export default function LeadsPage() {
     }
   }
 
+  async function handleBulkIntakeChange() {
+    const selected = leads.filter((lead) => selectedLeadIds.includes(lead.id));
+    if (!selected.length) { alert("Select at least one lead first."); return; }
+    const nextYear = Number(bulkIntakeYear), nextMonth = Number(bulkIntakeMonth);
+    const changed = selected.filter((lead) => lead.intake_year !== nextYear || lead.intake_month !== nextMonth);
+    if (!changed.length) { alert("All selected leads are already assigned to that intake."); return; }
+    const destination = new Date(nextYear, nextMonth - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    if (!window.confirm(`Move ${changed.length} selected lead(s) to ${destination}? An intake-transfer history entry will be recorded for each lead.`)) return;
+    setSavingBulkIntake(true); setError("");
+    const succeeded = new Map<string, Lead>(); const failures: string[] = [];
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Please sign in again.");
+      for (const lead of changed) {
+        const { error: transferError } = await supabase.rpc("move_lead_to_intake", { p_lead_id: lead.id, p_new_intake_year: nextYear, p_new_intake_month: nextMonth, p_reason: bulkIntakeReason.trim() || null });
+        if (transferError) { failures.push(`${lead.name || lead.phone || lead.id}: ${transferError.message}`); continue; }
+        succeeded.set(lead.id, { ...lead, intake_year: nextYear, intake_month: nextMonth, original_intake_year: lead.original_intake_year ?? lead.intake_year ?? nextYear, original_intake_month: lead.original_intake_month ?? lead.intake_month ?? nextMonth });
+      }
+      if (succeeded.size) {
+        setLeads((current) => current.map((lead) => succeeded.get(lead.id) || lead));
+        setSelectedLead((current) => current && succeeded.has(current.id) ? succeeded.get(current.id)! : current);
+        setSelectedLeadIds((current) => current.filter((id) => !succeeded.has(id)));
+      }
+      setBulkIntakeReason("");
+      if (failures.length) setError(`Moved ${succeeded.size} lead(s); ${failures.length} failed. Failed records were left unchanged. First error: ${failures[0]}`);
+      else alert(`Successfully moved ${succeeded.size} lead(s) to ${destination}.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not update selected lead intakes."); }
+    finally { setSavingBulkIntake(false); }
+  }
+
   function handleView(
     lead: Lead
   ) {
@@ -1483,6 +1518,20 @@ export default function LeadsPage() {
             </div>
           </div>
 
+          <div style={{ padding: "14px 18px", borderBottom: "1px solid #e2ebe5", display: "flex", flexWrap: "wrap", alignItems: "end", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, paddingBottom: 9 }}>
+              <input type="checkbox" aria-label="Select all filtered leads" checked={filteredLeads.length > 0 && filteredLeads.every((lead) => selectedLeadIds.includes(lead.id))} onChange={(event) => setSelectedLeadIds((current) => event.target.checked ? Array.from(new Set([...current, ...filteredLeads.map((lead) => lead.id)])) : current.filter((id) => !filteredLeads.some((lead) => lead.id === id)))} />
+              <span style={{ fontSize: 13, color: "#36564e" }}>Select all {filteredLeads.length} shown</span>
+            </div>
+            <div style={{ minWidth: 190, flex: "0 1 210px" }}><label style={labelStyle}>Move selected to intake</label>
+              <select aria-label="Bulk destination intake" value={`${bulkIntakeYear}-${bulkIntakeMonth}`} onChange={(event) => { const [year, month] = event.target.value.split("-"); setBulkIntakeYear(year); setBulkIntakeMonth(month); }} style={inputStyle}>
+                <option value="2026-11">November 2026</option><option value="2027-2">February 2027</option><option value="2027-4">April 2027</option><option value="2027-8">August 2027</option><option value="2027-11">November 2027</option><option value="2028-2">February 2028</option>
+              </select>
+            </div>
+            <div style={{ minWidth: 190, flex: "1 1 240px" }}><label style={labelStyle}>Reason (optional)</label><input value={bulkIntakeReason} onChange={(event) => setBulkIntakeReason(event.target.value)} placeholder="e.g. intake correction" style={inputStyle} /></div>
+            <button type="button" className="ciu-btn" disabled={savingBulkIntake || selectedLeadIds.length === 0} onClick={() => void handleBulkIntakeChange()} style={{ minHeight: 40, opacity: savingBulkIntake || selectedLeadIds.length === 0 ? 0.6 : 1 }}>{savingBulkIntake ? "Updating selected leads…" : `Change intake (${selectedLeadIds.length})`}</button>
+            {selectedLeadIds.length > 0 && <button type="button" className="ciu-btn-light" disabled={savingBulkIntake} onClick={() => setSelectedLeadIds([])} style={{ minHeight: 40 }}>Clear selection</button>}
+          </div>
           {loading ? (
             <div
               style={{
@@ -1536,7 +1585,7 @@ export default function LeadsPage() {
               <table
                 className="ciu-report-table"
                 style={{
-                  minWidth: 1250,
+                  minWidth: 1290,
                 }}
               >
                 <thead
@@ -1547,6 +1596,7 @@ export default function LeadsPage() {
                   }}
                 >
                   <tr>
+                    <th><span className="sr-only">Select</span></th>
                     <th>
                       CIU NUMBER
                     </th>
@@ -1599,6 +1649,7 @@ export default function LeadsPage() {
                             lead.id
                           }
                         >
+                          <td><input type="checkbox" aria-label={`Select ${lead.name || "lead"}`} checked={selectedLeadIds.includes(lead.id)} onChange={(event) => setSelectedLeadIds((current) => event.target.checked ? [...current, lead.id] : current.filter((id) => id !== lead.id))} /></td>
                           <td>
                             {lead.ciu_number ||
                               "—"}
