@@ -13,6 +13,7 @@ type Lead = {
   product_service: string | null;
   status: string | null;
   follow_up_status: string | null;
+  feedback: string | null;
   next_follow_up_at: string | null;
   assigned_to: string | null;
   intake_year: number | null;
@@ -92,7 +93,7 @@ export default function StudentEnrolmentPage() {
       if (profileError) throw profileError;
       const role = profile?.role || "";
 
-      let leadQuery = supabase.from("leads").select("id,ciu_number,name,phone,email,product_service,status,follow_up_status,next_follow_up_at,assigned_to,intake_year,intake_month,created_at").order("name", { ascending: true });
+      let leadQuery = supabase.from("leads").select("id,ciu_number,name,phone,email,product_service,status,follow_up_status,feedback,next_follow_up_at,assigned_to,intake_year,intake_month,created_at").order("name", { ascending: true });
       if (role === "salesperson") leadQuery = leadQuery.eq("assigned_to", authData.user.id);
       const [leadResult, staffResult, taskResult, interactionResult] = await Promise.all([
         fetchAllPages(leadQuery),
@@ -118,9 +119,9 @@ export default function StudentEnrolmentPage() {
   useEffect(() => { void loadData(); }, [loadData]);
 
   const admitted = useMemo(() => {
-    const admittedInteractionLeadIds = new Set(interactions.filter(i => ["admitted", "applied", "application submitted", "applied/admitted", "acceptance fee paid", "paid acceptance fee", "enrolled", "registered"].includes(norm(i.outcome))).map(i => i.lead_id).filter(Boolean));
+    const admittedInteractionLeadIds = new Set(interactions.filter(i => ["admitted", "applied", "application submitted", "applied/admitted", "acceptance fee paid", "paid acceptance fee", "enrolled", "registered", "follow up later", "financial issues", "still deciding", "no answer", "unreachable", "deferred", "other"].includes(norm(i.outcome))).map(i => i.lead_id).filter(Boolean));
     const admittedTaskLeadIds = new Set(tasks.filter(task => task.lead_id && /\b(admitted|admission|applied|application submitted|acceptance fee paid|paid acceptance fee|offer made|accepted)\b/i.test((task.title || "") + " " + (task.description || ""))).map(task => task.lead_id).filter(Boolean));
-    return leads.filter(lead => (isAdmittedStatus(lead.status) || isAdmittedStatus(lead.follow_up_status) || isRegistered(lead) || admittedInteractionLeadIds.has(lead.id) || admittedTaskLeadIds.has(lead.id)) && !["lost", "lost lead", "dropped", "not interested"].includes(norm(lead.status)));
+    return leads.filter(lead => (isAdmittedStatus(lead.status) || isAdmittedStatus(lead.follow_up_status) || ["follow up later", "financial issues", "still deciding", "no answer", "unreachable", "deferred", "other"].includes(norm(lead.follow_up_status)) || isRegistered(lead) || admittedInteractionLeadIds.has(lead.id) || admittedTaskLeadIds.has(lead.id)) && !["lost", "lost lead", "dropped", "not interested"].includes(norm(lead.status)));
   }, [leads, interactions, tasks]);
 
   const rows = useMemo(() => admitted.map(lead => {
@@ -162,8 +163,8 @@ export default function StudentEnrolmentPage() {
   const startFollowUp = (lead: Lead) => {
     setSelectedLead(lead);
     setStudentOutcome(isRegistered(lead) ? "Enrolled" : "Follow up later");
-    setFeedbackDraft("");
-    setNextFollowUpDraft("");
+    setFeedbackDraft(lead.feedback || "");
+    setNextFollowUpDraft(lead.next_follow_up_at ? new Date(lead.next_follow_up_at).toISOString().slice(0, 16) : "");
     setError("");
     setNotice("");
   };
