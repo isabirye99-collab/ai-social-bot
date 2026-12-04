@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useIntakeSelection } from "@/lib/use-intake-selection";
+import { isAdmissionStage, isEnrolledStage, normalizeRecruitmentStage } from "@/lib/student-enrolment-status";
 import type { CrmRole } from "@/lib/permissions";
 
 type Lead = {
@@ -49,6 +50,8 @@ type Task = {
   intake_year?: number | null;
   intake_month?: number | null;
 };
+
+type Engagement = { id: string; lead_id: string | null; outcome: string | null; contacted_at: string | null };
 
 type Profile = {
   id: string;
@@ -283,6 +286,7 @@ export default function DashboardPage() {
     PipelineStage[]
   >([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [engagements, setEngagements] = useState<Engagement[]>([]);
   const [admissions, setAdmissions] = useState<
     { id: string; lead_id: string | null; assigned_to: string | null; stage: string | null; enrolled_at: string | null; intake_year: number | null; intake_month: number | null }[]
   >([]);
@@ -374,6 +378,10 @@ export default function DashboardPage() {
           .from("admissions")
           .select("id,lead_id,assigned_to,stage,enrolled_at,intake_year,intake_month"),
       );
+      const engagementsQuery = supabase
+        .from("engagement_interactions")
+        .select("id,lead_id,outcome,contacted_at")
+        .order("contacted_at", { ascending: false });
 
       // Recruitment targets are sourced only from approved strategy plans.
       const approvedTargetsQuery = supabase
@@ -409,6 +417,7 @@ export default function DashboardPage() {
         pipelineStagesResult,
         tasksResult,
         admissionsResult,
+        engagementsResult,
         approvedTargetsResult,
         alumniTotalResult,
         alumniVerifiedResult,
@@ -419,6 +428,7 @@ export default function DashboardPage() {
         pipelineStagesQuery,
         fetchAllPages(tasksQuery),
         admissionsQuery,
+        fetchAllPages(engagementsQuery),
         approvedTargetsQuery,
         alumniTotalQuery,
         alumniVerifiedQuery,
@@ -441,6 +451,10 @@ export default function DashboardPage() {
         throw admissionsResult.error;
       }
 
+      if (engagementsResult.error) {
+        throw engagementsResult.error;
+      }
+
       if (tasksResult.error) {
         throw tasksResult.error;
       }
@@ -456,6 +470,7 @@ export default function DashboardPage() {
       );
 
       setTasks((tasksResult.data || []) as Task[]);
+      setEngagements((engagementsResult.data || []) as Engagement[]);
       setAdmissions((admissionsResult.data || []) as { id: string; lead_id: string | null; assigned_to: string | null; stage: string | null; enrolled_at: string | null; intake_year: number | null; intake_month: number | null }[]);
       const targetRows = (approvedTargetsResult.data || []) as unknown as Array<{ intake_month: number; programme: string; target_applications: number; target_admissions: number; target_registrations: number; strategy_plans: { strategy_year: number; status: string } }>;
       setTargetLookupAvailable(!approvedTargetsResult.error);
@@ -578,9 +593,26 @@ export default function DashboardPage() {
         item.status !== "lost",
     );
 
-    const admittedStages = ["Admitted", "Paid Acceptance Fee", "Enrolled"];
-    const applied = selectedIntakeOpportunities.filter((item) => opportunityIsInStage(item, "Applied")); 
-    const admittedTotal = selectedIntakeOpportunities.filter((item) => admittedStages.some((stage) => opportunityIsInStage(item, stage))).length;
+    const applied = selectedIntakeOpportunities.filter((item) => opportunityIsInStage(item, "Applied"));
+    const admissionLeadIds = new Set(selectedIntakeLeads.filter((lead) =>
+      isAdmissionStage(lead.status) ||
+      isAdmissionStage(lead.follow_up_status) ||
+      selectedIntakeAdmissions.some(admission => admission.lead_id === lead.id && isAdmissionStage(admission.stage)) ||
+      engagements.some(item => item.lead_id === lead.id && isAdmissionStage(item.outcome))
+    ).filter(lead => {
+      const terminal = ["lost", "lost lead", "dropped", "not interested", "unqualified"].includes(normalizeRecruitmentStage(lead.status));
+      const terminalOutcome = ["not interested", "lost / withdrawn", "wrong number"].includes(normalizeRecruitmentStage(lead.follow_up_status));
+      const hasAdmissionRecord = selectedIntakeAdmissions.some(admission => admission.lead_id === lead.id && isAdmissionStage(admission.stage));
+      return !terminal || terminalOutcome || hasAdmissionRecord || isAdmissionStage(lead.status);
+    }).map(lead => lead.id));
+    const admittedTotal = admissionLeadIds.size;
+    const enrolledLeadIds = new Set(selectedIntakeLeads.filter(lead =>
+      isEnrolledStage(lead.status) ||
+      isEnrolledStage(lead.follow_up_status) ||
+      selectedIntakeAdmissions.some(admission => admission.lead_id === lead.id && isEnrolledStage(admission.stage)) ||
+      engagements.some(item => item.lead_id === lead.id && isEnrolledStage(item.outcome))
+    ).map(lead => lead.id));
+    const enrolledStudentTotal = enrolledLeadIds.size;
 
     const applicationFeePaid = selectedIntakeOpportunities.filter((item) =>
       opportunityIsInStage(
@@ -600,7 +632,7 @@ export default function DashboardPage() {
       opportunityIsInStage(item, "Enrolled") &&
       (item.status === "won" || item.status === "open")
     );
-    const enrolledTotal = enrolledOpportunities.length;
+    const enrolledTotal = enrolledStudentTotal;
 
     const weightedForecast = openDeals.reduce(
       (total, item) => {
@@ -647,7 +679,7 @@ export default function DashboardPage() {
     // Every lead belongs to exactly one dashboard bucket: interested, dropped or in progress.
     const inProgress = Math.max(0, selectedIntakeLeads.length - interested - dropped);
 
-    const enrolled = enrolledOpportunities.length;
+    const enrolled = enrolledStudentTotal;
 
     const completedTasks = selectedIntakeTasks.filter(
       (task) =>
@@ -659,13 +691,11 @@ export default function DashboardPage() {
       isThisMonth(lead.created_at),
     ).length;
 
-    const enrolledLeadIds = new Set(selectedIntakeAdmissions
-      .filter((admission) => normalizeStageName(admission.stage) === "enrolled")
-      .map((admission) => admission.lead_id)
-      .filter(Boolean));
     const enrolledCohortCount = selectedIntakeLeads.filter((lead) =>
-      enrolledLeadIds.has(lead.id) ||
-      ["enrolled"].includes((lead.follow_up_status || lead.status || "").trim().toLowerCase().replace(/[_-]+/g, " "))
+      isEnrolledStage(lead.status) ||
+      isEnrolledStage(lead.follow_up_status) ||
+      selectedIntakeAdmissions.some(admission => admission.lead_id === lead.id && isEnrolledStage(admission.stage)) ||
+      engagements.some(item => item.lead_id === lead.id && isEnrolledStage(item.outcome))
     ).length;
     const monthlyEnrolled = selectedIntakeAdmissions.filter(
       (admission) =>
@@ -718,6 +748,7 @@ export default function DashboardPage() {
     pipelineStages,
     selectedIntakeTasks,
     selectedIntakeAdmissions,
+    engagements,
   ]);
 
 
@@ -786,14 +817,27 @@ export default function DashboardPage() {
     const cohortAdmissions = selectedIntake === "all" ? admissions : selectedIntake === "unassigned"
       ? admissions.filter((item) => !item.intake_year || !item.intake_month)
       : admissions.filter((item) => item.intake_year === year && item.intake_month === month);
-    const stageName = (value: string | null) => normalizeStageName(value);
-    const stageCount = (stages: string[], fallback: string[]) => {
-      const linkedIds = new Set(cohortAdmissions.filter((item) => stages.includes(stageName(item.stage))).map((item) => item.lead_id).filter(Boolean));
-      return intakeLeads.filter((lead) => linkedIds.has(lead.id) || fallback.includes(outcome(lead))).length;
-    };
-    const applied = stageCount(["applied", "application submitted", "paid application fee", "application fee paid", "acceptance paid", "acceptance fee paid", "paid acceptance fee", "admitted", "enrolled"], ["applied", "application submitted", "paid application fee", "application fee paid", "acceptance paid", "acceptance fee paid", "paid acceptance fee", "admitted", "enrolled", "converted"]);
-    const admitted = stageCount(["admitted", "acceptance paid", "acceptance fee paid", "paid acceptance fee", "enrolled"], ["admitted", "acceptance paid", "acceptance fee paid", "paid acceptance fee", "enrolled"]);
-    const enrolled = stageCount(["enrolled"], ["enrolled"]);
+    const applied = intakeLeads.filter(lead => {
+      const status = normalizeRecruitmentStage(lead.status);
+      const followUp = normalizeRecruitmentStage(lead.follow_up_status);
+      return ["applied", "application submitted", "paid application fee", "application fee paid", "converted"].includes(status) ||
+        ["applied", "application submitted", "paid application fee", "application fee paid", "converted"].includes(followUp) ||
+        cohortAdmissions.some(item => item.lead_id === lead.id && ["applied", "application submitted", "paid application fee", "application fee paid"].includes(normalizeRecruitmentStage(item.stage)));
+    }).length;
+    const admitted = intakeLeads.filter(lead => {
+      const terminal = ["lost", "lost lead", "dropped", "not interested", "unqualified"].includes(normalizeRecruitmentStage(lead.status));
+      const terminalOutcome = ["not interested", "lost / withdrawn", "wrong number"].includes(normalizeRecruitmentStage(lead.follow_up_status));
+      const hasAdmissionRecord = cohortAdmissions.some(item => item.lead_id === lead.id && isAdmissionStage(item.stage));
+      const qualifies = isAdmissionStage(lead.status) || isAdmissionStage(lead.follow_up_status) || hasAdmissionRecord ||
+        engagements.some(item => item.lead_id === lead.id && isAdmissionStage(item.outcome));
+      return qualifies && (!terminal || terminalOutcome || hasAdmissionRecord || isAdmissionStage(lead.status));
+    }).length;
+    const enrolled = intakeLeads.filter(lead =>
+      isEnrolledStage(lead.status) ||
+      isEnrolledStage(lead.follow_up_status) ||
+      cohortAdmissions.some(item => item.lead_id === lead.id && isEnrolledStage(item.stage)) ||
+      engagements.some(item => item.lead_id === lead.id && isEnrolledStage(item.outcome))
+    ).length;
     const targets = selectedIntake === "all" || selectedIntake === "unassigned" ? []
       : approvedIntakeTargets.filter((target) => target.strategy_year === year && target.intake_month === month);
     const allProgrammes = targets.find((target) => normalizeStageName(target.programme) === "all programmes");
@@ -812,7 +856,7 @@ export default function DashboardPage() {
         enrolled: intakeLeads.length ? enrolled / intakeLeads.length * 100 : null,
       },
     };
-  }, [leads, admissions, selectedIntake, approvedIntakeTargets]);
+  }, [leads, admissions, engagements, selectedIntake, approvedIntakeTargets]);
 
   const funnel = useMemo(() => {
     const stages = [
@@ -856,6 +900,7 @@ export default function DashboardPage() {
   }, [
     selectedIntakeLeads,
     selectedIntakeAdmissions,
+    engagements,
     opportunities,
     pipelineStages,
   ]);
