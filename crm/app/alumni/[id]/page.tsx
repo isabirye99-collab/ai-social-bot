@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-type AlumniContactLog = { id: string; channel: string; subject: string | null; message_summary: string | null; delivery_status: string | null; sent_at: string };\n\ntype AlumniProfile = {
+type AlumniContactLog = { id: string; channel: string; subject: string | null; message_summary: string | null; delivery_status: string | null; sent_at: string };
+
+type AlumniProfile = {
   id: string; alumni_id: string; student_no: string | null; full_name: string; gender: string | null;
   work_email: string | null; phone: string | null; whatsapp: string | null; linkedin: string | null;
   city: string | null; nationality: string | null; program: string | null; faculty: string | null;
