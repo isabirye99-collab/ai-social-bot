@@ -833,6 +833,7 @@ export default function DashboardPage() {
     const enrolled = intakeLeads.filter(lead => leadHasStage(lead, enrolledStages)).length;
     const reconciliation = [
       { label: "Applied / Admitted", count: 0, description: "Application or admission status recorded" },
+      { label: "Registered", count: 0, description: "Enrolled or registered students" },
       { label: "Interested", count: 0, description: "Interested or qualified, not yet applied" },
       { label: "Dropped / Lost", count: 0, description: "Withdrawn, lost or not interested" },
       { label: "Pending follow-up", count: 0, description: "New, pending or still being followed up" },
@@ -844,7 +845,8 @@ export default function DashboardPage() {
       const has = (values: string[]) => stages.some(value => values.includes(value));
       let bucket = "Others";
       if (has(droppedStages)) bucket = "Dropped / Lost";
-      else if (has([...appliedStages, ...admittedStages, ...enrolledStages])) bucket = "Applied / Admitted";
+      else if (has(enrolledStages)) bucket = "Registered";
+      else if (has([...appliedStages, ...admittedStages])) bucket = "Applied / Admitted";
       else if (has(["interested", "qualified", "contacted", "follow up later", "follow-up later"])) bucket = "Interested";
       else if (has(["new", "pending", "pending follow up", "pending follow-up", "in progress", "follow up", "follow-up", "contact attempted"])) bucket = "Pending follow-up";
       reconciliation.find(item => item.label === bucket)!.count += 1;
@@ -1164,14 +1166,14 @@ export default function DashboardPage() {
           </div>
 
           <div className="px-4 py-4 sm:px-5">
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-7">
               <Link href="/leads" className="ciu-dashboard-link rounded-xl border border-[#dce9df] bg-[#eaf4ef] p-3">
                 <div className="text-[10px] font-bold leading-tight text-[#344b3d]">Total Leads</div>
                 <div className="mt-2 text-2xl font-black leading-none tracking-tight text-[#075442]">{intakeSummary.total.toLocaleString()}</div>
                 <p className="mt-1.5 text-[10px] text-[#728177]">Selected intake</p>
               </Link>
               {intakeSummary.reconciliation.map((item) => (
-                <Link key={item.label} href={item.label === "Applied / Admitted" ? "/enrolment" : "/leads"} className="ciu-dashboard-link rounded-xl border border-[#e0e9e2] bg-[#fbfdfb] p-3">
+                <Link key={item.label} href={item.label === "Applied / Admitted" || item.label === "Registered" ? "/enrolment" : "/leads"} className="ciu-dashboard-link rounded-xl border border-[#e0e9e2] bg-[#fbfdfb] p-3">
                   <div className="min-h-[28px] text-[10px] font-bold leading-tight text-[#344b3d]">{item.label}</div>
                   <div className="mt-1.5 text-2xl font-black leading-none tracking-tight text-[#173b2b]">{item.count.toLocaleString()}</div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#e9efea]">
