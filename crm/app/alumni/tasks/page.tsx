@@ -92,7 +92,7 @@ export default function AlumniTasksPage() {
   const personName = (id: string | null) => profiles.find(p => p.id === id)?.full_name || "Unassigned";
   const alumniName = (id: string | null) => { const a = alumni.find(x => x.id === id); return a ? a.full_name + " · " + a.alumni_id : "General alumni task"; };
 
-  return <main className="ciu-page ciu-consistent-workspace" style={{ padding: "28px clamp(16px,3vw,34px) 48px", color: "#173d34" }}>
+  return <main className="ciu-page ciu-consistent-workspace w-full min-w-0 space-y-6 p-4 sm:p-6" style={{ color: "#173d34" }}>
     <Link href="/alumni" style={{ color: brand, fontSize: 12, fontWeight: 750, textDecoration: "none" }}>← Alumni directory</Link>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", margin: "14px 0 20px" }}>
       <div><div style={{ color: brand, fontSize: 11, fontWeight: 800, letterSpacing: 1.4 }}>ALUMNI RELATIONS</div><h1 style={{ margin: "6px 0", fontSize: 28, fontWeight: 850 }}>Daily Work & Follow-ups</h1><p style={{ margin: 0, color: "#718078", fontSize: 13 }}>Track alumni outreach, assign responsibility and account for completed work.</p></div>
