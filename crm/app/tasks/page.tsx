@@ -3076,6 +3076,11 @@ const isSalesperson =
           ))}
         </section>
 
+        <details aria-label="Management tools" style={{ marginBottom: 14, border: "1px solid #dce8df", borderRadius: 12, background: "#ffffff", overflow: "hidden" }}>
+          <summary style={{ cursor: "pointer", padding: "12px 15px", color: "#075442", fontSize: 13, fontWeight: 800, background: "#f8fbf9", borderBottom: "1px solid #e7efe9", listStylePosition: "inside" }}>
+            Management Tools <span style={{ marginLeft: 8, color: "#64756b", fontSize: 11, fontWeight: 500 }}>Working calendar · Staff absence · End-of-day reports · Lead assignment</span>
+          </summary>
+          <div style={{ padding: "12px 12px 2px" }}>
         <section aria-label="CIU working calendar and absence management" style={{ marginBottom: 16, border: "1px solid #cfe1d6", borderRadius: 14, background: "#ffffff", overflow: "hidden" }}>
           <div style={{ padding: "14px 16px", background: "#f0f8f3", borderBottom: "1px solid #dce9e1" }}>
             <div style={{ color: "#075442", fontSize: 15, fontWeight: 800 }}>CIU Working Calendar & Staff Absence</div>
@@ -3252,6 +3257,9 @@ const isSalesperson =
             })()}
           </section>
         )}
+
+                  </div>
+        </details>
 
         {/* FILTER BAR */}
         <div
