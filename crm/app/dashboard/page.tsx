@@ -833,23 +833,19 @@ export default function DashboardPage() {
     ).map(lead => lead.id));
     const enrolled = intakeLeads.filter(lead => leadHasStage(lead, enrolledStages)).length;
     const reconciliation = [
-      { label: "Enrolled", count: 0, description: "Registered or enrolled" },
-      { label: "Applied / Admitted", count: 0, description: "Application submitted or admission confirmed" },
-      { label: "Dropped / Lost", count: 0, description: "Withdrawn, lost or not interested" },
-      { label: "Financial issues", count: 0, description: "Fees or affordability barriers recorded" },
+      { label: "Applied / Admitted", count: 0, description: "Includes enrolled leads" },
       { label: "Interested", count: 0, description: "Interested or qualified, not yet applied" },
+      { label: "Dropped / Lost", count: 0, description: "Withdrawn, lost or not interested" },
       { label: "Pending follow-up", count: 0, description: "New, pending or still being followed up" },
-      { label: "Other / needs review", count: 0, description: "Status is missing or does not match a category" },
+      { label: "Others", count: 0, description: "Financial issues, missing or unclassified statuses" },
     ];
     for (const lead of intakeLeads) {
       const stages = [lead.status, lead.follow_up_status, ...engagements.filter(item => item.lead_id === lead.id).map(item => item.outcome), ...cohortAdmissions.filter(item => item.lead_id === lead.id).map(item => item.stage)]
         .map(normalizeRecruitmentStage).filter(Boolean);
       const has = (values: string[]) => stages.some(value => values.includes(value));
       let bucket = "Other / needs review";
-      if (has(enrolledStages)) bucket = "Enrolled";
+      if (has([...appliedStages, ...admittedStages, ...enrolledStages])) bucket = "Applied / Admitted";
       else if (has(droppedStages)) bucket = "Dropped / Lost";
-      else if (has(financialStages) || stages.some(value => value.includes("financial") || value.includes("afford") || value.includes("cannot pay") || value.includes("unable to pay"))) bucket = "Financial issues";
-      else if (has([...appliedStages, ...admittedStages])) bucket = "Applied / Admitted";
       else if (has(["interested", "qualified", "contacted", "follow up later", "follow-up later"])) bucket = "Interested";
       else if (has(["new", "pending", "pending follow up", "pending follow-up", "in progress", "follow up", "follow-up", "contact attempted"])) bucket = "Pending follow-up";
       reconciliation.find(item => item.label === bucket)!.count += 1;
@@ -1183,76 +1179,23 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="p-5">
-            <div className="flex gap-3 overflow-x-auto pb-2">
-              {funnel.map(
-                (stage, index) => (
-                  <Link
-                    key={stage.label}
-                    href={stage.href}
-                    aria-label="Open admission stage records"
-                    className="ciu-dashboard-link ciu-funnel-stage relative block w-[170px] shrink-0 overflow-hidden rounded-xl border border-[#e0e9e2] p-3"
-                    style={{ background: stage.tint }}
-                  >
-                    <div className="mb-3 min-h-[88px]">
-                      <div className="flex items-start justify-between gap-1">
-                        <span className="text-[11px] font-bold leading-snug text-[#354b3e]">
-                          {stage.label}
-                        </span>
-                        <span className="shrink-0 rounded-full border border-white/80 bg-white/85 px-1.5 py-0.5 text-[9px] font-extrabold text-[#365f3c]">
-                          {stage.conversion}%
-                        </span>
-                      </div>
-                      <div className="mt-2 text-[24px] font-extrabold leading-none tracking-tight text-[#183c30]">
-                        {stage.value.toLocaleString()}
-                      </div>
-                      <div className="mt-1.5 text-[10px] font-medium text-[#728177]">
-                        {stage.description}
-                      </div>
-                    </div>
-
-                    <div className="relative h-[118px] overflow-hidden rounded-lg border border-white/80 bg-white/75">
-                      <div className="absolute inset-x-0 bottom-0 h-full opacity-40" style={{ backgroundImage: "linear-gradient(to top, rgba(255,255,255,.2) 1px, transparent 1px)", backgroundSize: "100% 25%" }} />
-                      <div
-                        className="absolute bottom-0 left-0 right-0 rounded-t-md transition-all duration-500"
-                        style={{
-                          height: `${Math.max(stage.ratio, stage.value > 0 ? 8 : 2)}%`,
-                          background: `linear-gradient(180deg, ${stage.color} 0%, ${stage.color}ee 100%)`,
-                        }}
-                      />
-                    </div>
-
-                    {index <
-                      funnel.length -
-                        1 && (
-                      <div className="absolute -right-2 top-[105px] z-10 hidden text-[#a5b2ab] md:block">
-                        <Icon
-                          name="arrow"
-                          size={13}
-                        />
-                      </div>
-                    )}
-                  </Link>
-                ),
-              )}
-
-            {intakeSummary.reconciliation.map((item) => (
-              <div key={item.label} className="w-[150px] shrink-0 rounded-xl border border-[#e4ebe5] bg-[#fbfdfb] p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="text-xs font-bold leading-tight text-[#344b3d]">{item.label}</div>
-                  <div className="text-lg font-black leading-none text-[#173b2b]">{item.count.toLocaleString()}</div>
-                </div>
-                <p className="mt-2 text-[10px] leading-relaxed text-[#7b8980]">{item.description}</p>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e9efea]">
-                  <div className="h-full rounded-full bg-[#8bc63f]" style={{ width: (intakeSummary.total ? item.count / intakeSummary.total * 100 : 0) + "%" }} />
-                </div>
-                <p className="mt-1 text-right text-[10px] font-bold text-[#62766a]">{intakeSummary.total ? Math.round(item.count / intakeSummary.total * 100) : 0}% of intake</p>
-              </div>
-            ))}
-            <div className="flex w-[170px] shrink-0 flex-col justify-center rounded-xl border border-[#dce9df] bg-[#f5faf5] p-3">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-[#62766a]">Accountability check</div>
-              <div className="mt-2 text-xs font-extrabold text-[#075442]">{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0) === intakeSummary.total ? "Balanced" : "Mismatch — review statuses"}</div>
-              <div className="mt-1 text-[10px] text-[#728177]">{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0).toLocaleString()} / {intakeSummary.total.toLocaleString()} leads</div>
+          <div className="px-4 py-4 sm:px-5">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+              <Link href="/leads" className="ciu-dashboard-link rounded-xl border border-[#dce9df] bg-[#eaf4ef] p-3">
+                <div className="text-[10px] font-bold leading-tight text-[#344b3d]">Total Leads</div>
+                <div className="mt-2 text-2xl font-black leading-none tracking-tight text-[#075442]">{intakeSummary.total.toLocaleString()}</div>
+                <p className="mt-1.5 text-[10px] text-[#728177]">Selected intake</p>
+              </Link>
+              {intakeSummary.reconciliation.map((item) => (
+                <Link key={item.label} href={item.label === "Applied / Admitted" ? "/enrolment" : "/leads"} className="ciu-dashboard-link rounded-xl border border-[#e0e9e2] bg-[#fbfdfb] p-3">
+                  <div className="min-h-[28px] text-[10px] font-bold leading-tight text-[#344b3d]">{item.label}</div>
+                  <div className="mt-1.5 text-2xl font-black leading-none tracking-tight text-[#173b2b]">{item.count.toLocaleString()}</div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#e9efea]">
+                    <div className="h-full rounded-full bg-[#8bc63f]" style={{ width: (intakeSummary.total ? item.count / intakeSummary.total * 100 : 0) + "%" }} />
+                  </div>
+                  <p className="mt-1.5 truncate text-[9px] text-[#7b8980]">{item.description}</p>
+                </Link>
+              ))}
             </div>
           </div>
           </div>
