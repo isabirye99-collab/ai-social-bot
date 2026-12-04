@@ -373,11 +373,9 @@ export default function DashboardPage() {
           .select("id,assigned_to,due_at,status,intake_year,intake_month"),
       );
 
-      const admissionsQuery = assignedFilter(
-        supabase
-          .from("admissions")
-          .select("id,lead_id,assigned_to,stage,enrolled_at,intake_year,intake_month"),
-      );
+      const admissionsQuery = supabase
+        .from("admissions")
+        .select("id,lead_id,assigned_to,stage,enrolled_at,intake_year,intake_month");
       const engagementsQuery = supabase
         .from("engagement_interactions")
         .select("id,lead_id,outcome,contacted_at")
