@@ -1407,7 +1407,7 @@ export default function LeadsPage() {
               );
             })}
           </div>
-          <details className="lead-outcomes-secondary" open={["Paid Application Fee", "Acceptance Fee Paid", "Paid Acceptance Fee", "Other / unrecognized outcome"].includes(outcomeFilter)}>
+          <details className="lead-outcomes-secondary" open={["Called", "WhatsApped", "Email sent", "Ineffective Data", "Unreachable", "No Answer", "Wrong Number", "Other / unrecognized outcome"].includes(outcomeFilter)}>
             <summary>Other contact outcomes <span>Expand for more filters</span></summary>
             <div className="lead-outcomes-secondary-grid">
               {leadOutcomeBreakdown.items.filter((item) => !["Pending", "Interested", "Follow up later", "Not interested", "Financial issues", "Lost Leads", "Dropped"].includes(item.label)).map((item) => {
