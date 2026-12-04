@@ -604,10 +604,12 @@ export default function DashboardPage() {
     }).map(lead => lead.id));
     const admittedTotal = admissionLeadIds.size;
     const enrolledLeadIds = new Set(selectedIntakeLeads.filter(lead =>
-      isEnrolledStage(lead.status) ||
-      isEnrolledStage(lead.follow_up_status) ||
-      selectedIntakeAdmissions.some(admission => admission.lead_id === lead.id && isEnrolledStage(admission.stage)) ||
-      engagements.some(item => item.lead_id === lead.id && isEnrolledStage(item.outcome))
+      admissionLeadIds.has(lead.id) && (
+        isEnrolledStage(lead.status) ||
+        isEnrolledStage(lead.follow_up_status) ||
+        selectedIntakeAdmissions.some(admission => admission.lead_id === lead.id && isEnrolledStage(admission.stage)) ||
+        engagements.some(item => item.lead_id === lead.id && isEnrolledStage(item.outcome))
+      )
     ).map(lead => lead.id));
     const enrolledStudentTotal = enrolledLeadIds.size;
 
@@ -816,19 +818,22 @@ export default function DashboardPage() {
         ["applied", "application submitted", "paid application fee", "application fee paid", "converted"].includes(followUp) ||
         cohortAdmissions.some(item => item.lead_id === lead.id && ["applied", "application submitted", "paid application fee", "application fee paid"].includes(normalizeRecruitmentStage(item.stage)));
     }).length;
-    const admitted = intakeLeads.filter(lead => {
+    const admittedLeadIds = new Set(intakeLeads.filter(lead => {
       const terminal = ["lost", "lost lead", "dropped", "not interested", "unqualified"].includes(normalizeRecruitmentStage(lead.status));
       const terminalOutcome = ["not interested", "lost / withdrawn", "wrong number"].includes(normalizeRecruitmentStage(lead.follow_up_status));
       const hasAdmissionRecord = cohortAdmissions.some(item => item.lead_id === lead.id && isAdmissionStage(item.stage));
       const qualifies = isAdmissionStage(lead.status) || isAdmissionStage(lead.follow_up_status) || hasAdmissionRecord ||
         engagements.some(item => item.lead_id === lead.id && isAdmissionStage(item.outcome));
       return qualifies && (!terminal || terminalOutcome || hasAdmissionRecord || isAdmissionStage(lead.status));
-    }).length;
+    }).map(lead => lead.id));
+    const admitted = admittedLeadIds.size;
     const enrolled = intakeLeads.filter(lead =>
-      isEnrolledStage(lead.status) ||
-      isEnrolledStage(lead.follow_up_status) ||
-      cohortAdmissions.some(item => item.lead_id === lead.id && isEnrolledStage(item.stage)) ||
-      engagements.some(item => item.lead_id === lead.id && isEnrolledStage(item.outcome))
+      admittedLeadIds.has(lead.id) && (
+        isEnrolledStage(lead.status) ||
+        isEnrolledStage(lead.follow_up_status) ||
+        cohortAdmissions.some(item => item.lead_id === lead.id && isEnrolledStage(item.stage)) ||
+        engagements.some(item => item.lead_id === lead.id && isEnrolledStage(item.outcome))
+      )
     ).length;
     const targets = selectedIntake === "all" || selectedIntake === "unassigned" ? []
       : approvedIntakeTargets.filter((target) => target.strategy_year === year && target.intake_month === month);
