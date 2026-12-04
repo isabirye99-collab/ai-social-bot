@@ -1184,14 +1184,14 @@ export default function DashboardPage() {
           </div>
 
           <div className="p-5">
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="flex gap-3 overflow-x-auto pb-2">
               {funnel.map(
                 (stage, index) => (
                   <Link
                     key={stage.label}
                     href={stage.href}
                     aria-label="Open admission stage records"
-                    className="ciu-dashboard-link ciu-funnel-stage relative block min-w-0 overflow-hidden rounded-xl border border-[#e0e9e2] p-3"
+                    className="ciu-dashboard-link ciu-funnel-stage relative block w-[170px] shrink-0 overflow-hidden rounded-xl border border-[#e0e9e2] p-3"
                     style={{ background: stage.tint }}
                   >
                     <div className="mb-3 min-h-[88px]">
@@ -1237,31 +1237,25 @@ export default function DashboardPage() {
               )}
             </div>
 
-            <div className="mt-4 border-t border-[#e6ede7] pt-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-extrabold uppercase tracking-[0.08em] text-[#40584e]">Lead status breakdown</h3>
-                <p className="text-[10px] text-[#728177]">Each lead is counted once in this breakdown.</p>
+            {intakeSummary.reconciliation.map((item) => (
+              <div key={item.label} className="w-[150px] shrink-0 rounded-xl border border-[#e4ebe5] bg-[#fbfdfb] p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="text-xs font-bold leading-tight text-[#344b3d]">{item.label}</div>
+                  <div className="text-lg font-black leading-none text-[#173b2b]">{item.count.toLocaleString()}</div>
+                </div>
+                <p className="mt-2 text-[10px] leading-relaxed text-[#7b8980]">{item.description}</p>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e9efea]">
+                  <div className="h-full rounded-full bg-[#8bc63f]" style={{ width: (intakeSummary.total ? item.count / intakeSummary.total * 100 : 0) + "%" }} />
+                </div>
+                <p className="mt-1 text-right text-[10px] font-bold text-[#62766a]">{intakeSummary.total ? Math.round(item.count / intakeSummary.total * 100) : 0}% of intake</p>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                {intakeSummary.reconciliation.map((item) => (
-                  <div key={item.label} className="rounded-xl border border-[#e4ebe5] bg-[#fbfdfb] p-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="text-xs font-bold text-[#344b3d]">{item.label}</div>
-                      <div className="text-xl font-black leading-none text-[#173b2b]">{item.count.toLocaleString()}</div>
-                    </div>
-                    <p className="mt-2 text-[10px] leading-relaxed text-[#7b8980]">{item.description}</p>
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e9efea]">
-                      <div className="h-full rounded-full bg-[#8bc63f]" style={{ width: (intakeSummary.total ? item.count / intakeSummary.total * 100 : 0) + "%" }} />
-                    </div>
-                    <p className="mt-1 text-right text-[10px] font-bold text-[#62766a]">{intakeSummary.total ? Math.round(item.count / intakeSummary.total * 100) : 0}% of intake</p>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-3 text-xs text-[#53665a]">
-                Accountability check: <strong>{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0) === intakeSummary.total ? "Balanced — all leads accounted for" : "Mismatch — review lead statuses"}</strong>
-                <span className="ml-2 text-[#728177]">{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0).toLocaleString()} / {intakeSummary.total.toLocaleString()} leads</span>
-              </div>
+            ))}
+            <div className="flex w-[170px] shrink-0 flex-col justify-center rounded-xl border border-[#dce9df] bg-[#f5faf5] p-3">
+              <div className="text-[10px] font-bold uppercase tracking-wide text-[#62766a]">Accountability check</div>
+              <div className="mt-2 text-xs font-extrabold text-[#075442]">{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0) === intakeSummary.total ? "Balanced" : "Mismatch — review statuses"}</div>
+              <div className="mt-1 text-[10px] text-[#728177]">{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0).toLocaleString()} / {intakeSummary.total.toLocaleString()} leads</div>
             </div>
+          </div>
           </div>
         </div>
 
@@ -1352,124 +1346,7 @@ export default function DashboardPage() {
           ANALYTICS ROW
       ===================================================== */}
 
-      <section className="ciu-animate-in ciu-animate-delay-2 mt-4 grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
-        {/* Pipeline overview */}
-
-        <div className="rounded-2xl border border-[#e2e9e5] bg-white shadow-[0_4px_18px_rgba(20,50,40,.035)]">
-          <div className="flex items-center justify-between rounded-t-2xl border-b border-[#dfeadd] bg-[#f4f9ef] px-5 py-4">
-            <div>
-              <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#819087]">
-                Revenue & admissions
-              </p>
-
-              <h2 className="mt-1 text-base font-black tracking-[-0.02em] text-[#17211b]">
-                Pipeline Overview
-              </h2>
-            </div>
-
-            <Link
-              href="/reports"
-              className="text-[10px] font-bold text-[#075442]"
-            >
-              Reports
-            </Link>
-          </div>
-
-          <div className="p-5">
-            <div className="mb-5 grid grid-cols-2 gap-3">
-              <Link href="/pipeline" className="ciu-dashboard-link block rounded-xl bg-[#f6f9f7] px-4 py-3">
-                <p className="text-[9px] font-bold uppercase tracking-wide text-[#84938b]">
-                  Open value
-                </p>
-
-                <p className="mt-1 truncate text-lg font-black text-[#17211b]">
-                  {money(
-                    stats.pipelineValue,
-                  )}
-                </p>
-              </Link>
-
-              <Link href="/reports" className="ciu-dashboard-link block rounded-xl bg-[#f6f9f7] px-4 py-3">
-                <p className="text-[9px] font-bold uppercase tracking-wide text-[#84938b]">
-                  Weighted forecast
-                </p>
-
-                <p className="mt-1 truncate text-lg font-black text-[#075442]">
-                  {money(
-                    stats.weightedForecast,
-                  )}
-                </p>
-              </Link>
-            </div>
-
-            <div className="space-y-5">
-              {pipelineOverview.map(
-                (stage, index) => (
-                  <Link key={stage.label} href="/pipeline" className="ciu-dashboard-link block rounded-lg px-2 py-1 -mx-2">
-                    <div className="mb-2 flex items-center justify-between">
-                      <div>
-                        <p className="text-[11px] font-bold text-[#34433b]">
-                          {stage.label}
-                        </p>
-
-                        <p className="mt-0.5 text-[9px] text-[#929e98]">
-                          {stage.description}
-                        </p>
-                      </div>
-
-                      <div className="text-right">
-                        <p className="text-[11px] font-black text-[#17211b]">
-                          {stage.value
-                            ? money(
-                                stage.value,
-                              )
-                            : stage.count}
-                        </p>
-
-                        <p className="text-[9px] text-[#929e98]">
-                          {stage.count}{" "}
-                          records
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="h-2 overflow-hidden rounded-full bg-[#edf1ef]">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${stage.width}%`,
-                          background:
-                            index === 0
-                              ? "#075442"
-                              : index ===
-                                  1
-                                ? "#65a82f"
-                                : "#9ad447",
-                        }}
-                      />
-                    </div>
-                  </Link>
-                ),
-              )}
-            </div>
-
-            <div className="mt-5 border-t border-[#edf1ef] pt-4">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold text-[#7f8e86]">
-                  Average opportunity
-                </span>
-
-                <Link href="/pipeline" className="ciu-dashboard-link rounded-md text-[11px] font-black text-[#17211b]">
-                  {money(
-                    stats.averageDeal,
-                  )}
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Performance */}
+      {/* Performance */}
 
         <div className="rounded-2xl border border-[#e2e9e5] bg-white shadow-[0_4px_18px_rgba(20,50,40,.035)]">
           <div className="flex items-center justify-between rounded-t-2xl border-b border-[#dfeadd] bg-[#f4f9ef] px-5 py-4">
