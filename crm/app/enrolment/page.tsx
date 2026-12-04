@@ -1,0 +1,215 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { useIntakeSelection } from "@/lib/use-intake-selection";
+
+type Lead = {
+  id: string;
+  ciu_number: string | null;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  product_service: string | null;
+  status: string | null;
+  follow_up_status: string | null;
+  next_follow_up_at: string | null;
+  assigned_to: string | null;
+  intake_year: number | null;
+  intake_month: number | null;
+  created_at: string;
+};
+type Staff = { id: string; full_name: string | null; role: string | null; is_active: boolean | null };
+type Task = { id: string; title: string; description: string | null; lead_id: string | null; assigned_to: string | null; due_at: string | null; status: string; priority: string | null; created_at: string; completed_at: string | null };
+type Interaction = { id: string; lead_id: string | null; outcome: string | null; contacted_at: string | null; assigned_to: string | null };
+
+const supabase = createClient();
+const norm = (v: string | null | undefined) => (v || "").trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+const isRegistered = (lead: Lead) => ["enrolled", "registered", "registration complete", "student registered"].includes(norm(lead.status));
+const isAdmittedStatus = (value: string | null | undefined) => {
+  const s = norm(value);
+  return ["admitted", "applied/admitted", "acceptance fee paid", "paid acceptance fee", "accepted", "offer made"].includes(s);
+};
+const dateLabel = (value: string | null | undefined) => value ? new Date(value).toLocaleDateString("en-UG", { day: "2-digit", month: "short", year: "numeric" }) : "Not scheduled";
+const intakeLabel = (lead: Lead) => lead.intake_month && lead.intake_year ? `${new Date(lead.intake_year, lead.intake_month - 1, 1).toLocaleString("en", { month: "short" })} ${lead.intake_year}` : "Intake not set";
+const activeTask = (task: Task) => !["completed", "cancelled"].includes(norm(task.status));
+
+export default function StudentEnrolmentPage() {
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [interactions, setInteractions] = useState<Interaction[]>([]);
+  const [currentUserId, setCurrentUserId] = useState("");
+  const [currentRole, setCurrentRole] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [query, setQuery] = useState("");
+  const [section, setSection] = useState("pending");
+  const [selectedIntake, setSelectedIntake] = useIntakeSelection();
+  const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskType, setTaskType] = useState("call");
+  const [dueDate, setDueDate] = useState("");
+  const [assignee, setAssignee] = useState("");
+  const [priority, setPriority] = useState("medium");
+  const [saving, setSaving] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) throw new Error("Please sign in to view Student Enrolment.");
+      setCurrentUserId(authData.user.id);
+      const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
+      if (profileError) throw profileError;
+      const role = profile?.role || "";
+      setCurrentRole(role);
+
+      let leadQuery = supabase.from("leads").select("id,ciu_number,name,phone,email,product_service,status,follow_up_status,next_follow_up_at,assigned_to,intake_year,intake_month,created_at").order("name", { ascending: true });
+      if (role === "salesperson") leadQuery = leadQuery.eq("assigned_to", authData.user.id);
+      const [leadResult, staffResult, taskResult, interactionResult] = await Promise.all([
+        leadQuery,
+        supabase.from("profiles").select("id,full_name,role,is_active").eq("is_active", true).order("full_name", { ascending: true }),
+        supabase.from("tasks").select("id,title,description,lead_id,assigned_to,due_at,status,priority,created_at,completed_at").order("created_at", { ascending: false }),
+        supabase.from("engagement_interactions").select("id,lead_id,outcome,contacted_at,assigned_to").order("contacted_at", { ascending: false }),
+      ]);
+      if (leadResult.error) throw leadResult.error;
+      if (staffResult.error) throw staffResult.error;
+      if (taskResult.error) throw taskResult.error;
+      if (interactionResult.error) throw interactionResult.error;
+      setLeads((leadResult.data || []) as Lead[]);
+      setStaff((staffResult.data || []) as Staff[]);
+      setTasks((taskResult.data || []) as Task[]);
+      setInteractions((interactionResult.data || []) as Interaction[]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load admitted students.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadData(); }, [loadData]);
+
+  const admitted = useMemo(() => {
+    const admittedInteractionLeadIds = new Set(interactions.filter(i => norm(i.outcome) === "admitted").map(i => i.lead_id).filter(Boolean));
+    return leads.filter(lead => (isAdmittedStatus(lead.status) || admittedInteractionLeadIds.has(lead.id)) && !["lost", "lost lead", "dropped", "not interested"].includes(norm(lead.status)));
+  }, [leads, interactions]);
+
+  const rows = useMemo(() => admitted.map(lead => {
+    const registered = isRegistered(lead);
+    const leadTasks = tasks.filter(task => task.lead_id === lead.id);
+    const openTasks = leadTasks.filter(activeTask).sort((a,b) => {
+      if (!a.due_at) return 1;
+      if (!b.due_at) return -1;
+      return new Date(a.due_at).getTime() - new Date(b.due_at).getTime();
+    });
+    const nextTask = openTasks[0] || null;
+    const lastContact = interactions.find(item => item.lead_id === lead.id) || null;
+    const overdue = !registered && !!nextTask?.due_at && new Date(nextTask.due_at).getTime() < Date.now();
+    return { lead, registered, openTasks, nextTask, lastContact, overdue };
+  }), [admitted, tasks, interactions]);
+
+  const intakeOptions = useMemo(() => [...new Set(rows.map(r => intakeLabel(r.lead)))].sort(), [rows]);
+  const filtered = rows.filter(row => {
+    const text = [row.lead.name, row.lead.ciu_number, row.lead.phone, row.lead.email, row.lead.product_service, staff.find(s => s.id === row.lead.assigned_to)?.full_name].join(" ").toLowerCase();
+    if (query && !text.includes(query.toLowerCase())) return false;
+    if (selectedIntake && selectedIntake !== "all" && intakeLabel(row.lead) !== selectedIntake) return false;
+    if (section === "registered") return row.registered;
+    if (row.registered) return false;
+    if (section === "due") return row.overdue || (!row.nextTask && (!row.lead.next_follow_up_at || new Date(row.lead.next_follow_up_at).getTime() <= Date.now()));
+    if (section === "progress") return !!row.lastContact || !!row.nextTask || !!row.lead.next_follow_up_at;
+    if (section === "risk") return row.overdue || (!row.lastContact && !row.nextTask);
+    return true;
+  });
+
+  const counts = useMemo(() => ({
+    all: rows.filter(r => !r.registered).length,
+    due: rows.filter(r => !r.registered && (r.overdue || (!r.nextTask && (!r.lead.next_follow_up_at || new Date(r.lead.next_follow_up_at).getTime() <= Date.now())))).length,
+    progress: rows.filter(r => !r.registered && (!!r.lastContact || !!r.nextTask || !!r.lead.next_follow_up_at)).length,
+    registered: rows.filter(r => r.registered).length,
+    risk: rows.filter(r => !r.registered && (r.overdue || (!r.lastContact && !r.nextTask))).length,
+  }), [rows]);
+
+  const startFollowUp = (lead: Lead) => {
+    setSelectedLead(lead);
+    setTaskTitle(`Student enrolment follow-up — ${lead.name || lead.ciu_number || "Student"}`);
+    setTaskType("call");
+    setDueDate(new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16));
+    setAssignee(lead.assigned_to || currentUserId);
+    setPriority("medium");
+    setNotice("");
+  };
+
+  const saveFollowUp = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedLead || !taskTitle.trim() || !dueDate || !assignee) {
+      setError("Enter a task title, due date and staff member.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const { error: insertError } = await supabase.from("tasks").insert({
+        title: taskTitle.trim(),
+        description: `Student enrolment follow-up for ${selectedLead.name || "admitted student"}. Record the contact outcome and next action in CRM.`,
+        task_type: taskType,
+        lead_id: selectedLead.id,
+        assigned_to: assignee,
+        due_at: new Date(dueDate).toISOString(),
+        status: "pending",
+        priority,
+        created_by: currentUserId,
+      });
+      if (insertError) throw insertError;
+      setSelectedLead(null);
+      setNotice("Follow-up task created and linked to the admitted student.");
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create follow-up task.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const personName = (id: string | null) => id ? (staff.find(p => p.id === id)?.full_name || "Assigned staff member") : "Unassigned";
+
+  return <main className="mx-auto w-full max-w-[1500px] space-y-5 p-4 md:p-6">
+    <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+      <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Admissions to registration</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Student Enrolment</h1><p className="mt-1 text-sm text-slate-600">Follow admitted students through to confirmed registration.</p></div>
+      <button onClick={() => void loadData()} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Refresh list</button>
+    </div>
+    {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+    {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      {[
+        {key:"all",label:"Awaiting registration",value:counts.all},
+        {key:"due",label:"Follow-ups due",value:counts.due},
+        {key:"progress",label:"Follow-up in progress",value:counts.progress},
+        {key:"risk",label:"At risk",value:counts.risk},
+        {key:"registered",label:"Registered",value:counts.registered},
+      ].map(item => <button key={item.key} onClick={() => setSection(item.key)} className={`rounded-xl border bg-white p-4 text-left transition hover:border-emerald-400 ${section===item.key ? "border-emerald-600 ring-1 ring-emerald-600" : "border-slate-200"}`}><p className="text-xs font-medium text-slate-500">{item.label}</p><p className="mt-2 text-2xl font-bold text-slate-900">{loading ? "—" : item.value.toLocaleString()}</p></button>)}
+    </div>
+    <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 md:flex-row">
+      <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search name, student number, phone, programme…" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600" />
+      <select value={selectedIntake || "all"} onChange={e => setSelectedIntake(e.target.value === "all" ? "" : e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">All intakes</option>{intakeOptions.map(i => <option key={i} value={i}>{i}</option>)}</select>
+      <a href="/tasks" className="rounded-lg border border-slate-300 px-4 py-2 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">Open Tasks</a>
+    </div>
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3"><h2 className="font-semibold text-slate-900">{section === "registered" ? "Registered students" : section === "due" ? "Follow-ups due" : section === "progress" ? "Registration follow-up in progress" : section === "risk" ? "Students at risk" : "Admitted students"}</h2><span className="text-xs text-slate-500">{filtered.length} records</span></div>
+      {loading ? <div className="p-10 text-center text-sm text-slate-500">Loading admitted students…</div> : filtered.length === 0 ? <div className="p-10 text-center"><p className="font-medium text-slate-700">No students found in this view.</p><p className="mt-1 text-sm text-slate-500">Check the intake filter or confirm that admission outcomes are recorded on the lead or interaction.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[1000px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Student</th><th className="px-4 py-3">Programme / intake</th><th className="px-4 py-3">Assigned to</th><th className="px-4 py-3">Next follow-up</th><th className="px-4 py-3">Last contact</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr></thead><tbody className="divide-y divide-slate-100">
+        {filtered.map(({lead,registered,nextTask,lastContact,overdue}) => <tr key={lead.id} className="hover:bg-slate-50/70"><td className="px-4 py-3"><p className="font-semibold text-slate-900">{lead.name || "Name not recorded"}</p><p className="mt-0.5 text-xs text-slate-500">{lead.ciu_number || "No student number"}{lead.phone ? ` · ${lead.phone}` : ""}</p></td><td className="px-4 py-3"><p className="text-slate-800">{lead.product_service || "Programme not recorded"}</p><p className="mt-0.5 text-xs text-slate-500">{intakeLabel(lead)}</p></td><td className="px-4 py-3 text-slate-700">{personName(lead.assigned_to)}</td><td className="px-4 py-3"><p className={overdue ? "font-semibold text-red-700" : "text-slate-700"}>{nextTask ? dateLabel(nextTask.due_at) : dateLabel(lead.next_follow_up_at)}</p><p className="mt-0.5 max-w-[230px] truncate text-xs text-slate-500">{nextTask?.title || "No open follow-up task"}</p></td><td className="px-4 py-3 text-slate-600">{dateLabel(lastContact?.contacted_at)}</td><td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${registered ? "bg-emerald-50 text-emerald-700" : overdue ? "bg-red-50 text-red-700" : nextTask || lastContact ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{registered ? "Registered in CRM" : overdue ? "Overdue" : nextTask || lastContact ? "Follow-up active" : "Needs follow-up"}</span></td><td className="px-4 py-3">{registered ? <span className="text-xs text-emerald-700">Complete</span> : <button onClick={() => startFollowUp(lead)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Create follow-up</button>}</td></tr>)}
+      </tbody></table></div>}
+    </div>
+    <p className="text-xs leading-5 text-slate-500">Student lists are assembled from lead admission status and recorded engagement outcomes, then matched to existing tasks by lead ID. “Registered in CRM” reflects the current lead status; this screen does not independently verify registration with Campus Dynamics.</p>
+    {selectedLead && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="followup-heading"><form onSubmit={saveFollowUp} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3"><div><h2 id="followup-heading" className="text-lg font-bold text-slate-900">Create enrolment follow-up</h2><p className="mt-1 text-sm text-slate-500">{selectedLead.name || "Admitted student"} · {selectedLead.product_service || "Programme not set"}</p></div><button type="button" onClick={() => setSelectedLead(null)} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button></div>
+      <label className="block text-sm font-medium text-slate-700">Task title<input value={taskTitle} onChange={e => setTaskTitle(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+      <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium text-slate-700">Contact method<select value={taskType} onChange={e => setTaskType(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="call">Phone call</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="meeting">Meeting</option></select></label><label className="block text-sm font-medium text-slate-700">Priority<select value={priority} onChange={e => setPriority(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label></div>
+      <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium text-slate-700">Due date and time<input type="datetime-local" value={dueDate} onChange={e => setDueDate(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label><label className="block text-sm font-medium text-slate-700">Assigned staff<select value={assignee} onChange={e => setAssignee(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Choose staff</option>{staff.map(person => <option key={person.id} value={person.id}>{person.full_name || person.id}</option>)}</select></label></div>
+      <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setSelectedLead(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button><button disabled={saving} type="submit" className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving…" : "Save follow-up"}</button></div>
+    </form></div>}
+  </main>;
+}
