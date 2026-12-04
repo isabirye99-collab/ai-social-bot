@@ -427,7 +427,7 @@ export default function DashboardPage() {
         opportunitiesQuery,
         pipelineStagesQuery,
         fetchAllPages(tasksQuery),
-        admissionsQuery,
+        fetchAllPages(admissionsQuery),
         fetchAllPages(engagementsQuery),
         approvedTargetsQuery,
         alumniTotalQuery,
@@ -571,11 +571,10 @@ export default function DashboardPage() {
     return lead.intake_year === selectedIntakeParts?.[0] && lead.intake_month === selectedIntakeParts?.[1];
   }), [leads, selectedIntake, selectedIntakeParts?.[0], selectedIntakeParts?.[1]]);
   const selectedLeadIds = useMemo(() => new Set(selectedIntakeLeads.map((lead) => lead.id)), [selectedIntakeLeads]);
-  const selectedIntakeAdmissions = useMemo(() => admissions.filter((item) => {
-    if (selectedIntake === "unassigned") return !item.intake_year || !item.intake_month;
-    if (selectedIntake === "all") return true;
-    return item.intake_year === selectedIntakeParts?.[0] && item.intake_month === selectedIntakeParts?.[1];
-  }), [admissions, selectedIntake, selectedIntakeParts?.[0], selectedIntakeParts?.[1]]);
+  const selectedIntakeAdmissions = useMemo(
+    () => admissions.filter(item => !!item.lead_id && selectedLeadIds.has(item.lead_id)),
+    [admissions, selectedLeadIds],
+  );
   const selectedIntakeTasks = useMemo(() => tasks.filter((task) => {
     if (selectedIntake === "unassigned") return !task.intake_year || !task.intake_month;
     if (selectedIntake === "all") return true;
@@ -814,9 +813,8 @@ export default function DashboardPage() {
       const programme = (lead.product_service || "Programme not recorded").trim() || "Programme not recorded";
       programmes.set(programme, (programmes.get(programme) || 0) + 1);
     });
-    const cohortAdmissions = selectedIntake === "all" ? admissions : selectedIntake === "unassigned"
-      ? admissions.filter((item) => !item.intake_year || !item.intake_month)
-      : admissions.filter((item) => item.intake_year === year && item.intake_month === month);
+    const intakeLeadIds = new Set(intakeLeads.map(lead => lead.id));
+    const cohortAdmissions = admissions.filter(item => !!item.lead_id && intakeLeadIds.has(item.lead_id));
     const applied = intakeLeads.filter(lead => {
       const status = normalizeRecruitmentStage(lead.status);
       const followUp = normalizeRecruitmentStage(lead.follow_up_status);
@@ -863,8 +861,8 @@ export default function DashboardPage() {
       { label: "Leads", value: intakeSummary.total, color: "#075442", tint: "#eaf4ef", href: "/leads" },
       { label: "Interested", value: intakeSummary.interested, color: "#8bc63f", tint: "#f1f8e8", href: "/leads" },
       { label: "Applied", value: intakeSummary.applied, color: "#075442", tint: "#eaf4ef", href: "/pipeline" },
-      { label: "Admitted", value: intakeSummary.admitted, color: "#8bc63f", tint: "#f1f8e8", href: "/pipeline" },
-      { label: "Enrolled", value: intakeSummary.enrolled, color: "#075442", tint: "#eaf4ef", href: "/pipeline" },
+      { label: "Admitted", value: intakeSummary.admitted, color: "#8bc63f", tint: "#f1f8e8", href: "/enrolment" },
+      { label: "Enrolled", value: intakeSummary.enrolled, color: "#075442", tint: "#eaf4ef", href: "/enrolment" },
     ];
     const first = Math.max(stages[0].value, 1);
     return stages.map((stage) => ({
