@@ -97,6 +97,7 @@ export default function EngagementPage() {
    }
    const selectedLead=leads.find(x=>x.id===form.lead_id);
    const followUpAt=form.follow_up_at?new Date(form.follow_up_at).toISOString():null;
+   if(followUpAt&&!selectedLead) throw new Error("Link this contact to a lead in Leads before scheduling a follow-up task. This keeps the task connected to the correct prospective student.");
    const payload={contact_id:contactId,lead_id:form.lead_id||null,channel:form.channel,reason:form.reason,response:form.response,notes:form.notes.trim()||null,outcome:form.outcome,assigned_to:form.assigned_to||user.id,follow_up_at:followUpAt};
    let interactionId=editing;
    let existingTaskId:string|null=null;
@@ -130,6 +131,10 @@ export default function EngagementPage() {
      taskId=insertTask.data.id;
     }
     if(interactionId){const linkTask=await supabase.from("engagement_interactions").update({task_id:taskId}).eq("id",interactionId);if(linkTask.error)throw linkTask.error;}
+   } else if(existingTaskId){
+    // Keep the task record for audit purposes, but cancel an open follow-up when the date or lead is removed.
+    const cancelTask=await supabase.from("tasks").update({status:"cancelled"}).eq("id",existingTaskId).in("status",["pending","in_progress"]);
+    if(cancelTask.error)throw cancelTask.error;
    }
    setForm(blankInteraction);setEditing(null);setSuccess((editing?"Interaction updated.":"Interaction logged.")+(selectedLead&&followUpAt?" Follow-up task assigned.":"")+(selectedLead&&!leadOwnerUpdated?" The task is assigned, but only a manager or the current lead owner can change the lead owner.":""));await load();
   }catch(e){setError(e instanceof Error?e.message:"Could not save interaction.");}finally{setSaving(false);}
