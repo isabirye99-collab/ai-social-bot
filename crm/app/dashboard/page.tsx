@@ -931,57 +931,23 @@ export default function DashboardPage() {
     [selectedIntakeLeads],
   );
 
+  // Daily operations only: recruitment status totals are already shown above.
   const focusItems = [
     {
       label: "Follow-ups due",
-      description:
-        "Leads requiring immediate attention",
+      description: "Leads requiring attention today",
       value: stats.followUpsDue,
       href: "/leads",
       icon: "clock",
       tone: "amber",
     },
     {
-      label: "Tasks today",
-      description:
-        "Outstanding work scheduled today",
+      label: "Tasks scheduled today",
+      description: "Open tasks due on the selected intake today",
       value: stats.tasksToday,
       href: "/tasks",
       icon: "calendar",
       tone: "green",
-    },
-    {
-      label: "Interested",
-      description: "Leads marked as interested or qualified",
-      value: stats.interested,
-      href: "/leads",
-      icon: "target",
-      tone: "lime",
-    },
-    {
-      label: "Dropped",
-      description: "Leads marked dropped, lost or not interested",
-      value: stats.dropped,
-      href: "/leads",
-      icon: "alert",
-      tone: "amber",
-    },
-    {
-      label: "In progress",
-      description: "Remaining leads still being worked",
-      value: stats.inProgress,
-      href: "/leads",
-      icon: "clock",
-      tone: "green",
-    },
-    {
-      label: "Enrolled students",
-      description:
-        "Successful admissions",
-      value: stats.enrolled,
-      href: "/pipeline",
-      icon: "student",
-      tone: "dark",
     },
   ];
 
