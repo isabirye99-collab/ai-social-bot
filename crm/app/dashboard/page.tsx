@@ -44,6 +44,7 @@ type PipelineStage = {
 
 type Task = {
   id: string;
+  title: string | null;
   lead_id?: string | null;
   assigned_to: string | null;
   due_at: string | null;
@@ -371,7 +372,7 @@ export default function DashboardPage() {
       const tasksQuery = assignedFilter(
         supabase
           .from("tasks")
-          .select("id,lead_id,assigned_to,due_at,status,intake_year,intake_month"),
+          .select("id,title,lead_id,assigned_to,due_at,status,intake_year,intake_month"),
       );
 
       const admissionsQuery = supabase
@@ -941,15 +942,15 @@ export default function DashboardPage() {
       icon: "clock",
       tone: "amber",
     },
-    {
-      label: "Tasks scheduled today",
-      description: "Open tasks due on the selected intake today",
-      value: stats.tasksToday,
-      href: "/tasks",
-      icon: "calendar",
-      tone: "green",
-    },
   ];
+
+  const todaysScheduledTasks = useMemo(
+    () => selectedIntakeTasks
+      .filter((task) => sameDay(task.due_at) && !["completed", "done", "cancelled"].includes((task.status || "").toLowerCase()))
+      .sort((a, b) => new Date(a.due_at || 0).getTime() - new Date(b.due_at || 0).getTime())
+      .slice(0, 5),
+    [selectedIntakeTasks],
+  );
 
   const today = new Date();
 
@@ -1236,7 +1237,24 @@ export default function DashboardPage() {
             )}
           </div>
 
-
+          <div className="border-t border-[#edf1ef] px-5 py-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h3 className="text-[11px] font-extrabold text-[#34433b]">Scheduled tasks today</h3>
+              <Link href="/tasks" className="text-[10px] font-bold text-[#075442] hover:text-[#5f8e2b]">View tasks</Link>
+            </div>
+            {todaysScheduledTasks.length ? (
+              <ul className="space-y-2">
+                {todaysScheduledTasks.map((task) => (
+                  <li key={task.id} className="flex items-start justify-between gap-3 rounded-lg bg-[#f8fbf9] px-3 py-2">
+                    <span className="min-w-0 text-[11px] font-semibold text-[#34433b]">{task.title || "Scheduled task"}</span>
+                    <span className="shrink-0 text-[10px] text-[#718078]">{task.due_at ? new Date(task.due_at).toLocaleTimeString("en-UG", { hour: "2-digit", minute: "2-digit" }) : "No time set"}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[11px] text-[#929e98]">No open tasks are scheduled for today in this intake.</p>
+            )}
+          </div>
         </div>
       </section>
 
