@@ -31,7 +31,8 @@ export default function AlumniProfilePage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
   const supabase = createClient();
-  const [profile, setProfile] = useState<AlumniProfile | null>(null);\n  const [contactHistory, setContactHistory] = useState<AlumniContactLog[]>([]);
+  const [profile, setProfile] = useState<AlumniProfile | null>(null);
+  const [contactHistory, setContactHistory] = useState<AlumniContactLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
