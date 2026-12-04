@@ -78,6 +78,8 @@ export default function StudentEnrolmentPage() {
   const [studentOutcome, setStudentOutcome] = useState("Follow up later");
   const [feedbackDraft, setFeedbackDraft] = useState("");
   const [nextFollowUpDraft, setNextFollowUpDraft] = useState("");
+  const [intakeYearDraft, setIntakeYearDraft] = useState("");
+  const [intakeMonthDraft, setIntakeMonthDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [showContactForm, setShowContactForm] = useState(false);
   const [contactSaving, setContactSaving] = useState(false);
@@ -184,6 +186,8 @@ export default function StudentEnrolmentPage() {
     setStudentOutcome(isRegistered(lead) ? "Enrolled" : "Follow up later");
     setFeedbackDraft(lead.feedback || "");
     setNextFollowUpDraft(lead.next_follow_up_at ? new Date(lead.next_follow_up_at).toISOString().slice(0, 16) : "");
+    setIntakeYearDraft(lead.intake_year ? String(lead.intake_year) : "");
+    setIntakeMonthDraft(lead.intake_month ? String(lead.intake_month) : "");
     setError("");
     setNotice("");
   };
@@ -202,19 +206,25 @@ export default function StudentEnrolmentPage() {
       const outcome = studentOutcome;
       const status = outcome === "Enrolled"
         ? "converted"
-        : ["Not interested", "Lost / withdrawn", "Wrong number"].includes(outcome)
-          ? (outcome === "Wrong number" ? "unqualified" : "lost")
-          : "contacted";
+        : outcome === "Admitted" || outcome === "Acceptance Fee Paid" || outcome === "Application Fee Paid" || outcome === "Applied"
+          ? "qualified"
+          : ["Not interested", "Lost / withdrawn", "Wrong number"].includes(outcome)
+            ? (outcome === "Wrong number" ? "unqualified" : "lost")
+            : "contacted";
       const { error: updateError } = await supabase.from("leads").update({
         status,
         follow_up_status: outcome,
         feedback: feedbackDraft.trim() || null,
+        intake_year: intakeYearDraft ? Number(intakeYearDraft) : null,
+        intake_month: intakeMonthDraft ? Number(intakeMonthDraft) : null,
+        updated_at: new Date().toISOString(),
         next_follow_up_at: outcome === "Enrolled" || ["Not interested", "Lost / withdrawn", "Wrong number"].includes(outcome)
           ? null
           : nextFollowUpDraft ? new Date(nextFollowUpDraft).toISOString() : null,
-        updated_at: new Date().toISOString(),
       }).eq("id", selectedLead.id);
       if (updateError) throw updateError;
+      const { error: admissionIntakeError } = await supabase.from("admissions").update({ intake_year: intakeYearDraft ? Number(intakeYearDraft) : null, intake_month: intakeMonthDraft ? Number(intakeMonthDraft) : null }).eq("lead_id", selectedLead.id);
+      if (admissionIntakeError) throw admissionIntakeError;
       setSelectedLead(null);
       setNotice(outcome === "Enrolled" ? "Student marked as enrolled." : "Student feedback and outcome saved.");
       await loadData();
@@ -404,6 +414,7 @@ export default function StudentEnrolmentPage() {
     </form></div>}
     {selectedLead && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="student-update-heading"><form onSubmit={saveStudentUpdate} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
       <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Student enrolment record</p><h2 id="student-update-heading" className="mt-1 text-lg font-bold text-slate-900">{selectedLead.name || "Student"}</h2><p className="mt-1 text-sm text-slate-500">{selectedLead.ciu_number || "No student number"} · {selectedLead.product_service || "Programme not recorded"}</p><p className="mt-1 text-sm text-slate-500">{selectedLead.phone || "No phone"}{selectedLead.email ? " · " + selectedLead.email : ""}</p></div><button type="button" onClick={() => setSelectedLead(null)} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button></div>
+      <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold text-slate-700">Intake year<input type="number" min="2020" max="2100" value={intakeYearDraft} onChange={e => setIntakeYearDraft(e.target.value)} placeholder="e.g. 2027" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-normal" /></label><label className="block text-sm font-semibold text-slate-700">Intake month<select value={intakeMonthDraft} onChange={e => setIntakeMonthDraft(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal"><option value="">Not set</option><option value="2">February</option><option value="4">April</option><option value="8">August</option><option value="11">November</option></select></label></div>
       <label className="block text-sm font-semibold text-slate-700">Outcome<select value={studentOutcome} onChange={e => setStudentOutcome(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm">
         <option value="Applied">Applied / application submitted</option>
         <option value="Admitted">Admitted</option>
