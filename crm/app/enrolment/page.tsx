@@ -31,6 +31,7 @@ const isAdmittedStatus = (value: string | null | undefined) => {
   return ["admitted", "applied/admitted", "acceptance fee paid", "paid acceptance fee", "accepted", "offer made"].includes(s);
 };
 const dateLabel = (value: string | null | undefined) => value ? new Date(value).toLocaleDateString("en-UG", { day: "2-digit", month: "short", year: "numeric" }) : "Not scheduled";
+const intakeKey = (lead: Lead) => lead.intake_month && lead.intake_year ? `${lead.intake_year}-${lead.intake_month}` : "unassigned";
 const intakeLabel = (lead: Lead) => lead.intake_month && lead.intake_year ? `${new Date(lead.intake_year, lead.intake_month - 1, 1).toLocaleString("en", { month: "short" })} ${lead.intake_year}` : "Intake not set";
 const activeTask = (task: Task) => !["completed", "cancelled"].includes(norm(task.status));
 
@@ -40,7 +41,6 @@ export default function StudentEnrolmentPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [interactions, setInteractions] = useState<Interaction[]>([]);
   const [currentUserId, setCurrentUserId] = useState("");
-  const [currentRole, setCurrentRole] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -66,7 +66,6 @@ export default function StudentEnrolmentPage() {
       const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
       if (profileError) throw profileError;
       const role = profile?.role || "";
-      setCurrentRole(role);
 
       let leadQuery = supabase.from("leads").select("id,ciu_number,name,phone,email,product_service,status,follow_up_status,next_follow_up_at,assigned_to,intake_year,intake_month,created_at").order("name", { ascending: true });
       if (role === "salesperson") leadQuery = leadQuery.eq("assigned_to", authData.user.id);
@@ -99,7 +98,7 @@ export default function StudentEnrolmentPage() {
   }, [leads, interactions]);
 
   const rows = useMemo(() => admitted.map(lead => {
-    const registered = isRegistered(lead);
+    const registered = isRegistered(lead) || interactions.some(item => item.lead_id === lead.id && ["enrolled", "registered", "registration complete"].includes(norm(item.outcome)));
     const leadTasks = tasks.filter(task => task.lead_id === lead.id);
     const openTasks = leadTasks.filter(activeTask).sort((a,b) => {
       if (!a.due_at) return 1;
@@ -112,11 +111,11 @@ export default function StudentEnrolmentPage() {
     return { lead, registered, openTasks, nextTask, lastContact, overdue };
   }), [admitted, tasks, interactions]);
 
-  const intakeOptions = useMemo(() => [...new Set(rows.map(r => intakeLabel(r.lead)))].sort(), [rows]);
+  const intakeOptions = useMemo(() => [...new Set(rows.map(r => intakeKey(r.lead)))].sort(), [rows]);
   const filtered = rows.filter(row => {
     const text = [row.lead.name, row.lead.ciu_number, row.lead.phone, row.lead.email, row.lead.product_service, staff.find(s => s.id === row.lead.assigned_to)?.full_name].join(" ").toLowerCase();
     if (query && !text.includes(query.toLowerCase())) return false;
-    if (selectedIntake && selectedIntake !== "all" && intakeLabel(row.lead) !== selectedIntake) return false;
+    if (selectedIntake && selectedIntake !== "all" && intakeKey(row.lead) !== selectedIntake) return false;
     if (section === "registered") return row.registered;
     if (row.registered) return false;
     if (section === "due") return row.overdue || (!row.nextTask && (!row.lead.next_follow_up_at || new Date(row.lead.next_follow_up_at).getTime() <= Date.now()));
@@ -195,7 +194,7 @@ export default function StudentEnrolmentPage() {
     </div>
     <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 md:flex-row">
       <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search name, student number, phone, programme…" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600" />
-      <select value={selectedIntake || "all"} onChange={e => setSelectedIntake(e.target.value === "all" ? "" : e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">All intakes</option>{intakeOptions.map(i => <option key={i} value={i}>{i}</option>)}</select>
+      <select value={selectedIntake || "all"} onChange={e => setSelectedIntake(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">All intakes</option>{intakeOptions.map(i => <option key={i} value={i}>{i === "unassigned" ? "Intake not set" : (() => { const [year, month] = i.split("-").map(Number); return `${new Date(year, month - 1, 1).toLocaleString("en", { month: "short" })} ${year}`; })()}</option>)}</select>
       <a href="/tasks" className="rounded-lg border border-slate-300 px-4 py-2 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">Open Tasks</a>
     </div>
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -204,7 +203,7 @@ export default function StudentEnrolmentPage() {
         {filtered.map(({lead,registered,nextTask,lastContact,overdue}) => <tr key={lead.id} className="hover:bg-slate-50/70"><td className="px-4 py-3"><p className="font-semibold text-slate-900">{lead.name || "Name not recorded"}</p><p className="mt-0.5 text-xs text-slate-500">{lead.ciu_number || "No student number"}{lead.phone ? ` · ${lead.phone}` : ""}</p></td><td className="px-4 py-3"><p className="text-slate-800">{lead.product_service || "Programme not recorded"}</p><p className="mt-0.5 text-xs text-slate-500">{intakeLabel(lead)}</p></td><td className="px-4 py-3 text-slate-700">{personName(lead.assigned_to)}</td><td className="px-4 py-3"><p className={overdue ? "font-semibold text-red-700" : "text-slate-700"}>{nextTask ? dateLabel(nextTask.due_at) : dateLabel(lead.next_follow_up_at)}</p><p className="mt-0.5 max-w-[230px] truncate text-xs text-slate-500">{nextTask?.title || "No open follow-up task"}</p></td><td className="px-4 py-3 text-slate-600">{dateLabel(lastContact?.contacted_at)}</td><td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${registered ? "bg-emerald-50 text-emerald-700" : overdue ? "bg-red-50 text-red-700" : nextTask || lastContact ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{registered ? "Registered in CRM" : overdue ? "Overdue" : nextTask || lastContact ? "Follow-up active" : "Needs follow-up"}</span></td><td className="px-4 py-3">{registered ? <span className="text-xs text-emerald-700">Complete</span> : <button onClick={() => startFollowUp(lead)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Create follow-up</button>}</td></tr>)}
       </tbody></table></div>}
     </div>
-    <p className="text-xs leading-5 text-slate-500">Student lists are assembled from lead admission status and recorded engagement outcomes, then matched to existing tasks by lead ID. “Registered in CRM” reflects the current lead status; this screen does not independently verify registration with Campus Dynamics.</p>
+    <p className="text-xs leading-5 text-slate-500">Student lists are assembled from lead admission status and recorded engagement outcomes, then matched to existing tasks by lead ID. Registration status is based on the current CRM lead status or a recorded enrolled/registered interaction; this screen does not independently verify registration with Campus Dynamics.</p>
     {selectedLead && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="followup-heading"><form onSubmit={saveFollowUp} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3"><div><h2 id="followup-heading" className="text-lg font-bold text-slate-900">Create enrolment follow-up</h2><p className="mt-1 text-sm text-slate-500">{selectedLead.name || "Admitted student"} · {selectedLead.product_service || "Programme not set"}</p></div><button type="button" onClick={() => setSelectedLead(null)} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button></div>
       <label className="block text-sm font-medium text-slate-700">Task title<input value={taskTitle} onChange={e => setTaskTitle(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
       <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium text-slate-700">Contact method<select value={taskType} onChange={e => setTaskType(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="call">Phone call</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="meeting">Meeting</option></select></label><label className="block text-sm font-medium text-slate-700">Priority<select value={priority} onChange={e => setPriority(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label></div>
