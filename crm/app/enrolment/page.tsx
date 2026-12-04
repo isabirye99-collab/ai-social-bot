@@ -35,6 +35,19 @@ const intakeKey = (lead: Lead) => lead.intake_month && lead.intake_year ? `${lea
 const intakeLabel = (lead: Lead) => lead.intake_month && lead.intake_year ? `${new Date(lead.intake_year, lead.intake_month - 1, 1).toLocaleString("en", { month: "short" })} ${lead.intake_year}` : "Intake not set";
 const activeTask = (task: Task) => !["completed", "cancelled"].includes(norm(task.status));
 
+async function fetchAllPages(baseQuery: any) {
+  const allRows: any[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await baseQuery.range(offset, offset + pageSize - 1);
+    if (error) return { data: null, error };
+    const batch = data || [];
+    allRows.push(...batch);
+    if (batch.length < pageSize) break;
+  }
+  return { data: allRows, error: null };
+}
+
 export default function StudentEnrolmentPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -54,19 +67,6 @@ export default function StudentEnrolmentPage() {
   const [assignee, setAssignee] = useState("");
   const [priority, setPriority] = useState("medium");
   const [saving, setSaving] = useState(false);
-
-  const fetchAllPages = async (baseQuery: any) => {
-    const allRows: any[] = [];
-    const pageSize = 1000;
-    for (let offset = 0; ; offset += pageSize) {
-      const { data, error } = await baseQuery.range(offset, offset + pageSize - 1);
-      if (error) return { data: null, error };
-      const batch = data || [];
-      allRows.push(...batch);
-      if (batch.length < pageSize) break;
-    }
-    return { data: allRows, error: null };
-  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
