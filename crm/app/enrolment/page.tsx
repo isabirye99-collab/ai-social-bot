@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useIntakeSelection } from "@/lib/use-intake-selection";
 
@@ -55,6 +55,19 @@ export default function StudentEnrolmentPage() {
   const [priority, setPriority] = useState("medium");
   const [saving, setSaving] = useState(false);
 
+  const fetchAllPages = async (baseQuery: any) => {
+    const allRows: any[] = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await baseQuery.range(offset, offset + pageSize - 1);
+      if (error) return { data: null, error };
+      const batch = data || [];
+      allRows.push(...batch);
+      if (batch.length < pageSize) break;
+    }
+    return { data: allRows, error: null };
+  };
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -70,10 +83,10 @@ export default function StudentEnrolmentPage() {
       let leadQuery = supabase.from("leads").select("id,ciu_number,name,phone,email,product_service,status,follow_up_status,next_follow_up_at,assigned_to,intake_year,intake_month,created_at").order("name", { ascending: true });
       if (role === "salesperson") leadQuery = leadQuery.eq("assigned_to", authData.user.id);
       const [leadResult, staffResult, taskResult, interactionResult] = await Promise.all([
-        leadQuery,
+        fetchAllPages(leadQuery),
         supabase.from("profiles").select("id,full_name,role,is_active").eq("is_active", true).order("full_name", { ascending: true }),
-        supabase.from("tasks").select("id,title,description,lead_id,assigned_to,due_at,status,priority,created_at,completed_at").order("created_at", { ascending: false }),
-        supabase.from("engagement_interactions").select("id,lead_id,outcome,contacted_at,assigned_to").order("contacted_at", { ascending: false }),
+        fetchAllPages(supabase.from("tasks").select("id,title,description,lead_id,assigned_to,due_at,status,priority,created_at,completed_at").order("created_at", { ascending: false })),
+        fetchAllPages(supabase.from("engagement_interactions").select("id,lead_id,outcome,contacted_at,assigned_to").order("contacted_at", { ascending: false })),
       ]);
       if (leadResult.error) throw leadResult.error;
       if (staffResult.error) throw staffResult.error;
@@ -143,7 +156,7 @@ export default function StudentEnrolmentPage() {
     setNotice("");
   };
 
-  const saveFollowUp = async (event: React.FormEvent) => {
+  const saveFollowUp = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedLead || !taskTitle.trim() || !dueDate || !assignee) {
       setError("Enter a task title, due date and staff member.");
