@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
-type Communication = { id: string; channel: string; subject: string | null; message_summary: string | null; audience: string | null; delivery_status: string | null; sent_at: string; alumni: { full_name: string; alumni_id: string } | null };
+type Communication = { id: string; channel: string; subject: string | null; message_summary: string | null; audience: string | null; delivery_status: string | null; sent_at: string; alumni: { full_name: string; alumni_id: string } | null };\ntype AlumniOption = { id: string; full_name: string; alumni_id: string };
 const card: React.CSSProperties = { background: "#fff", border: "1px solid #e4ebe6", borderRadius: 14, padding: 18, boxShadow: "0 4px 16px rgba(20,54,39,.035)" };
 const field: React.CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", marginTop: 6, height: 40, padding: "0 10px", border: "1px solid #dce5df", borderRadius: 8, background: "#fff", color: "#173d34" };
 const primary: React.CSSProperties = { border: 0, borderRadius: 8, padding: "9px 13px", background: "#106053", color: "#fff", fontWeight: 750, cursor: "pointer" };
@@ -12,21 +12,26 @@ const secondary: React.CSSProperties = { border: "1px solid #d9e4dd", borderRadi
 
 export default function AlumniCommunicationsPage() {
   const supabase = createClient();
-  const [items, setItems] = useState<Communication[]>([]);
+  const [items, setItems] = useState<Communication[]>([]);\n  const [alumni, setAlumni] = useState<AlumniOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [form, setForm] = useState({ channel: "Email", subject: "", message_summary: "", audience: "All alumni", delivery_status: "sent" });
+  const [form, setForm] = useState({ channel: "Phone", alumni_id: "", subject: "", message_summary: "", audience: "Individual alumni", delivery_status: "logged" });
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    const { data, error: queryError } = await supabase.from("alumni_communications")
-      .select("id,channel,subject,message_summary,audience,delivery_status,sent_at,alumni(full_name,alumni_id)")
-      .order("sent_at", { ascending: false }).limit(300);
-    if (queryError) setError(queryError.message);
-    else setItems((data || []) as unknown as Communication[]);
+    const [communicationResult, alumniResult] = await Promise.all([
+      supabase.from("alumni_communications")
+        .select("id,channel,subject,message_summary,audience,delivery_status,sent_at,alumni(full_name,alumni_id)")
+        .order("sent_at", { ascending: false }).limit(300),
+      supabase.from("alumni").select("id,full_name,alumni_id").neq("duplicate_review_status", "confirmed_duplicate").order("full_name").limit(2000)
+    ]);
+    if (communicationResult.error) setError(communicationResult.error.message);
+    else setItems((communicationResult.data || []) as unknown as Communication[]);
+    if (alumniResult.error) setError(alumniResult.error.message);
+    else setAlumni((alumniResult.data || []) as AlumniOption[]);
     setLoading(false);
   }, [supabase]);
 
@@ -36,11 +41,12 @@ export default function AlumniCommunicationsPage() {
     e.preventDefault(); setSaving(true); setError(""); setNotice("");
     const { data: { user } } = await supabase.auth.getUser();
     const { error: saveError } = await supabase.from("alumni_communications").insert({
-      channel: form.channel, subject: form.subject || null, message_summary: form.message_summary || null,
+      channel: form.channel, alumni_id: form.alumni_id || null,
+      subject: form.subject || null, message_summary: form.message_summary || null,
       audience: form.audience, delivery_status: form.delivery_status, sent_by: user?.id || null
     });
     if (saveError) setError(saveError.message);
-    else { setNotice("Communication activity logged."); setShowForm(false); setForm({ channel: "Email", subject: "", message_summary: "", audience: "All alumni", delivery_status: "sent" }); await load(); }
+    else { setNotice("Communication activity logged."); setShowForm(false); setForm({ channel: "Phone", alumni_id: "", subject: "", message_summary: "", audience: "Individual alumni", delivery_status: "logged" }); await load(); }
     setSaving(false);
   }
 
@@ -57,6 +63,7 @@ export default function AlumniCommunicationsPage() {
       <h2 style={{ margin: "0 0 14px", fontSize: 17, fontWeight: 850 }}>Log an alumni communication</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
         <label style={{ fontSize: 12, fontWeight: 700 }}>Channel<select value={form.channel} onChange={e => setForm({ ...form, channel: e.target.value })} style={field}>{["Email","SMS","WhatsApp","Phone","Event","Other"].map(x => <option key={x}>{x}</option>)}</select></label>
+        <label style={{ fontSize: 12, fontWeight: 700 }}>Alumnus (optional)<select value={form.alumni_id} onChange={e => setForm({ ...form, alumni_id: e.target.value, audience: e.target.value ? "Individual alumni" : form.audience })} style={field}><option value="">General / group communication</option>{alumni.map(person => <option key={person.id} value={person.id}>{person.full_name} · {person.alumni_id}</option>)}</select></label>
         <label style={{ fontSize: 12, fontWeight: 700 }}>Audience<input value={form.audience} onChange={e => setForm({ ...form, audience: e.target.value })} placeholder="All alumni, Class of 2020, Nursing alumni…" style={field} /></label>
         <label style={{ fontSize: 12, fontWeight: 700 }}>Subject / campaign<input value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} style={field} /></label>
         <label style={{ fontSize: 12, fontWeight: 700 }}>Delivery status<select value={form.delivery_status} onChange={e => setForm({ ...form, delivery_status: e.target.value })} style={field}>{["planned","sent","delivered","failed","logged"].map(x => <option key={x}>{x}</option>)}</select></label>
