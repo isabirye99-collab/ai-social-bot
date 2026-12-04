@@ -48,6 +48,7 @@ export default function AlumniPage() {
   const supabase = createClient();
   const [rows, setRows] = useState<AlumniRow[]>([]);
   const [selectedAlumnus, setSelectedAlumnus] = useState<AlumniRow | null>(null);
+  const [showTools, setShowTools] = useState(false);
   const [total, setTotal] = useState(0);
   const [matchCount, setMatchCount] = useState(0);
   const [page, setPage] = useState(0);
@@ -185,36 +186,13 @@ export default function AlumniPage() {
   );
 
   return <div className="ciu-page ciu-alumni-page" style={{ padding: "28px clamp(16px,3vw,34px) 44px", color: "#173d34" }}>
-    <div className="ciu-hero ciu-alumni-hero" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 22 }}>
-      <div><div style={{ color: brand, fontSize: 11, fontWeight: 800, letterSpacing: 1.5 }}>RELATIONSHIP MANAGEMENT</div><h1 style={{ margin: "7px 0 5px", fontSize: 28, fontWeight: 800 }}>Alumni</h1><p style={{ margin: 0, color: "#718078", fontSize: 13 }}>Manage graduate records, verify profiles and strengthen lifelong connections with CIU.</p></div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-        <Link href="/alumni/events" style={{ display: "inline-flex", alignItems: "center", padding: "10px 12px", border: "1px solid #d9e4dd", borderRadius: 8, color: brand, background: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>Events & Attendance</Link>
-        <Link href="/alumni/tasks" style={{ display: "inline-flex", alignItems: "center", padding: "10px 12px", border: "1px solid #d9e4dd", borderRadius: 8, color: brand, background: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>Daily Work & Follow-ups</Link>
-        <Link href="/alumni/mentorship" style={{ display: "inline-flex", alignItems: "center", padding: "10px 12px", border: "1px solid #d9e4dd", borderRadius: 8, color: brand, background: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>Mentorship</Link>
-        <Link href="/alumni/referrals" style={{ display: "inline-flex", alignItems: "center", padding: "10px 12px", border: "1px solid #d9e4dd", borderRadius: 8, color: brand, background: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>Referrals</Link>
-        <Link href="/alumni/reports" style={{ display: "inline-flex", alignItems: "center", padding: "10px 12px", border: "1px solid #d9e4dd", borderRadius: 8, color: brand, background: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>Reports</Link>
-        <Link href="/alumni/communications" style={{ display: "inline-flex", alignItems: "center", padding: "10px 12px", border: "1px solid #d9e4dd", borderRadius: 8, color: brand, background: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>Communications</Link>
-        <Link href="/alumni/reviews" style={{ display: "inline-flex", alignItems: "center", padding: "10px 12px", border: "1px solid #d9e4dd", borderRadius: 8, color: brand, background: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>Submitted Changes</Link>
-        <Link href="/alumni/duplicates" style={{ display: "inline-flex", alignItems: "center", padding: "10px 12px", border: "1px solid #d9e4dd", borderRadius: 8, color: brand, background: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>Duplicate Records</Link>
-        <Link href="/alumni-update" target="_blank" style={{ display: "inline-flex", alignItems: "center", padding: "10px 12px", border: "1px solid #d9e4dd", borderRadius: 8, color: brand, background: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>Public Update Link</Link>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 9, padding: "11px 15px", borderRadius: 9, background: brand, color: "#fff", fontSize: 13, fontWeight: 700, cursor: importing ? "wait" : "pointer", opacity: importing ? .65 : 1 }}>
-          {importing ? "Importing…" : "Import alumni CSV"}
-          <input type="file" accept=".csv,text/csv" onChange={importCsv} disabled={importing} style={{ display: "none" }} />
-        </label>
-      </div>
+    <div className="ciu-hero ciu-alumni-hero" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
+      <div><div style={{ color: brand, fontSize: 11, fontWeight: 800, letterSpacing: 1.5 }}>RELATIONSHIP MANAGEMENT</div><h1 style={{ margin: "7px 0 5px", fontSize: 28, fontWeight: 800 }}>Alumni</h1><p style={{ margin: 0, color: "#718078", fontSize: 13 }}>Daily alumni engagement, profile follow-ups and graduate records.</p></div>
+      <label style={{ display: "inline-flex", alignItems: "center", gap: 9, padding: "11px 15px", borderRadius: 9, background: brand, color: "#fff", fontSize: 13, fontWeight: 700, cursor: importing ? "wait" : "pointer", opacity: importing ? .65 : 1 }}>
+        {importing ? "Importing…" : "Import alumni CSV"}
+        <input type="file" accept=".csv,text/csv" onChange={importCsv} disabled={importing} style={{ display: "none" }} />
+      </label>
     </div>
-    <nav className="ciu-status-tabs" aria-label="Alumni verification filters" style={{ marginBottom: 14 }}>
-      {[
-        { label: "All Alumni", value: "all", count: total },
-        { label: "Needs Review", value: "needs_review", count: needsReview },
-        { label: "Verified", value: "verified", count: verified },
-      ].map((tab) => (
-        <button key={tab.value} type="button" onClick={() => { setPage(0); setStatus(tab.value); }}
-          className={status === tab.value ? "ciu-status-tab is-active" : "ciu-status-tab"} aria-pressed={status === tab.value}>
-          <span>{tab.label}</span><span className="ciu-status-count">{tab.count.toLocaleString()}</span>
-        </button>
-      ))}
-    </nav>
     <section aria-label="Alumni daily work centre" style={{ ...card, marginBottom: 14, padding: 20, background: "linear-gradient(135deg, #f5faf6 0%, #ffffff 72%)" }}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
         <div><div style={{ color: brand, fontSize: 10, fontWeight: 800, letterSpacing: 1.2 }}>DAILY WORK CENTRE</div><h2 style={{ margin: "5px 0 4px", fontSize: 19, fontWeight: 800 }}>What needs attention?</h2><p style={{ margin: 0, color: "#718078", fontSize: 12 }}>Start with pending profile checks, then move to alumni engagement and follow-up activities.</p></div>
@@ -248,6 +226,36 @@ export default function AlumniPage() {
         </Link>
       </div>
     </section>
+    <section aria-label="Other alumni tools" style={{ ...card, marginBottom: 14, padding: 0, overflow: "hidden" }}>
+      <button type="button" onClick={() => setShowTools((value) => !value)} aria-expanded={showTools} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "15px 18px", border: 0, background: "#fff", color: brand, textAlign: "left", cursor: "pointer", fontWeight: 800, fontSize: 13 }}>
+        <span>Other alumni tools</span><span style={{ display: "flex", alignItems: "center", gap: 8, color: "#718078", fontSize: 12, fontWeight: 650 }}>{showTools ? "Hide tools" : "Open tools"} <span aria-hidden="true">{showTools ? "−" : "+"}</span></span>
+      </button>
+      {showTools && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "0 18px 18px" }}>
+        {[
+          { href: "/alumni/tasks", label: "Daily Work & Follow-ups" },
+          { href: "/alumni/communications", label: "Communications" },
+          { href: "/alumni/events", label: "Events & Attendance" },
+          { href: "/alumni/mentorship", label: "Mentorship" },
+          { href: "/alumni/referrals", label: "Referrals" },
+          { href: "/alumni/reports", label: "Reports" },
+          { href: "/alumni/reviews", label: "Submitted Changes" },
+          { href: "/alumni/duplicates", label: "Duplicate Records" },
+          { href: "/alumni-update", label: "Public Update Link", external: true },
+        ].map((item) => <Link key={item.href} href={item.href} target={item.external ? "_blank" : undefined} style={{ display: "inline-flex", alignItems: "center", padding: "9px 12px", border: "1px solid #d9e4dd", borderRadius: 8, color: brand, background: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>{item.label}</Link>)}
+      </div>}
+    </section>
+    <nav className="ciu-status-tabs" aria-label="Alumni verification filters" style={{ marginBottom: 14 }}>
+      {[
+        { label: "All Alumni", value: "all", count: total },
+        { label: "Needs Review", value: "needs_review", count: needsReview },
+        { label: "Verified", value: "verified", count: verified },
+      ].map((tab) => (
+        <button key={tab.value} type="button" onClick={() => { setPage(0); setStatus(tab.value); }}
+          className={status === tab.value ? "ciu-status-tab is-active" : "ciu-status-tab"} aria-pressed={status === tab.value}>
+          <span>{tab.label}</span><span className="ciu-status-count">{tab.count.toLocaleString()}</span>
+        </button>
+      ))}
+    </nav>
     {progress && <div style={{ ...card, marginBottom: 14, borderColor: "#c9e2d3", color: brand, fontSize: 13 }}>{progress}</div>}
     {error && <div role="alert" style={{ ...card, marginBottom: 14, borderColor: "#f4c7c7", color: "#a32828", fontSize: 13 }}>{error}</div>}
     <section style={card}>
