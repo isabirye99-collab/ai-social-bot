@@ -26,6 +26,16 @@ type Lead = {
 };
 
 type SchoolOption = { id: string; school_name: string; district: string | null };
+type IntakeOption = { value: string; year: number; month: number; label: string };
+
+const DEFAULT_INTAKES: IntakeOption[] = [
+  { value: "2026-11", year: 2026, month: 11, label: "November 2026" },
+  { value: "2027-2", year: 2027, month: 2, label: "February 2027" },
+  { value: "2027-4", year: 2027, month: 4, label: "April 2027" },
+  { value: "2027-8", year: 2027, month: 8, label: "August 2027" },
+  { value: "2027-11", year: 2027, month: 11, label: "November 2027" },
+  { value: "2028-2", year: 2028, month: 2, label: "February 2028" },
+];
 
 type LeadCsvReviewItem = { candidate: Record<string, any>; match: Lead | null; decision: "merge" | "skip"; matchSource?: "existing" | "upload"; matchIndex?: number };
 
@@ -232,6 +242,7 @@ export default function LeadsPage() {
   const [currentRole, setCurrentRole] =
     useState("");
   const [selectedIntake, setSelectedIntake] = useIntakeSelection();
+  const [intakeOptions, setIntakeOptions] = useState<IntakeOption[]>(DEFAULT_INTAKES);
 
   useEffect(() => {
     if (selectedLead) {
@@ -278,6 +289,14 @@ export default function LeadsPage() {
       const role = profile?.role || "";
 
       setCurrentRole(role);
+
+      // Intake options are centrally managed in Settings and shared across the CRM.
+      const { data: crmSettings } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
+      const configuredIntakes = (crmSettings?.preferences as { intakes?: IntakeOption[] } | null)?.intakes;
+      if (Array.isArray(configuredIntakes) && configuredIntakes.length) {
+        const validIntakes = configuredIntakes.filter((item) => item && /^\d{4}-(?:[1-9]|1[0-2])$/.test(item.value) && Number.isInteger(Number(item.year)) && Number.isInteger(Number(item.month)) && Number(item.month) >= 1 && Number(item.month) <= 12 && Boolean(item.label));
+        if (validIntakes.length) setIntakeOptions(validIntakes);
+      }
 
       let query = supabase
         .from("leads")
@@ -366,7 +385,7 @@ export default function LeadsPage() {
     const params = new URLSearchParams(window.location.search);
     const intake = params.get("intake");
     const outcome = params.get("outcome");
-    if (intake && ["all", "unassigned", "2026-11", "2027-2", "2027-4", "2027-8", "2027-11", "2028-2"].includes(intake)) {
+    if (intake && (intake === "all" || intake === "unassigned" || /^\d{4}-(?:[1-9]|1[0-2])$/.test(intake))) {
       setSelectedIntake(intake);
     }
     if (outcome) setOutcomeFilter(outcome);
@@ -1384,7 +1403,8 @@ export default function LeadsPage() {
             <p>Showing leads assigned to the selected intake.</p>
           </div>
           <select aria-label="Recruitment intake" value={selectedIntake} onChange={(event) => setSelectedIntake(event.target.value)} style={{ ...inputStyle, width: "auto", minWidth: 190 }}>
-            <option value="all">All Intakes</option><option value="unassigned">Needs intake assignment</option><option value="2026-11">November 2026</option><option value="2027-2">February 2027</option><option value="2027-4">April 2027</option><option value="2027-8">August 2027</option><option value="2027-11">November 2027</option><option value="2028-2">February 2028</option>
+            <option value="all">All Intakes</option><option value="unassigned">Needs intake assignment</option>
+            {intakeOptions.map((intake) => <option key={intake.value} value={intake.value}>{intake.label}</option>)}
           </select>
         </section>
 
@@ -1578,10 +1598,7 @@ export default function LeadsPage() {
               </strong>
 
               <span>
-                Showing{" "}
-                {filteredLeads.length}{" "}
-                of {leads.length}{" "}
-                records
+                Showing {filteredLeads.length.toLocaleString()} records{selectedIntake !== "all" ? " · " + (selectedIntake === "unassigned" ? "Needs intake assignment" : intakeOptions.find((intake) => intake.value === selectedIntake)?.label || "Selected intake") : ""}
               </span>
             </div>
           </div>
@@ -1593,7 +1610,7 @@ export default function LeadsPage() {
             </div>
             <div style={{ minWidth: 190, flex: "0 1 210px" }}><label style={labelStyle}>Move selected to intake</label>
               <select aria-label="Bulk destination intake" value={`${bulkIntakeYear}-${bulkIntakeMonth}`} onChange={(event) => { const [year, month] = event.target.value.split("-"); setBulkIntakeYear(year); setBulkIntakeMonth(month); }} style={inputStyle}>
-                <option value="2026-11">November 2026</option><option value="2027-2">February 2027</option><option value="2027-4">April 2027</option><option value="2027-8">August 2027</option><option value="2027-11">November 2027</option><option value="2028-2">February 2028</option>
+                {intakeOptions.map((intake) => <option key={intake.value} value={intake.value}>{intake.label}</option>)}
               </select>
             </div>
             <div style={{ minWidth: 190, flex: "1 1 240px" }}><label style={labelStyle}>Reason (optional)</label><input value={bulkIntakeReason} onChange={(event) => setBulkIntakeReason(event.target.value)} placeholder="e.g. intake correction" style={inputStyle} /></div>
@@ -2052,12 +2069,7 @@ export default function LeadsPage() {
                     <div>
                       <label style={labelStyle}>New intake</label>
                       <select value={`${intakeDraftYear}-${intakeDraftMonth}`} onChange={(event) => { const [year, month] = event.target.value.split("-"); setIntakeDraftYear(year); setIntakeDraftMonth(month); }} style={inputStyle}>
-                        <option value="2026-11">November 2026</option>
-                        <option value="2027-2">February 2027</option>
-                        <option value="2027-4">April 2027</option>
-                        <option value="2027-8">August 2027</option>
-                        <option value="2027-11">November 2027</option>
-                        <option value="2028-2">February 2028</option>
+                        {intakeOptions.map((intake) => <option key={intake.value} value={intake.value}>{intake.label}</option>)}
                       </select>
                     </div>
                     <div>
@@ -2404,12 +2416,7 @@ export default function LeadsPage() {
                       setNewLead({ ...newLead, intake_year: year, intake_month: month });
                     }} style={inputStyle}>
                       <option value="">Select intake</option>
-                      <option value="2026-11">November 2026</option>
-                      <option value="2027-2">February 2027</option>
-                      <option value="2027-4">April 2027</option>
-                      <option value="2027-8">August 2027</option>
-                      <option value="2027-11">November 2027</option>
-                      <option value="2028-2">February 2028</option>
+                      {intakeOptions.map((intake) => <option key={intake.value} value={intake.value}>{intake.label}</option>)}
                     </select>
                   </div>
 
