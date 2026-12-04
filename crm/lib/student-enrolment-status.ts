@@ -4,6 +4,10 @@ export function normalizeRecruitmentStage(value: string | null | undefined) {
 
 const ADMISSION_STAGES = new Set([
   "admitted",
+  "admission",
+  "admission confirmed",
+  "admitted student",
+  "applied/admitted",
   "accepted",
   "offer made",
   "acceptance paid",
