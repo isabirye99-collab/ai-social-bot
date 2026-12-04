@@ -832,7 +832,7 @@ export default function DashboardPage() {
     ).map(lead => lead.id));
     const enrolled = intakeLeads.filter(lead => leadHasStage(lead, enrolledStages)).length;
     const reconciliation = [
-      { label: "Applied / Admitted", count: 0, description: "Includes enrolled leads" },
+      { label: "Applied / Admitted", count: 0, description: "Application or admission status recorded" },
       { label: "Interested", count: 0, description: "Interested or qualified, not yet applied" },
       { label: "Dropped / Lost", count: 0, description: "Withdrawn, lost or not interested" },
       { label: "Pending follow-up", count: 0, description: "New, pending or still being followed up" },
@@ -842,9 +842,9 @@ export default function DashboardPage() {
       const stages = [lead.status, lead.follow_up_status, ...engagements.filter(item => item.lead_id === lead.id).map(item => item.outcome), ...cohortAdmissions.filter(item => item.lead_id === lead.id).map(item => item.stage)]
         .map(normalizeRecruitmentStage).filter(Boolean);
       const has = (values: string[]) => stages.some(value => values.includes(value));
-      let bucket = "Other / needs review";
-      if (has([...appliedStages, ...admittedStages])) bucket = "Applied / Admitted";
-      else if (has(droppedStages)) bucket = "Dropped / Lost";
+      let bucket = "Others";
+      if (has(droppedStages)) bucket = "Dropped / Lost";
+      else if (has([...appliedStages, ...admittedStages])) bucket = "Applied / Admitted";
       else if (has(["interested", "qualified", "contacted", "follow up later", "follow-up later"])) bucket = "Interested";
       else if (has(["new", "pending", "pending follow up", "pending follow-up", "in progress", "follow up", "follow-up", "contact attempted"])) bucket = "Pending follow-up";
       reconciliation.find(item => item.label === bucket)!.count += 1;
