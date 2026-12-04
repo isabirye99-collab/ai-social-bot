@@ -1150,6 +1150,7 @@ export default function DashboardPage() {
               <label className="grid gap-1 text-[10px] font-bold text-[#40584e]">
                 <span className="sr-only">Select intake</span>
                 <select value={selectedIntake} onChange={(event) => setSelectedIntake(event.target.value)} aria-label="Select recruitment intake" className="min-w-[170px] rounded-lg border border-[#cfded4] bg-white px-3 py-2 text-xs font-semibold text-[#173b2b]">
+                  <option value="all">All Intakes</option>
                   <option value="unassigned">Needs intake assignment</option>
                   <option value="2026-11">November 2026</option>
                   <option value="2027-2">February 2027</option>
