@@ -13,7 +13,8 @@ const secondary: React.CSSProperties = { border: "1px solid #d9e4dd", borderRadi
 
 export default function AlumniCommunicationsPage() {
   const supabase = createClient();
-  const [items, setItems] = useState<Communication[]>([]);\n  const [alumni, setAlumni] = useState<AlumniOption[]>([]);
+  const [items, setItems] = useState<Communication[]>([]);
+  const [alumni, setAlumni] = useState<AlumniOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
