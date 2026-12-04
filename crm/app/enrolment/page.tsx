@@ -268,6 +268,51 @@ export default function StudentEnrolmentPage() {
     finally { setBulkIntakeBusy(false); }
   };
 
+  const bulkUpdateSelectedStudents = async () => {
+    const selected = filtered.filter(row => selectedLeadIds.includes(row.lead.id));
+    if (!selected.length) { setError("Select at least one student first."); return; }
+    const outcomes = ["Applied", "Admitted", "Application Fee Paid", "Acceptance Fee Paid", "Enrolled", "Follow up later", "Financial issues", "Still deciding", "No Answer", "Unreachable", "Deferred", "Not interested", "Lost / withdrawn", "Wrong number"];
+    const outcomeChoice = window.prompt("Choose one outcome for all " + selected.length + " selected student(s):\n" + outcomes.map((value, index) => (index + 1) + ". " + value).join("\n"));
+    if (outcomeChoice === null) return;
+    const outcomeIndex = Number(outcomeChoice);
+    if (!outcomeChoice.trim() || !Number.isInteger(outcomeIndex) || outcomeIndex < 1 || outcomeIndex > outcomes.length) { setError("Enter a valid outcome number from the list."); return; }
+    const outcome = outcomes[outcomeIndex - 1];
+    const intakeOptions = [
+      { label: "Keep each student's current intake", year: undefined as number | null | undefined, month: undefined as number | null | undefined },
+      { label: "Needs intake assignment", year: null as number | null, month: null as number | null },
+      { label: "November 2026", year: 2026, month: 11 },
+      { label: "February 2027", year: 2027, month: 2 },
+      { label: "April 2027", year: 2027, month: 4 },
+      { label: "August 2027", year: 2027, month: 8 },
+      { label: "November 2027", year: 2027, month: 11 },
+      { label: "February 2028", year: 2028, month: 2 },
+    ];
+    const intakeChoice = window.prompt("Choose intake for the same selected students:\n" + intakeOptions.map((value, index) => (index + 1) + ". " + value.label).join("\n"));
+    if (intakeChoice === null) return;
+    const intakeIndex = Number(intakeChoice);
+    if (!intakeChoice.trim() || !Number.isInteger(intakeIndex) || intakeIndex < 1 || intakeIndex > intakeOptions.length) { setError("Enter a valid intake number from the list."); return; }
+    const intake = intakeOptions[intakeIndex - 1];
+    if (!window.confirm("Update " + selected.length + " student(s) to outcome '" + outcome + "' and " + intake.label + "?")) return;
+    setBulkIntakeBusy(true); setError(""); setNotice("");
+    try {
+      const status = outcome === "Enrolled" ? "converted" : ["Applied", "Admitted", "Application Fee Paid", "Acceptance Fee Paid"].includes(outcome) ? "qualified" : ["Not interested", "Lost / withdrawn"].includes(outcome) ? "lost" : outcome === "Wrong number" ? "unqualified" : "contacted";
+      const update: Record<string, unknown> = { status, follow_up_status: outcome, updated_at: new Date().toISOString() };
+      if (intake.year !== undefined) { update.intake_year = intake.year; update.intake_month = intake.month; }
+      if (["Enrolled", "Not interested", "Lost / withdrawn", "Wrong number"].includes(outcome)) update.next_follow_up_at = null;
+      const ids = selected.map(row => row.lead.id);
+      const { error: leadError } = await supabase.from("leads").update(update).in("id", ids);
+      if (leadError) throw leadError;
+      if (intake.year !== undefined) {
+        const { error: admissionError } = await supabase.from("admissions").update({ intake_year: intake.year, intake_month: intake.month }).in("lead_id", ids);
+        if (admissionError) throw admissionError;
+      }
+      setSelectedLeadIds([]);
+      setNotice("Updated " + selected.length + " selected student(s): outcome " + outcome + "; intake " + intake.label + ".");
+      await loadData();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not update the selected students."); }
+    finally { setBulkIntakeBusy(false); }
+  };
+
   const addContact = async (event: FormEvent) => {
     event.preventDefault();
     if (!contactDraft.name.trim() || !contactDraft.phone.trim()) { setError("Enter at least the contact name and phone number."); return; }
@@ -390,7 +435,7 @@ export default function StudentEnrolmentPage() {
       <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search name, student number, phone, programme…" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600" />
       <select value={selectedIntake || "all"} onChange={e => setSelectedIntake(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">All intakes</option>{intakeOptions.map(i => <option key={i} value={i}>{i === "unassigned" ? "Intake not set" : (() => { const [year, month] = i.split("-").map(Number); return `${new Date(year, month - 1, 1).toLocaleString("en", { month: "short" })} ${year}`; })()}</option>)}</select>
       <a href="/tasks" className="rounded-lg border border-slate-300 px-4 py-2 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">Open Tasks</a>
-      <button type="button" disabled={bulkIntakeBusy || selectedLeadIds.length===0} onClick={() => void changeSelectedIntake()} className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">{bulkIntakeBusy ? "Updating intake…" : "Change intake (" + selectedLeadIds.length + ")"}</button>
+      <button type="button" disabled={bulkIntakeBusy || selectedLeadIds.length===0} onClick={() => void bulkUpdateSelectedStudents()} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{bulkIntakeBusy ? "Updating students…" : "Bulk update (" + selectedLeadIds.length + ")"}</button><button type="button" disabled={bulkIntakeBusy || selectedLeadIds.length===0} onClick={() => void changeSelectedIntake()} className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">Change intake only</button>
       <button type="button" onClick={() => setSelectedLeadIds([])} disabled={!selectedLeadIds.length || bulkIntakeBusy} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 disabled:opacity-50">Clear selection</button>
     </div>
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
