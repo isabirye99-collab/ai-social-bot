@@ -44,6 +44,7 @@ type PipelineStage = {
 
 type Task = {
   id: string;
+  lead_id?: string | null;
   assigned_to: string | null;
   due_at: string | null;
   status: string | null;
@@ -370,7 +371,7 @@ export default function DashboardPage() {
       const tasksQuery = assignedFilter(
         supabase
           .from("tasks")
-          .select("id,assigned_to,due_at,status,intake_year,intake_month"),
+          .select("id,lead_id,assigned_to,due_at,status,intake_year,intake_month"),
       );
 
       const admissionsQuery = supabase
@@ -574,10 +575,13 @@ export default function DashboardPage() {
     [admissions, selectedLeadIds],
   );
   const selectedIntakeTasks = useMemo(() => tasks.filter((task) => {
-    if (selectedIntake === "unassigned") return !task.intake_year || !task.intake_month;
     if (selectedIntake === "all") return true;
+    // Prefer the linked lead's intake so tasks remain correctly scoped even
+    // when the task row itself has no intake fields or has stale intake values.
+    if (task.lead_id) return selectedLeadIds.has(task.lead_id);
+    if (selectedIntake === "unassigned") return !task.intake_year || !task.intake_month;
     return task.intake_year === selectedIntakeParts?.[0] && task.intake_month === selectedIntakeParts?.[1];
-  }), [tasks, selectedIntake, selectedIntakeParts?.[0], selectedIntakeParts?.[1]]);
+  }), [tasks, selectedIntake, selectedIntakeParts?.[0], selectedIntakeParts?.[1], selectedLeadIds]);
   const selectedIntakeOpportunities = useMemo(() => opportunities.filter((item) => {
     if (selectedIntake === "all") return true;
     return Boolean(item.lead_id && selectedLeadIds.has(item.lead_id));
