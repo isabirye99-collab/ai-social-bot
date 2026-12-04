@@ -358,7 +358,7 @@ export default function StudentEnrolmentPage() {
       <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Admissions to registration</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Student Enrolment</h1><p className="mt-1 text-sm text-slate-600">Follow admitted students through to confirmed registration.</p></div>
       <button onClick={() => void loadData()} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Refresh list</button>
     </div>
-    {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+    {error && <div role="alert" className="whitespace-pre-wrap rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       {[
