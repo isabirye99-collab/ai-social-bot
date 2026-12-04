@@ -62,7 +62,7 @@ export default function AlumniTasksPage() {
       ...current,
       alumni_id: alumniId,
       title: current.title || (alumniName ? "Follow up with " + alumniName : "Alumni follow-up"),
-      task_type: current.task_type || "follow_up"
+      task_type: "follow_up"
     }));
   }, []);
 
