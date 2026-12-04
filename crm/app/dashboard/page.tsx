@@ -827,7 +827,6 @@ export default function DashboardPage() {
     const admittedStages = ["admitted", "admission", "admission confirmed", "admitted student", "applied/admitted", "accepted", "offer made", "acceptance paid", "acceptance fee paid", "paid acceptance fee"];
     const enrolledStages = ["enrolled", "registered", "registration complete", "student registered"];
     const droppedStages = ["lost", "lost lead", "dropped", "not interested", "unqualified", "disqualified", "closed lost", "lost / withdrawn", "withdrawn"];
-    const financialStages = ["financial issue", "financial issues", "unable to pay", "cannot afford", "fees problem", "fee problem", "financial difficulty", "financial difficulties", "payment difficulty", "awaiting funds", "deferred due to fees"];
     const admittedLeadIds = new Set(intakeLeads.filter(lead =>
       leadHasStage(lead, [...appliedStages, ...admittedStages])
     ).map(lead => lead.id));
@@ -870,21 +869,6 @@ export default function DashboardPage() {
       },
     };
   }, [leads, admissions, engagements, selectedIntake, approvedIntakeTargets]);
-
-  const funnel = useMemo(() => {
-    const stages = [
-      { label: "Leads", value: intakeSummary.total, description: "Total leads in this intake", color: "#075442", tint: "#eaf4ef", href: "/leads" },
-      { label: "Interested", value: intakeSummary.interested, description: "Interested or qualified leads", color: "#8bc63f", tint: "#f1f8e8", href: "/leads" },
-      { label: "Admitted", value: intakeSummary.admitted, description: "Applied and admitted combined", color: "#8bc63f", tint: "#f1f8e8", href: "/enrolment" },
-      { label: "Enrolled", value: intakeSummary.enrolled, description: "Included within admitted", color: "#075442", tint: "#eaf4ef", href: "/enrolment" },
-    ];
-    const first = Math.max(stages[0].value, 1);
-    return stages.map((stage) => ({
-      ...stage,
-      ratio: Math.min(100, (stage.value / first) * 100),
-      conversion: stage.value > 0 ? Math.round((stage.value / first) * 100) : 0,
-    }));
-  }, [intakeSummary]);
 
   const performance = useMemo(() => {
     const monthLeads = selectedIntakeLeads.filter((lead) =>
@@ -1142,7 +1126,7 @@ export default function DashboardPage() {
       ===================================================== */}
 
       <section className="ciu-animate-in ciu-animate-delay-1 grid gap-4">
-        {/* Admissions funnel */}
+        {/* Intake status overview */}
 
         <div className="rounded-2xl border border-[#e2e9e5] bg-white shadow-[0_4px_18px_rgba(20,50,40,.035)]">
           <div className="flex items-center justify-between rounded-t-2xl border-b border-[#dfeadd] bg-[#f4f9ef] px-5 py-4">
@@ -1152,7 +1136,7 @@ export default function DashboardPage() {
               </p>
 
               <h2 className="mt-1 text-base font-black tracking-[-0.02em] text-[#17211b]">
-                Recruitment Funnel
+                Intake Status Overview
               </h2>
             </div>
 
@@ -1197,7 +1181,6 @@ export default function DashboardPage() {
                 </Link>
               ))}
             </div>
-          </div>
           </div>
         </div>
 
