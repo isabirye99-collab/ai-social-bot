@@ -1510,20 +1510,16 @@ const isSalesperson =
         return true;
       })
       .sort((a, b) => {
-        const priorityDiff =
-          getPriority(a) - getPriority(b);
+        // Overdue active tasks always appear before tasks that are not overdue.
+        const overdueDiff = Number(isOverdue(b)) - Number(isOverdue(a));
+        if (overdueDiff !== 0) return overdueDiff;
 
-        if (priorityDiff !== 0) {
-          return priorityDiff;
-        }
+        const priorityDiff = getPriority(a) - getPriority(b);
+        if (priorityDiff !== 0) return priorityDiff;
 
         return (
-          new Date(
-            a.due_at || a.created_at
-          ).getTime() -
-          new Date(
-            b.due_at || b.created_at
-          ).getTime()
+          new Date(a.due_at || a.created_at).getTime() -
+          new Date(b.due_at || b.created_at).getTime()
         );
       });
   }, [
@@ -4170,132 +4166,25 @@ const isSalesperson =
     padding: "8px 10px",
     verticalAlign: "top",
     textAlign: "right",
-    position: "relative",
     whiteSpace: "nowrap",
   }}
 >
-  <div
+  <button
+    type="button"
+    onClick={() => openEditTask(task)}
     style={{
-      display: "inline-block",
-      position: "relative",
+      border: "1px solid #d1d5db",
+      background: "#ffffff",
+      color: "#166534",
+      borderRadius: "8px",
+      padding: "7px 11px",
+      cursor: "pointer",
+      fontSize: "12px",
+      fontWeight: 700,
     }}
   >
-    <button
-      type="button"
-      onClick={() =>
-        setOpenActionsTaskId(
-          openActionsTaskId === task.id
-            ? null
-            : task.id
-        )
-      }
-      style={{
-        border: "1px solid #d1d5db",
-        background: "#ffffff",
-        color: "#166534",
-        borderRadius: "8px",
-        padding: "8px 12px",
-        cursor: "pointer",
-        fontSize: "12px",
-        fontWeight: 700,
-      }}
-    >
-      Actions ▾
-    </button>
-
-    {openActionsTaskId === task.id && (
-      <div
-        style={{
-          position: "absolute",
-          top: "calc(100% + 6px)",
-          right: 0,
-          minWidth: "185px",
-          background: "#ffffff",
-          border: "1px solid #e5e7eb",
-          borderRadius: "10px",
-          boxShadow: "0 10px 25px rgba(0,0,0,0.12)",
-          padding: "6px",
-          zIndex: 100,
-          textAlign: "left",
-        }}
-      >
-        {lead?.phone && (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setOpenActionsTaskId(null);
-                callStudent(lead);
-              }}
-              style={actionMenuItemStyle}
-            >
-              📞 Call Student
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setOpenActionsTaskId(null);
-                whatsappStudent(lead);
-              }}
-              style={actionMenuItemStyle}
-            >
-              WhatsApp
-            </button>
-          </>
-        )}
-
-        {lead?.email && (
-          <button
-            type="button"
-            onClick={() => {
-              setOpenActionsTaskId(null);
-              emailStudent(lead);
-            }}
-            style={actionMenuItemStyle}
-          >
-            ✉ Email
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => {
-            setOpenActionsTaskId(null);
-            openOutcome(task);
-          }}
-          style={actionMenuItemStyle}
-        >
-          Record Outcome
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setOpenActionsTaskId(null);
-            openEditTask(task);
-          }}
-          style={actionMenuItemStyle}
-        >
-          ✏ Edit Task
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setOpenActionsTaskId(null);
-            void deleteTask(task);
-          }}
-          style={{
-            ...actionMenuItemStyle,
-            color: "#dc2626",
-          }}
-        >
-          Delete Task
-        </button>
-      </div>
-    )}
-  </div>
+    Edit
+  </button>
 </td>
                       </tr>
                     );
