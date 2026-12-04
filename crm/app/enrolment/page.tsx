@@ -94,7 +94,7 @@ export default function StudentEnrolmentPage() {
 
   const admitted = useMemo(() => {
     const admittedInteractionLeadIds = new Set(interactions.filter(i => norm(i.outcome) === "admitted").map(i => i.lead_id).filter(Boolean));
-    return leads.filter(lead => (isAdmittedStatus(lead.status) || admittedInteractionLeadIds.has(lead.id)) && !["lost", "lost lead", "dropped", "not interested"].includes(norm(lead.status)));
+    return leads.filter(lead => (isAdmittedStatus(lead.status) || isRegistered(lead) || admittedInteractionLeadIds.has(lead.id)) && !["lost", "lost lead", "dropped", "not interested"].includes(norm(lead.status)));
   }, [leads, interactions]);
 
   const rows = useMemo(() => admitted.map(lead => {
