@@ -26,6 +26,7 @@ type Task = { id: string; title: string; description: string | null; lead_id: st
 type Interaction = { id: string; lead_id: string | null; outcome: string | null; contacted_at: string | null; assigned_to: string | null };
 type Admission = { id: string; lead_id: string | null; stage: string | null; intake_year: number | null; intake_month: number | null };
 type ContactDraft = { name: string; phone: string; email: string; ciu_number: string; product_service: string; status: string; intake_year: string; intake_month: string };
+type ImportDuplicate = { name: string; phone: string; matchedName: string; matchedPhone: string; reason: string; matchedLeadId: string | null };
 
 const supabase = createClient();
 const norm = (v: string | null | undefined) => (v || "").trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
@@ -81,6 +82,7 @@ export default function StudentEnrolmentPage() {
   const [showContactForm, setShowContactForm] = useState(false);
   const [contactSaving, setContactSaving] = useState(false);
   const [csvUploading, setCsvUploading] = useState(false);
+  const [importDuplicates, setImportDuplicates] = useState<ImportDuplicate[]>([]);
   const [contactDraft, setContactDraft] = useState<ContactDraft>({ name: "", phone: "", email: "", ciu_number: "", product_service: "", status: "Admitted", intake_year: "", intake_month: "" });
 
   const loadData = useCallback(async () => {
@@ -286,7 +288,7 @@ export default function StudentEnrolmentPage() {
 
   const uploadContactsCsv = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]; event.target.value = ""; if (!file) return;
-    setCsvUploading(true); setError(""); setNotice("");
+    setCsvUploading(true); setError(""); setNotice(""); setImportDuplicates([]);
     try {
       const parsed = parseCsv(await file.text());
       const contacts = parsed.map(row => {
@@ -312,7 +314,7 @@ export default function StudentEnrolmentPage() {
       const seenEmails = new Set<string>();
       const seenCiuNumbers = new Set<string>();
       const uniqueContacts: typeof contacts = [];
-      const duplicates: { name: string; phone: string; matchedName: string; matchedPhone: string; reason: string }[] = [];
+      const duplicates: ImportDuplicate[] = [];
 
       for (const contact of contacts) {
         const phoneKey = key(contact.phone);
@@ -330,7 +332,7 @@ export default function StudentEnrolmentPage() {
           const reason = matched
             ? (phoneKey && key(matched.phone) === phoneKey ? "Phone number already exists" : emailKey && key(matched.email) === emailKey ? "Email already exists" : "CIU/student number already exists")
             : "Duplicate row in this CSV";
-          duplicates.push({ name: contact.name, phone: contact.phone, matchedName: matched?.name || "Earlier row in this CSV", matchedPhone: matched?.phone || contact.phone, reason });
+          duplicates.push({ name: contact.name, phone: contact.phone, matchedName: matched?.name || "Earlier row in this CSV", matchedPhone: matched?.phone || contact.phone, reason, matchedLeadId: matched?.id || null });
           continue;
         }
         uniqueContacts.push(contact);
@@ -344,10 +346,8 @@ export default function StudentEnrolmentPage() {
         if (insertError) throw insertError;
       }
       const summary = uniqueContacts.length + " new contact" + (uniqueContacts.length === 1 ? "" : "s") + " imported.";
-      setNotice(summary + (duplicates.length ? " " + duplicates.length + " duplicate row(s) were skipped; see the duplicate details below." : "") + " Rows without a name or phone were skipped. Existing contacts were not overwritten.");
-      if (duplicates.length) {
-        setError("Duplicate leads found:\n" + duplicates.map((d, i) => (i + 1) + ". " + d.name + " (" + d.phone + ") — " + d.reason + "; matching record: " + d.matchedName + " (" + d.matchedPhone + ")").join("\n"));
-      }
+      setImportDuplicates(duplicates);
+      setNotice(summary + (duplicates.length ? " " + duplicates.length + " duplicate row(s) found. Review the matches below and open an existing lead to update its status." : "") + " Rows without a name or phone were skipped. Existing contacts were not overwritten.");
       await loadData();
     } catch (err) { const detail = err instanceof Error ? err.message : (typeof err === "object" && err !== null && "message" in err ? String((err as { message: unknown }).message) : "Unknown import error"); setError("CSV import failed: " + detail); }
     finally { setCsvUploading(false); }
@@ -360,6 +360,7 @@ export default function StudentEnrolmentPage() {
     </div>
     {error && <div role="alert" className="whitespace-pre-wrap rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
+    {importDuplicates.length > 0 && <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4" aria-labelledby="csv-duplicates-heading"><div><h2 id="csv-duplicates-heading" className="font-semibold text-slate-900">Duplicate leads from this CSV</h2><p className="mt-1 text-sm text-slate-600">These rows were not imported as new leads. For an existing CRM match, open the lead to update it to Admitted, Applied, Enrolled, or another outcome.</p></div><div className="overflow-x-auto rounded-lg border border-amber-200 bg-white"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-2">CSV name</th><th className="px-3 py-2">CSV phone</th><th className="px-3 py-2">Match found</th><th className="px-3 py-2">Duplicate reason</th><th className="px-3 py-2">Action</th></tr></thead><tbody className="divide-y divide-slate-100">{importDuplicates.map((d,i) => { const matchedLead = d.matchedLeadId ? leads.find(lead => lead.id === d.matchedLeadId) : undefined; return <tr key={d.matchedLeadId || `${d.phone}-${i}`}><td className="px-3 py-3 font-medium text-slate-800">{d.name}</td><td className="px-3 py-3 text-slate-600">{d.phone}</td><td className="px-3 py-3">{d.matchedLeadId ? <><p className="font-medium text-slate-800">{d.matchedName}</p><p className="text-xs text-slate-500">{d.matchedPhone}</p></> : <span className="text-slate-500">Duplicate within this CSV; no existing CRM lead to open</span>}</td><td className="px-3 py-3 text-slate-600">{d.reason}</td><td className="px-3 py-3">{matchedLead ? <button type="button" onClick={() => startFollowUp(matchedLead)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Open / update lead</button> : d.matchedLeadId ? <button type="button" onClick={() => { setQuery(d.phone); setSection("all"); setSelectedIntake("all"); setNotice("Search is set to the duplicate phone number. Find the lead in the list and open it to update the outcome."); }} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">Locate lead</button> : <span className="text-xs text-slate-500">No action available</span>}</td></tr>; })}</tbody></table></div><div className="flex justify-end"><button type="button" onClick={() => setImportDuplicates([])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700">Dismiss duplicate list</button></div></section>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       {[
         {key:"all",label:"All admitted students",value:counts.all},
@@ -404,6 +405,10 @@ export default function StudentEnrolmentPage() {
     {selectedLead && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="student-update-heading"><form onSubmit={saveStudentUpdate} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
       <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Student enrolment record</p><h2 id="student-update-heading" className="mt-1 text-lg font-bold text-slate-900">{selectedLead.name || "Student"}</h2><p className="mt-1 text-sm text-slate-500">{selectedLead.ciu_number || "No student number"} · {selectedLead.product_service || "Programme not recorded"}</p><p className="mt-1 text-sm text-slate-500">{selectedLead.phone || "No phone"}{selectedLead.email ? " · " + selectedLead.email : ""}</p></div><button type="button" onClick={() => setSelectedLead(null)} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button></div>
       <label className="block text-sm font-semibold text-slate-700">Outcome<select value={studentOutcome} onChange={e => setStudentOutcome(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm">
+        <option value="Applied">Applied / application submitted</option>
+        <option value="Admitted">Admitted</option>
+        <option value="Application Fee Paid">Application fee paid</option>
+        <option value="Acceptance Fee Paid">Acceptance fee paid</option>
         <option value="Enrolled">Enrolled / registration confirmed</option>
         <option value="Follow up later">Not enrolled — follow up later</option>
         <option value="Financial issues">Not enrolled — financial issues / fees</option>
