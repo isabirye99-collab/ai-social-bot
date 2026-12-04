@@ -1344,7 +1344,7 @@ export default function DashboardPage() {
       {/* =====================================================
           ANALYTICS ROW
       ===================================================== */}
-
+      <section className="ciu-animate-in ciu-animate-delay-2 grid gap-4" aria-label="Recruitment analytics">
       {/* Performance */}
 
         <div className="rounded-2xl border border-[#e2e9e5] bg-white shadow-[0_4px_18px_rgba(20,50,40,.035)]">
