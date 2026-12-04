@@ -122,7 +122,7 @@ export default function StudentEnrolmentPage() {
   const admitted = useMemo(() => {
     const admittedInteractionLeadIds = new Set(interactions.filter(i => ["admitted", "applied", "application submitted", "applied/admitted", "acceptance fee paid", "paid acceptance fee", "enrolled", "registered"].includes(norm(i.outcome))).map(i => i.lead_id).filter(Boolean));
     const admittedTaskLeadIds = new Set(tasks.filter(task => task.lead_id && /\b(admitted|admission|applied|application submitted|acceptance fee paid|paid acceptance fee|offer made|accepted)\b/i.test((task.title || "") + " " + (task.description || ""))).map(task => task.lead_id).filter(Boolean));
-    return leads.filter(lead => (isAdmittedStatus(lead.status) || isRegistered(lead) || admittedInteractionLeadIds.has(lead.id) || admittedTaskLeadIds.has(lead.id)) && !["lost", "lost lead", "dropped", "not interested"].includes(norm(lead.status)));
+    return leads.filter(lead => (isAdmittedStatus(lead.status) || isAdmittedStatus(lead.follow_up_status) || isRegistered(lead) || admittedInteractionLeadIds.has(lead.id) || admittedTaskLeadIds.has(lead.id)) && !["lost", "lost lead", "dropped", "not interested"].includes(norm(lead.status)));
   }, [leads, interactions, tasks]);
 
   const rows = useMemo(() => admitted.map(lead => {
