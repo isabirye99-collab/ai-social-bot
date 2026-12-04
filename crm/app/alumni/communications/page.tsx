@@ -19,7 +19,7 @@ export default function AlumniCommunicationsPage() {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [form, setForm] = useState({ channel: "Phone", alumni_id: "", subject: "", message_summary: "", audience: "Individual alumni", delivery_status: "logged" });
+  const [form, setForm] = useState({ channel: "Phone", alumni_id: "", subject: "", outcome: "reached", message_summary: "", audience: "Individual alumni", delivery_status: "logged" });
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -57,11 +57,11 @@ export default function AlumniCommunicationsPage() {
     const { data: { user } } = await supabase.auth.getUser();
     const { error: saveError } = await supabase.from("alumni_communications").insert({
       channel: form.channel, alumni_id: form.alumni_id || null,
-      subject: form.subject || null, message_summary: form.message_summary || null,
+      subject: form.subject || null, message_summary: [form.alumni_id ? "Outcome: " + form.outcome.replaceAll("_", " ") : "", form.message_summary.trim()].filter(Boolean).join(" — ") || null,
       audience: form.audience, delivery_status: form.delivery_status, sent_by: user?.id || null
     });
     if (saveError) setError(saveError.message);
-    else { setNotice("Communication activity logged."); setShowForm(false); setForm({ channel: "Phone", alumni_id: "", subject: "", message_summary: "", audience: "Individual alumni", delivery_status: "logged" }); await load(); }
+    else { setNotice("Communication activity logged."); setShowForm(false); setForm({ channel: "Phone", alumni_id: "", subject: "", outcome: "reached", message_summary: "", audience: "Individual alumni", delivery_status: "logged" }); await load(); }
     setSaving(false);
   }
 
@@ -81,6 +81,7 @@ export default function AlumniCommunicationsPage() {
         <label style={{ fontSize: 12, fontWeight: 700 }}>Alumnus (optional)<select value={form.alumni_id} onChange={e => setForm({ ...form, alumni_id: e.target.value, audience: e.target.value ? "Individual alumni" : form.audience })} style={field}><option value="">General / group communication</option>{alumni.map(person => <option key={person.id} value={person.id}>{person.full_name} · {person.alumni_id}</option>)}</select></label>
         <label style={{ fontSize: 12, fontWeight: 700 }}>Audience<input value={form.audience} onChange={e => setForm({ ...form, audience: e.target.value })} placeholder="All alumni, Class of 2020, Nursing alumni…" style={field} /></label>
         <label style={{ fontSize: 12, fontWeight: 700 }}>Subject / campaign<input value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} style={field} /></label>
+        {form.alumni_id && <label style={{ fontSize: 12, fontWeight: 700 }}>Contact outcome<select value={form.outcome} onChange={e => setForm({ ...form, outcome: e.target.value })} style={field}>{[["reached","Reached / spoke"],["no_answer","No answer"],["message_left","Message left"],["wrong_number","Wrong number"],["follow_up_required","Follow-up required"],["details_updated","Details updated"],["declined","Declined further contact"],["referred","Referral / opportunity identified"],["other","Other"]].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
         <label style={{ fontSize: 12, fontWeight: 700 }}>Delivery status<select value={form.delivery_status} onChange={e => setForm({ ...form, delivery_status: e.target.value })} style={field}>{["planned","sent","delivered","failed","logged"].map(x => <option key={x}>{x}</option>)}</select></label>
         <label style={{ gridColumn: "1 / -1", fontSize: 12, fontWeight: 700 }}>Message summary<textarea rows={3} value={form.message_summary} onChange={e => setForm({ ...form, message_summary: e.target.value })} style={{ ...field, height: "auto", padding: 10 }} /></label>
       </div>
