@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getEffectiveModules, type CrmModule, type CrmRole } from "@/lib/permissions";
 
@@ -262,9 +262,8 @@ export default function CRMLayout({
         : "flex-1 space-y-1 overflow-y-auto px-3 py-5"}
     >
       {visibleNav.map((item) => (
-        <>
+        <Fragment key={item.href}>
         <Link
-          key={item.href}
           href={item.href}
           onClick={() => setMobileOpen(false)}
           className={`${horizontal
@@ -313,7 +312,7 @@ export default function CRMLayout({
             </div>)}
           </div>
         )}
-        </>
+        </Fragment>
       ))}
     </nav>
   );
