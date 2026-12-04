@@ -197,7 +197,7 @@ export default function StudentEnrolmentPage() {
     try {
       const outcome = studentOutcome;
       const status = outcome === "Enrolled"
-        ? "enrolled"
+        ? "converted"
         : ["Not interested", "Lost / withdrawn", "Wrong number"].includes(outcome)
           ? (outcome === "Wrong number" ? "unqualified" : "lost")
           : "contacted";
@@ -231,7 +231,7 @@ export default function StudentEnrolmentPage() {
       const { error: insertError } = await supabase.from("leads").insert({
         name: contactDraft.name.trim(), phone: contactDraft.phone.trim(), email: contactDraft.email.trim() || null,
         ciu_number: contactDraft.ciu_number.trim() || null, product_service: contactDraft.product_service.trim() || null,
-        status: contactDraft.status, follow_up_status: "Pending", assigned_to: currentUserId || null,
+        status: "new", follow_up_status: contactDraft.status, assigned_to: currentUserId || null,
         intake_year: contactDraft.intake_year ? Number(contactDraft.intake_year) : null,
         intake_month: contactDraft.intake_month ? Number(contactDraft.intake_month) : null,
         original_intake_year: contactDraft.intake_year ? Number(contactDraft.intake_year) : null,
@@ -262,7 +262,7 @@ export default function StudentEnrolmentPage() {
         return { name: name.trim(), phone: phone.trim(), email: (row.email || row.email_address || "").trim() || null,
           ciu_number: (row.ciu_number || row.student_number || row.registration_number || "").trim() || null,
           product_service: (row.product_service || row.programme || row.program || row.course || "").trim() || null,
-          status: row.status || row.outcome || "Admitted", follow_up_status: row.follow_up_status || row.outcome || "Pending",
+          status: ["new", "contacted", "qualified", "lost", "converted", "unqualified"].includes(norm(row.status || "")) ? norm(row.status) : "new", follow_up_status: row.follow_up_status || row.outcome || (["applied", "application submitted", "paid application fee", "application fee paid"].includes(norm(row.status)) || isAdmissionStage(row.status) ? row.status : "Pending"),
           assigned_to: currentUserId || null,
           intake_year: row.intake_year && Number.isFinite(Number(row.intake_year)) ? Number(row.intake_year) : null,
           intake_month: row.intake_month && Number.isFinite(Number(row.intake_month)) ? Number(row.intake_month) : null };
