@@ -53,26 +53,24 @@ const displayStatuses = [
   "Ineffective Data",
   "Unreachable",
   "No Answer",
-  "Applied/Admitted",
+  "Wrong Number",
+  "Moved to Pipeline",
 ];
 
 const OUTCOMES = [
+  "Called",
+  "WhatsApped",
+  "Email sent",
   "Interested",
-  "Applied",
-  "Application Submitted",
-  "Admitted",
-  "Paid Application Fee",
-  "Acceptance Fee Paid",
-  "Enrolled",
-  "Moved to Pipeline",
   "Follow up later",
   "Not interested",
   "Financial issues",
   "Lost Leads",
-  "No Answer",
-  "Unreachable",
-  "Wrong Number",
   "Dropped",
+  "Ineffective Data",
+  "Unreachable",
+  "No Answer",
+  "Wrong Number",
 ];
 
 const statusMap: Record<string, string> = {
@@ -95,7 +93,7 @@ const statusMap: Record<string, string> = {
   ineffective: "Ineffective Data",
   unreachable: "Unreachable",
   "no answer": "No Answer",
-  converted: "Applied/Admitted",
+  converted: "Moved to Pipeline",
 };
 
 function normalizeRecruitmentOutcome(value: string | null | undefined) {
@@ -443,7 +441,7 @@ export default function LeadsPage() {
         !outcomeFilter ||
         outcomeFilter === "All Leads" ||
         (outcomeFilter === "Other / unrecognized outcome"
-          ? Boolean(savedOutcome && savedOutcome !== "pending" && !["interested", "applied", "application submitted", "admitted", "paid application fee", "acceptance fee paid", "enrolled", "follow up later", "not interested", "financial issues", "lost leads", "no answer", "unreachable", "wrong number", "dropped", "moved to pipeline"].includes(savedOutcome))
+          ? Boolean(savedOutcome && savedOutcome !== "pending" && !["called", "whatsapped", "email sent", "interested", "follow up later", "not interested", "financial issues", "lost leads", "dropped", "ineffective data", "unreachable", "no answer", "wrong number"].includes(savedOutcome))
           : outcomeFilter === "Pending"
             ? !savedOutcome || savedOutcome === "pending"
             : savedOutcome === expectedOutcome);
@@ -815,7 +813,7 @@ export default function LeadsPage() {
         const defaultMonth = isNovember ? 11 : 2;
         const intakeYear = explicitYear >= 2020 && explicitYear <= 2100 ? explicitYear : programme ? defaultYear : null;
         const intakeMonth = [2, 4, 8, 11].includes(explicitMonth) ? explicitMonth : programme ? defaultMonth : null;
-        candidates.push({ name, phone, email: email || null, ciu_number: v(ci) || null, product_service: programme, intake_year: intakeYear, intake_month: intakeMonth, original_intake_year: intakeYear, original_intake_month: intakeMonth, status: csvLeadStatusMap[raw] || "new", follow_up_status: raw ? raw.replace(/_/g, " ") : "Pending", next_follow_up_at: null, assigned_to: currentUserId || null });
+        candidates.push({ name, phone, email: email || null, ciu_number: v(ci) || null, product_service: programme, intake_year: intakeYear, intake_month: intakeMonth, original_intake_year: intakeYear, original_intake_month: intakeMonth, status: csvLeadStatusMap[raw] || "new", follow_up_status: raw ? raw.replace(/_/g, " ") : "Pending", next_follow_up_at: null, assigned_to: null });
       });
       if (!candidates.length) throw new Error("No valid leads found. Name and Phone are required.");
 
@@ -832,6 +830,36 @@ export default function LeadsPage() {
         const batch = (existingRows || []) as Lead[];
         existing.push(...batch);
         if (batch.length < pageSize) break;
+      }
+      // Imports by managers/admins must be assigned to active salespeople, never to the admin who uploaded the file.
+      // Salespeople importing their own list retain ownership of those imported leads.
+      if (currentRole === "salesperson") {
+        candidates.forEach((candidate) => { candidate.assigned_to = currentUserId || null; });
+      } else {
+        const { data: activeSalespeople, error: activeSalespeopleError } = await supabase
+          .from("profiles")
+          .select("id, full_name")
+          .eq("role", "salesperson")
+          .eq("is_active", true)
+          .order("full_name", { ascending: true });
+        if (activeSalespeopleError) throw activeSalespeopleError;
+        if (!activeSalespeople?.length) {
+          throw new Error("No active salesperson is available to receive imported leads.");
+        }
+        const assignmentCounts = new Map<string, number>();
+        activeSalespeople.forEach((person) => assignmentCounts.set(person.id, 0));
+        existing.forEach((lead) => {
+          if (lead.assigned_to && assignmentCounts.has(lead.assigned_to)) {
+            assignmentCounts.set(lead.assigned_to, (assignmentCounts.get(lead.assigned_to) || 0) + 1);
+          }
+        });
+        candidates.forEach((candidate) => {
+          const selected = activeSalespeople.reduce((best, person) =>
+            (assignmentCounts.get(person.id) || 0) < (assignmentCounts.get(best.id) || 0) ? person : best
+          , activeSalespeople[0]);
+          candidate.assigned_to = selected.id;
+          assignmentCounts.set(selected.id, (assignmentCounts.get(selected.id) || 0) + 1);
+        });
       }
       const normalize = (value: unknown) => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
       const digits = (value: unknown) => String(value || "").replace(/\D/g, "");
