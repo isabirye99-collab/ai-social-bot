@@ -27,7 +27,7 @@ const nav: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", module: "dashboard" },
   { label: "Leads", href: "/leads", module: "leads" },
   { label: "School Database", href: "/schools", module: "schools" },
-  { label: "Pipeline", href: "/pipeline", module: "pipeline" },
+  { label: "Student Enrolment", href: "/enrolment", module: "pipeline" },
   { label: "Tasks", href: "/tasks", module: "tasks" },
   { label: "Call Centre & WhatsApp", href: "/engagement", module: "engagement" },
   { label: "Strategy & Planning", href: "/strategy", module: "strategy" },
