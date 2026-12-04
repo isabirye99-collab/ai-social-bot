@@ -818,23 +818,43 @@ export default function DashboardPage() {
         ["applied", "application submitted", "paid application fee", "application fee paid", "converted"].includes(followUp) ||
         cohortAdmissions.some(item => item.lead_id === lead.id && ["applied", "application submitted", "paid application fee", "application fee paid"].includes(normalizeRecruitmentStage(item.stage)));
     }).length;
-    const admittedLeadIds = new Set(intakeLeads.filter(lead => {
-      const terminal = ["lost", "lost lead", "dropped", "not interested", "unqualified"].includes(normalizeRecruitmentStage(lead.status));
-      const terminalOutcome = ["not interested", "lost / withdrawn", "wrong number"].includes(normalizeRecruitmentStage(lead.follow_up_status));
-      const hasAdmissionRecord = cohortAdmissions.some(item => item.lead_id === lead.id && isAdmissionStage(item.stage));
-      const qualifies = isAdmissionStage(lead.status) || isAdmissionStage(lead.follow_up_status) || hasAdmissionRecord ||
-        engagements.some(item => item.lead_id === lead.id && isAdmissionStage(item.outcome));
-      return qualifies && (!terminal || terminalOutcome || hasAdmissionRecord || isAdmissionStage(lead.status));
-    }).map(lead => lead.id));
+    const leadHasStage = (lead: Lead, stages: string[]) => {
+      const values = [lead.status, lead.follow_up_status, ...engagements.filter(item => item.lead_id === lead.id).map(item => item.outcome), ...cohortAdmissions.filter(item => item.lead_id === lead.id).map(item => item.stage)]
+        .map(normalizeRecruitmentStage).filter(Boolean);
+      return values.some(value => stages.includes(value));
+    };
+    const appliedStages = ["applied", "application submitted", "paid application fee", "application fee paid", "converted"];
+    const admittedStages = ["admitted", "admission", "admission confirmed", "admitted student", "applied/admitted", "accepted", "offer made", "acceptance paid", "acceptance fee paid", "paid acceptance fee"];
+    const enrolledStages = ["enrolled", "registered", "registration complete", "student registered"];
+    const droppedStages = ["lost", "lost lead", "dropped", "not interested", "unqualified", "disqualified", "closed lost", "lost / withdrawn", "withdrawn"];
+    const financialStages = ["financial issue", "financial issues", "unable to pay", "cannot afford", "fees problem", "fee problem", "financial difficulty", "financial difficulties", "payment difficulty", "awaiting funds", "deferred due to fees"];
+    const admittedLeadIds = new Set(intakeLeads.filter(lead =>
+      leadHasStage(lead, [...appliedStages, ...admittedStages])
+    ).map(lead => lead.id));
+    const enrolled = intakeLeads.filter(lead => leadHasStage(lead, enrolledStages)).length;
+    const reconciliation = [
+      { label: "Enrolled", count: 0, description: "Registered or enrolled" },
+      { label: "Applied / Admitted", count: 0, description: "Application submitted or admission confirmed" },
+      { label: "Dropped / Lost", count: 0, description: "Withdrawn, lost or not interested" },
+      { label: "Financial issues", count: 0, description: "Fees or affordability barriers recorded" },
+      { label: "Interested", count: 0, description: "Interested or qualified, not yet applied" },
+      { label: "Pending follow-up", count: 0, description: "New, pending or still being followed up" },
+      { label: "Other / needs review", count: 0, description: "Status is missing or does not match a category" },
+    ];
+    for (const lead of intakeLeads) {
+      const stages = [lead.status, lead.follow_up_status, ...engagements.filter(item => item.lead_id === lead.id).map(item => item.outcome), ...cohortAdmissions.filter(item => item.lead_id === lead.id).map(item => item.stage)]
+        .map(normalizeRecruitmentStage).filter(Boolean);
+      const has = (values: string[]) => stages.some(value => values.includes(value));
+      let bucket = "Other / needs review";
+      if (has(enrolledStages)) bucket = "Enrolled";
+      else if (has(droppedStages)) bucket = "Dropped / Lost";
+      else if (has(financialStages) || stages.some(value => value.includes("financial") || value.includes("afford") || value.includes("cannot pay") || value.includes("unable to pay"))) bucket = "Financial issues";
+      else if (has([...appliedStages, ...admittedStages])) bucket = "Applied / Admitted";
+      else if (has(["interested", "qualified", "contacted", "follow up later", "follow-up later"])) bucket = "Interested";
+      else if (has(["new", "pending", "pending follow up", "pending follow-up", "in progress", "follow up", "follow-up", "contact attempted"])) bucket = "Pending follow-up";
+      reconciliation.find(item => item.label === bucket)!.count += 1;
+    }
     const admitted = admittedLeadIds.size;
-    const enrolled = intakeLeads.filter(lead =>
-      admittedLeadIds.has(lead.id) && (
-        isEnrolledStage(lead.status) ||
-        isEnrolledStage(lead.follow_up_status) ||
-        cohortAdmissions.some(item => item.lead_id === lead.id && isEnrolledStage(item.stage)) ||
-        engagements.some(item => item.lead_id === lead.id && isEnrolledStage(item.outcome))
-      )
-    ).length;
     const targets = selectedIntake === "all" || selectedIntake === "unassigned" ? []
       : approvedIntakeTargets.filter((target) => target.strategy_year === year && target.intake_month === month);
     const allProgrammes = targets.find((target) => normalizeStageName(target.programme) === "all programmes");
@@ -842,7 +862,7 @@ export default function DashboardPage() {
       allProgrammes ? allProgrammes[key] : targets.reduce((total, target) => total + target[key], 0);
     const interested = count(["interested", "qualified"]);
     return {
-      year, month, total: intakeLeads.length, interested, applied, admitted, enrolled,
+      year, month, total: intakeLeads.length, interested, applied, admitted, enrolled, reconciliation,
       programmes: [...programmes.entries()].sort((left, right) => right[1] - left[1]).slice(0, 5),
       needsIntake: leads.filter((lead) => !lead.intake_year || !lead.intake_month).length,
       targets: targets.length ? { applications: targetValue("target_applications"), admissions: targetValue("target_admissions"), registrations: targetValue("target_registrations") } : null,
@@ -1221,6 +1241,39 @@ export default function DashboardPage() {
 
           </div>
         </div>
+
+        {/* Intake reconciliation: mutually exclusive buckets that sum to total leads */}
+        <section className="mt-4 rounded-2xl border border-[#dfe8e1] bg-white shadow-[0_4px_18px_rgba(20,50,40,.035)]">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e6ede7] px-5 py-4">
+            <div>
+              <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#819087]">Intake accountability</p>
+              <h2 className="mt-1 text-base font-black tracking-[-0.02em] text-[#17211b]">Lead Reconciliation</h2>
+              <p className="mt-1 text-xs text-[#728177]">Each lead is counted once. Applied and admitted are combined; enrolled is shown separately.</p>
+            </div>
+            <div className="rounded-xl border border-[#dce9df] bg-[#f5faf5] px-4 py-2 text-right">
+              <div className="text-[10px] font-bold uppercase tracking-wide text-[#62766a]">Total leads</div>
+              <div className="text-2xl font-black text-[#075442]">{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0).toLocaleString()} <span className="text-xs font-semibold text-[#728177]">/ {intakeSummary.total.toLocaleString()}</span></div>
+            </div>
+          </div>
+          <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
+            {intakeSummary.reconciliation.map((item) => (
+              <div key={item.label} className="rounded-xl border border-[#e4ebe5] bg-[#fbfdfb] p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="text-xs font-bold text-[#344b3d]">{item.label}</div>
+                  <div className="text-xl font-black leading-none text-[#173b2b]">{item.count.toLocaleString()}</div>
+                </div>
+                <p className="mt-2 text-[10px] leading-relaxed text-[#7b8980]">{item.description}</p>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e9efea]">
+                  <div className="h-full rounded-full bg-[#8bc63f]" style={{ width: `${intakeSummary.total ? item.count / intakeSummary.total * 100 : 0}%` }} />
+                </div>
+                <p className="mt-1 text-right text-[10px] font-bold text-[#62766a]">{intakeSummary.total ? Math.round(item.count / intakeSummary.total * 100) : 0}% of intake</p>
+              </div>
+            ))}
+          </div>
+          <div className="border-t border-[#e6ede7] px-5 py-3 text-xs text-[#53665a]">
+            Reconciliation check: <strong>{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0) === intakeSummary.total ? "Balanced — all leads accounted for" : "Mismatch — review lead statuses"}</strong>
+          </div>
+        </section>
 
         {/* Today's focus */}
 
