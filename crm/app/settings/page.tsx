@@ -4,6 +4,17 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ALL_CRM_MODULES, MODULE_LABELS, getRoleModules, type CrmModule } from "@/lib/permissions";
 
+type IntakeOption = { value: string; year: number; month: number; label: string };
+
+const DEFAULT_INTAKES: IntakeOption[] = [
+  { value: "2026-11", year: 2026, month: 11, label: "November 2026" },
+  { value: "2027-2", year: 2027, month: 2, label: "February 2027" },
+  { value: "2027-4", year: 2027, month: 4, label: "April 2027" },
+  { value: "2027-8", year: 2027, month: 8, label: "August 2027" },
+  { value: "2027-11", year: 2027, month: 11, label: "November 2027" },
+  { value: "2028-2", year: 2028, month: 2, label: "February 2028" },
+];
+
 type Preferences = {
   email: boolean;
   followups: boolean;
@@ -189,6 +200,9 @@ export default function Settings() {
 });
   const [creatingStaff, setCreatingStaff] = useState(false);
   const [deletingStaffId, setDeletingStaffId] = useState<string | null>(null);
+  const [intakeOptions, setIntakeOptions] = useState<IntakeOption[]>(DEFAULT_INTAKES);
+  const [newIntakeYear, setNewIntakeYear] = useState("2027");
+  const [newIntakeMonth, setNewIntakeMonth] = useState("2");
 
   const [lastSavedAt, setLastSavedAt] =
     useState<string | null>(null);
@@ -277,6 +291,12 @@ export default function Settings() {
             ...DEFAULT_BRANDING,
             ...(settings.preferences || {}),
           };
+
+          const configuredIntakes = (settings.preferences as (Partial<AllPreferences> & { intakes?: IntakeOption[] }) | null)?.intakes;
+          if (Array.isArray(configuredIntakes) && configuredIntakes.length) {
+            const validIntakes = configuredIntakes.filter((item) => item && /^\d{4}-(?:[1-9]|1[0-2])$/.test(item.value) && Number.isInteger(Number(item.year)) && Number.isInteger(Number(item.month)) && Number(item.month) >= 1 && Number(item.month) <= 12 && Boolean(item.label));
+            if (validIntakes.length) setIntakeOptions(validIntakes);
+          }
 
           setBranding(centralBranding);
           setLogo(centralLogo);
@@ -564,6 +584,7 @@ export default function Settings() {
             preferences: {
               ...preferences,
               ...branding,
+              intakes: intakeOptions,
             },
             updated_by: user.id,
             updated_at:
@@ -617,6 +638,8 @@ export default function Settings() {
         ...DEFAULT_BRANDING,
         ...((verifiedSettings.preferences || {}) as Partial<CrmBrandingPreferences>),
       };
+      const verifiedIntakes = (verifiedSettings.preferences as (Partial<AllPreferences> & { intakes?: IntakeOption[] }) | null)?.intakes;
+      if (Array.isArray(verifiedIntakes) && verifiedIntakes.length) setIntakeOptions(verifiedIntakes);
 
       setBranding(verifiedBranding);
       setLogo(verifiedLogo);
@@ -979,6 +1002,12 @@ export default function Settings() {
       icon: "U",
       description:
         "Users, staff, roles and access",
+    },
+    {
+      id: "intakes",
+      label: "Intakes",
+      icon: "I",
+      description: "Manage recruitment intake periods",
     },
     {
       id: "notifications",
@@ -1918,6 +1947,33 @@ export default function Settings() {
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {activeSection === "intakes" && (
+            <div className="crm-card">
+              <div className="crm-card-header"><div><h2>Recruitment Intakes</h2><span>Add intake periods here. They will appear in the intake selector across Leads and related lead forms.</span></div></div>
+              <div className="crm-card-body" style={{ display: "grid", gap: 16 }}>
+                <form onSubmit={(event) => {
+                  event.preventDefault();
+                  const year = Number(newIntakeYear);
+                  const month = Number(newIntakeMonth);
+                  if (!Number.isInteger(year) || year < 2020 || year > 2100 || !Number.isInteger(month) || month < 1 || month > 12) { setError("Enter a valid intake year and month."); return; }
+                  const value = String(year) + "-" + String(month);
+                  if (intakeOptions.some((item) => item.value === value)) { setError("That intake already exists."); return; }
+                  const monthName = new Date(year, month - 1, 1).toLocaleString("en-GB", { month: "long" });
+                  const next = [...intakeOptions, { value, year, month, label: monthName + " " + year }].sort((a, b) => a.year - b.year || a.month - b.month);
+                  setIntakeOptions(next); setSaved(false); setError(""); setSuccessMessage("Intake added to the list. Select Save Changes to publish it to the CRM.");
+                }} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", alignItems: "end", gap: 12, padding: 14, border: "1px solid #dfe9e5", borderRadius: 10, background: "#f8fbf9" }}>
+                  <label style={{ display: "grid", gap: 6, fontSize: 12, fontWeight: 700, color: "#17322c" }}>Intake year<input type="number" min="2020" max="2100" required value={newIntakeYear} onChange={(event) => setNewIntakeYear(event.target.value)} style={{ minHeight: 40, padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 8 }} /></label>
+                  <label style={{ display: "grid", gap: 6, fontSize: 12, fontWeight: 700, color: "#17322c" }}>Intake month<select required value={newIntakeMonth} onChange={(event) => setNewIntakeMonth(event.target.value)} style={{ minHeight: 40, padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 8 }}>{Array.from({ length: 12 }, (_, index) => ({ value: String(index + 1), label: new Date(2020, index, 1).toLocaleString("en-GB", { month: "long" }) })).map((month) => <option key={month.value} value={month.value}>{month.label}</option>)}</select></label>
+                  <button type="submit" className="crm-btn" style={{ minHeight: 40, padding: "0 18px", background: "#00695c", color: "#fff", border: "1px solid #004d40", borderRadius: 9, fontWeight: 700 }}>Add Intake</button>
+                </form>
+                <div style={{ display: "grid", gap: 8 }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}><strong style={{ color: "#17322c", fontSize: 13 }}>Configured intakes ({intakeOptions.length})</strong><span style={{ color: "#64748b", fontSize: 11 }}>Existing intake records are not changed when you add an option.</span></div>
+                  {intakeOptions.map((intake) => <div key={intake.value} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 12px", border: "1px solid #e2ebe7", borderRadius: 8, background: "#fff" }}><span style={{ color: "#17322c", fontSize: 13, fontWeight: 700 }}>{intake.label}</span><span style={{ color: "#64748b", fontSize: 11 }}>{intake.value}</span></div>)}
+                </div>
+                <p style={{ margin: 0, color: "#64748b", fontSize: 11 }}>Intakes are added, not deleted, so historical lead assignments remain intact. Remember to select Save Changes above after adding an intake.</p>
               </div>
             </div>
           )}
