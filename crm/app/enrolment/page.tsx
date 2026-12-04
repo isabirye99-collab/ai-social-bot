@@ -22,18 +22,28 @@ type Lead = {
 type Staff = { id: string; full_name: string | null; role: string | null; is_active: boolean | null };
 type Task = { id: string; title: string; description: string | null; lead_id: string | null; assigned_to: string | null; due_at: string | null; status: string; priority: string | null; created_at: string; completed_at: string | null };
 type Interaction = { id: string; lead_id: string | null; outcome: string | null; contacted_at: string | null; assigned_to: string | null };
+type ContactDraft = { name: string; phone: string; email: string; ciu_number: string; product_service: string; status: string; intake_year: string; intake_month: string };
 
 const supabase = createClient();
 const norm = (v: string | null | undefined) => (v || "").trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
 const isRegistered = (lead: Lead) => ["enrolled", "registered", "registration complete", "student registered"].includes(norm(lead.status));
 const isAdmittedStatus = (value: string | null | undefined) => {
   const s = norm(value);
-  return ["admitted", "applied/admitted", "acceptance fee paid", "paid acceptance fee", "accepted", "offer made"].includes(s);
+  return ["admitted", "applied", "applied/admitted", "application submitted", "acceptance fee paid", "paid acceptance fee", "accepted", "offer made"].includes(s);
 };
 const dateLabel = (value: string | null | undefined) => value ? new Date(value).toLocaleDateString("en-UG", { day: "2-digit", month: "short", year: "numeric" }) : "Not scheduled";
 const intakeKey = (lead: Lead) => lead.intake_month && lead.intake_year ? `${lead.intake_year}-${lead.intake_month}` : "unassigned";
 const intakeLabel = (lead: Lead) => lead.intake_month && lead.intake_year ? `${new Date(lead.intake_year, lead.intake_month - 1, 1).toLocaleString("en", { month: "short" })} ${lead.intake_year}` : "Intake not set";
 const activeTask = (task: Task) => !["completed", "cancelled"].includes(norm(task.status));
+const csvCell = (value: unknown) => { const text = String(value ?? ""); return /[",\r\n]/.test(text) ? "\"" + text.replace(/\"/g, "\"\"") + "\"" : text; };
+function parseCsv(text: string): Record<string, string>[] {
+  const rows: string[][] = []; let row: string[] = []; let cell = ""; let quoted = false;
+  for (let i = 0; i < text.length; i++) { const ch = text[i]; if (ch === "\"" && quoted && text[i + 1] === "\"") { cell += "\""; i++; } else if (ch === "\"") quoted = !quoted; else if (ch === "," && !quoted) { row.push(cell); cell = ""; } else if ((ch === "\n" || ch === "\r") && !quoted) { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); if (row.some(v => v.trim())) rows.push(row); row = []; cell = ""; } else cell += ch; }
+  row.push(cell); if (row.some(v => v.trim())) rows.push(row);
+  if (rows.length < 2) return [];
+  const headers = rows[0].map(h => h.trim().toLowerCase().replace(/[\s-]+/g, "_").replace(/[^a-z0-9_]/g, ""));
+  return rows.slice(1).map(values => Object.fromEntries(headers.map((header, i) => [header, (values[i] || "").trim()])));
+}
 
 async function fetchAllPages(baseQuery: any) {
   const allRows: any[] = [];
@@ -67,6 +77,10 @@ export default function StudentEnrolmentPage() {
   const [assignee, setAssignee] = useState("");
   const [priority, setPriority] = useState("medium");
   const [saving, setSaving] = useState(false);
+  const [showContactForm, setShowContactForm] = useState(false);
+  const [contactSaving, setContactSaving] = useState(false);
+  const [csvUploading, setCsvUploading] = useState(false);
+  const [contactDraft, setContactDraft] = useState<ContactDraft>({ name: "", phone: "", email: "", ciu_number: "", product_service: "", status: "Admitted", intake_year: "", intake_month: "" });
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -106,9 +120,10 @@ export default function StudentEnrolmentPage() {
   useEffect(() => { void loadData(); }, [loadData]);
 
   const admitted = useMemo(() => {
-    const admittedInteractionLeadIds = new Set(interactions.filter(i => norm(i.outcome) === "admitted").map(i => i.lead_id).filter(Boolean));
-    return leads.filter(lead => (isAdmittedStatus(lead.status) || isRegistered(lead) || admittedInteractionLeadIds.has(lead.id)) && !["lost", "lost lead", "dropped", "not interested"].includes(norm(lead.status)));
-  }, [leads, interactions]);
+    const admittedInteractionLeadIds = new Set(interactions.filter(i => ["admitted", "applied", "application submitted", "applied/admitted", "acceptance fee paid", "paid acceptance fee", "enrolled", "registered"].includes(norm(i.outcome))).map(i => i.lead_id).filter(Boolean));
+    const admittedTaskLeadIds = new Set(tasks.filter(task => task.lead_id && /\b(admitted|admission|applied|application submitted|acceptance fee paid|paid acceptance fee|offer made|accepted)\b/i.test((task.title || "") + " " + (task.description || ""))).map(task => task.lead_id).filter(Boolean));
+    return leads.filter(lead => (isAdmittedStatus(lead.status) || isRegistered(lead) || admittedInteractionLeadIds.has(lead.id) || admittedTaskLeadIds.has(lead.id)) && !["lost", "lost lead", "dropped", "not interested"].includes(norm(lead.status)));
+  }, [leads, interactions, tasks]);
 
   const rows = useMemo(() => admitted.map(lead => {
     const registered = isRegistered(lead) || interactions.some(item => item.lead_id === lead.id && ["enrolled", "registered", "registration complete"].includes(norm(item.outcome)));
@@ -190,6 +205,58 @@ export default function StudentEnrolmentPage() {
 
   const personName = (id: string | null) => id ? (staff.find(p => p.id === id)?.full_name || "Assigned staff member") : "Unassigned";
 
+  const addContact = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!contactDraft.name.trim() || !contactDraft.phone.trim()) { setError("Enter at least the contact name and phone number."); return; }
+    setContactSaving(true); setError(""); setNotice("");
+    try {
+      const { error: insertError } = await supabase.from("leads").insert({
+        name: contactDraft.name.trim(), phone: contactDraft.phone.trim(), email: contactDraft.email.trim() || null,
+        ciu_number: contactDraft.ciu_number.trim() || null, product_service: contactDraft.product_service.trim() || null,
+        status: contactDraft.status, follow_up_status: "Pending", assigned_to: currentUserId || null,
+        intake_year: contactDraft.intake_year ? Number(contactDraft.intake_year) : null,
+        intake_month: contactDraft.intake_month ? Number(contactDraft.intake_month) : null,
+        original_intake_year: contactDraft.intake_year ? Number(contactDraft.intake_year) : null,
+        original_intake_month: contactDraft.intake_month ? Number(contactDraft.intake_month) : null,
+      });
+      if (insertError) throw insertError;
+      setContactDraft({ name: "", phone: "", email: "", ciu_number: "", product_service: "", status: "Admitted", intake_year: "", intake_month: "" });
+      setShowContactForm(false); setNotice("Contact added. Refreshing the Student Enrolment list."); await loadData();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not add contact."); }
+    finally { setContactSaving(false); }
+  };
+
+  const downloadContactsCsv = () => {
+    const headers = ["ciu_number", "name", "phone", "email", "product_service", "status", "intake_year", "intake_month", "assigned_to", "registered"];
+    const lines = [headers.join(","), ...filtered.map(({ lead, registered }) => [lead.ciu_number, lead.name, lead.phone, lead.email, lead.product_service, lead.status, lead.intake_year, lead.intake_month, personName(lead.assigned_to), registered ? "Yes" : "No"].map(csvCell).join(","))];
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = "ciu-student-enrolment-contacts.csv"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  };
+
+  const uploadContactsCsv = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]; event.target.value = ""; if (!file) return;
+    setCsvUploading(true); setError(""); setNotice("");
+    try {
+      const parsed = parseCsv(await file.text());
+      const contacts = parsed.map(row => {
+        const name = row.name || row.full_name || row.contact_name || "";
+        const phone = row.phone || row.telephone || row.mobile || row.phone_number || "";
+        return { name: name.trim(), phone: phone.trim(), email: (row.email || row.email_address || "").trim() || null,
+          ciu_number: (row.ciu_number || row.student_number || row.registration_number || "").trim() || null,
+          product_service: (row.product_service || row.programme || row.program || row.course || "").trim() || null,
+          status: row.status || row.outcome || "Admitted", follow_up_status: row.follow_up_status || row.outcome || "Pending",
+          assigned_to: currentUserId || null,
+          intake_year: row.intake_year && Number.isFinite(Number(row.intake_year)) ? Number(row.intake_year) : null,
+          intake_month: row.intake_month && Number.isFinite(Number(row.intake_month)) ? Number(row.intake_month) : null };
+      }).filter(row => row.name && row.phone);
+      if (!contacts.length) throw new Error("No valid contacts found. Include a header row with name and phone columns, then at least one contact with both values.");
+      const { error: insertError } = await supabase.from("leads").insert(contacts);
+      if (insertError) throw insertError;
+      setNotice(contacts.length + " contact" + (contacts.length === 1 ? "" : "s") + " imported. Rows without a name or phone were skipped. Existing contacts were not overwritten."); await loadData();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not import contacts. Check the CSV headers and try again."); }
+    finally { setCsvUploading(false); }
+  };
+
   return <main className="mx-auto w-full max-w-[1500px] space-y-5 p-4 md:p-6">
     <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
       <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Admissions to registration</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Student Enrolment</h1><p className="mt-1 text-sm text-slate-600">Follow admitted students through to confirmed registration.</p></div>
@@ -206,6 +273,12 @@ export default function StudentEnrolmentPage() {
         {key:"registered",label:"Registered",value:counts.registered},
       ].map(item => <button key={item.key} onClick={() => setSection(item.key)} className={`rounded-xl border bg-white p-4 text-left transition hover:border-emerald-400 ${section===item.key ? "border-emerald-600 ring-1 ring-emerald-600" : "border-slate-200"}`}><p className="text-xs font-medium text-slate-500">{item.label}</p><p className="mt-2 text-2xl font-bold text-slate-900">{loading ? "—" : item.value.toLocaleString()}</p></button>)}
     </div>
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4">
+      <div className="mr-auto"><h2 className="text-sm font-semibold text-slate-900">Contact management</h2><p className="mt-1 text-xs text-slate-500">Add contacts individually, import a CSV, or export the current filtered list.</p></div>
+      <button onClick={() => setShowContactForm(true)} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Add contact</button>
+      <label className={`cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 ${csvUploading ? "pointer-events-none opacity-50" : ""}`}>{csvUploading ? "Importing…" : "Upload CSV"}<input type="file" accept=".csv,text/csv" onChange={uploadContactsCsv} disabled={csvUploading} className="hidden" /></label>
+      <button onClick={downloadContactsCsv} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Download CSV</button>
+    </div>
     <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 md:flex-row">
       <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search name, student number, phone, programme…" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600" />
       <select value={selectedIntake || "all"} onChange={e => setSelectedIntake(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">All intakes</option>{intakeOptions.map(i => <option key={i} value={i}>{i === "unassigned" ? "Intake not set" : (() => { const [year, month] = i.split("-").map(Number); return `${new Date(year, month - 1, 1).toLocaleString("en", { month: "short" })} ${year}`; })()}</option>)}</select>
@@ -218,6 +291,18 @@ export default function StudentEnrolmentPage() {
       </tbody></table></div>}
     </div>
     <p className="text-xs leading-5 text-slate-500">Student lists are assembled from lead admission status and recorded engagement outcomes, then matched to existing tasks by lead ID. Registration status is based on the current CRM lead status or a recorded enrolled/registered interaction; this screen does not independently verify registration with Campus Dynamics.</p>
+    {showContactForm && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="add-contact-heading"><form onSubmit={addContact} className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3"><div><h2 id="add-contact-heading" className="text-lg font-bold text-slate-900">Add enrolment contact</h2><p className="mt-1 text-sm text-slate-500">Name and phone are required. The contact is saved as a CRM lead.</p></div><button type="button" onClick={() => setShowContactForm(false)} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm font-medium text-slate-700">Full name *<input value={contactDraft.name} onChange={e => setContactDraft(v => ({...v,name:e.target.value}))} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+        <label className="block text-sm font-medium text-slate-700">Phone number *<input value={contactDraft.phone} onChange={e => setContactDraft(v => ({...v,phone:e.target.value}))} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+        <label className="block text-sm font-medium text-slate-700">Email<input type="email" value={contactDraft.email} onChange={e => setContactDraft(v => ({...v,email:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+        <label className="block text-sm font-medium text-slate-700">Student / CIU number<input value={contactDraft.ciu_number} onChange={e => setContactDraft(v => ({...v,ciu_number:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+        <label className="block text-sm font-medium text-slate-700">Programme<input value={contactDraft.product_service} onChange={e => setContactDraft(v => ({...v,product_service:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+        <label className="block text-sm font-medium text-slate-700">Admission status<select value={contactDraft.status} onChange={e => setContactDraft(v => ({...v,status:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option>Admitted</option><option>Applied</option><option>Applied/Admitted</option><option>Application Submitted</option><option>Acceptance Fee Paid</option><option>Enrolled</option><option>Registered</option></select></label>
+        <label className="block text-sm font-medium text-slate-700">Intake year<input type="number" min="2020" max="2100" value={contactDraft.intake_year} onChange={e => setContactDraft(v => ({...v,intake_year:e.target.value}))} placeholder="e.g. 2027" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+        <label className="block text-sm font-medium text-slate-700">Intake month<select value={contactDraft.intake_month} onChange={e => setContactDraft(v => ({...v,intake_month:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Not set</option>{[{value:"2",label:"February"},{value:"4",label:"April"},{value:"8",label:"August"},{value:"11",label:"November"}].map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+      </div><div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setShowContactForm(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button><button disabled={contactSaving} type="submit" className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{contactSaving ? "Saving…" : "Save contact"}</button></div>
+    </form></div>}
     {selectedLead && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="followup-heading"><form onSubmit={saveFollowUp} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-start justify-between gap-3"><div><h2 id="followup-heading" className="text-lg font-bold text-slate-900">Create enrolment follow-up</h2><p className="mt-1 text-sm text-slate-500">{selectedLead.name || "Admitted student"} · {selectedLead.product_service || "Programme not set"}</p></div><button type="button" onClick={() => setSelectedLead(null)} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button></div>
       <label className="block text-sm font-medium text-slate-700">Task title<input value={taskTitle} onChange={e => setTaskTitle(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
       <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium text-slate-700">Contact method<select value={taskType} onChange={e => setTaskType(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="call">Phone call</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="meeting">Meeting</option></select></label><label className="block text-sm font-medium text-slate-700">Priority<select value={priority} onChange={e => setPriority(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label></div>
