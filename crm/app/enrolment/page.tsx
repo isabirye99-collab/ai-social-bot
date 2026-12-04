@@ -151,10 +151,13 @@ export default function StudentEnrolmentPage() {
   }), [admitted, tasks, interactions, admissions]);
 
   const intakeOptions = useMemo(() => [...new Set(rows.map(r => intakeKey(r.lead)))].sort(), [rows]);
-  const filtered = rows.filter(row => {
+  const intakeRows = useMemo(
+    () => rows.filter(row => !selectedIntake || selectedIntake === "all" || intakeKey(row.lead) === selectedIntake),
+    [rows, selectedIntake],
+  );
+  const filtered = intakeRows.filter(row => {
     const text = [row.lead.name, row.lead.ciu_number, row.lead.phone, row.lead.email, row.lead.product_service, staff.find(s => s.id === row.lead.assigned_to)?.full_name].join(" ").toLowerCase();
     if (query && !text.includes(query.toLowerCase())) return false;
-    if (selectedIntake && selectedIntake !== "all" && intakeKey(row.lead) !== selectedIntake) return false;
     if (section === "registered") return row.registered;
     if (section === "all") return true;
     if (row.registered) return false;
@@ -165,12 +168,12 @@ export default function StudentEnrolmentPage() {
   });
 
   const counts = useMemo(() => ({
-    all: rows.length,
-    due: rows.filter(r => !r.registered && (r.overdue || (!r.nextTask && (!r.lead.next_follow_up_at || new Date(r.lead.next_follow_up_at).getTime() <= Date.now())))).length,
-    progress: rows.filter(r => !r.registered && (!!r.lastContact || !!r.nextTask || !!r.lead.next_follow_up_at)).length,
-    registered: rows.filter(r => r.registered).length,
-    risk: rows.filter(r => !r.registered && (r.overdue || (!r.lastContact && !r.nextTask))).length,
-  }), [rows]);
+    all: intakeRows.length,
+    due: intakeRows.filter(r => !r.registered && (r.overdue || (!r.nextTask && (!r.lead.next_follow_up_at || new Date(r.lead.next_follow_up_at).getTime() <= Date.now())))).length,
+    progress: intakeRows.filter(r => !r.registered && (!!r.lastContact || !!r.nextTask || !!r.lead.next_follow_up_at)).length,
+    registered: intakeRows.filter(r => r.registered).length,
+    risk: intakeRows.filter(r => !r.registered && (r.overdue || (!r.lastContact && !r.nextTask))).length,
+  }), [intakeRows]);
 
   const startFollowUp = (lead: Lead) => {
     setSelectedLead(lead);
