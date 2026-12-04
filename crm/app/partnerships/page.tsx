@@ -402,17 +402,8 @@ export default function PartnershipsPage() {
           <a href="/partnerships/mous/scholarships" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Scholarships</a>
           <a href="/partnerships/mous/reviews" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Quarterly Reviews</a>
           <a href="/partnerships/mous/performance" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Performance</a>
+          <button type="button" aria-expanded={showPartnershipRegister} onClick={() => setShowPartnershipRegister((shown) => !shown)} className={showPartnershipRegister ? "inline-flex min-h-10 items-center rounded-lg bg-[#00695c] px-4 text-sm font-semibold text-white hover:bg-[#00574f]" : "inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50"}>{showPartnershipRegister ? "Close Register" : "Partnership Register"}</button>
         </nav>
-
-        {!showPartnershipRegister && (
-          <button type="button" onClick={() => setShowPartnershipRegister(true)} className="group flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-600">
-            <span>
-              <span className="block font-semibold text-slate-900">Partnership Register</span>
-              <span className="mt-1 block text-sm text-slate-500">Open the register to search, filter and view partner organisation records.</span>
-            </span>
-            <span className="shrink-0 rounded-lg bg-[#00695c] px-4 py-2.5 text-sm font-semibold text-white group-hover:bg-[#00574f]">Open Register →</span>
-          </button>
-        )}
 
         {showPartnershipRegister && (
           <>
