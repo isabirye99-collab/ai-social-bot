@@ -45,7 +45,7 @@ export default function StudentEnrolmentPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
-  const [section, setSection] = useState("pending");
+  const [section, setSection] = useState("all");
   const [selectedIntake, setSelectedIntake] = useIntakeSelection();
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [taskTitle, setTaskTitle] = useState("");
@@ -117,6 +117,7 @@ export default function StudentEnrolmentPage() {
     if (query && !text.includes(query.toLowerCase())) return false;
     if (selectedIntake && selectedIntake !== "all" && intakeKey(row.lead) !== selectedIntake) return false;
     if (section === "registered") return row.registered;
+    if (section === "all") return true;
     if (row.registered) return false;
     if (section === "due") return row.overdue || (!row.nextTask && (!row.lead.next_follow_up_at || new Date(row.lead.next_follow_up_at).getTime() <= Date.now()));
     if (section === "progress") return !!row.lastContact || !!row.nextTask || !!row.lead.next_follow_up_at;
@@ -125,7 +126,7 @@ export default function StudentEnrolmentPage() {
   });
 
   const counts = useMemo(() => ({
-    all: rows.filter(r => !r.registered).length,
+    all: rows.length,
     due: rows.filter(r => !r.registered && (r.overdue || (!r.nextTask && (!r.lead.next_follow_up_at || new Date(r.lead.next_follow_up_at).getTime() <= Date.now())))).length,
     progress: rows.filter(r => !r.registered && (!!r.lastContact || !!r.nextTask || !!r.lead.next_follow_up_at)).length,
     registered: rows.filter(r => r.registered).length,
@@ -185,7 +186,7 @@ export default function StudentEnrolmentPage() {
     {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       {[
-        {key:"all",label:"Awaiting registration",value:counts.all},
+        {key:"all",label:"All admitted students",value:counts.all},
         {key:"due",label:"Follow-ups due",value:counts.due},
         {key:"progress",label:"Follow-up in progress",value:counts.progress},
         {key:"risk",label:"At risk",value:counts.risk},
