@@ -37,6 +37,20 @@ export default function AlumniCommunicationsPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const alumniId = params.get("alumni_id");
+    const alumniName = params.get("alumni_name");
+    if (!alumniId) return;
+    setForm(current => ({
+      ...current,
+      alumni_id: alumniId,
+      audience: "Individual alumni",
+      subject: current.subject || (alumniName ? "Contact with " + alumniName : "")
+    }));
+    setShowForm(true);
+  }, []);
+
   async function save(e: FormEvent) {
     e.preventDefault(); setSaving(true); setError(""); setNotice("");
     const { data: { user } } = await supabase.auth.getUser();
