@@ -136,6 +136,7 @@ function displayDate(value: string) {
 
 export default function PartnershipsPage() {
   const [records, setRecords] = useState<Partnership[]>([]);
+  const [showPartnershipRegister, setShowPartnershipRegister] = useState(false);
   const [performanceStats, setPerformanceStats] = useState({ activeMous: 0, totalMous: 0, commitments: 0, overdueReviews: 0, plannedAwards: 0, recipients: 0 });
   const [performanceAvailable, setPerformanceAvailable] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -403,6 +404,25 @@ export default function PartnershipsPage() {
           <a href="/partnerships/mous/performance" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Performance</a>
         </nav>
 
+        {!showPartnershipRegister && (
+          <button type="button" onClick={() => setShowPartnershipRegister(true)} className="group flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-600">
+            <span>
+              <span className="block font-semibold text-slate-900">Partnership Register</span>
+              <span className="mt-1 block text-sm text-slate-500">Open the register to search, filter and view partner organisation records.</span>
+            </span>
+            <span className="shrink-0 rounded-lg bg-[#00695c] px-4 py-2.5 text-sm font-semibold text-white group-hover:bg-[#00574f]">Open Register →</span>
+          </button>
+        )}
+
+        {showPartnershipRegister && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Partnership Register</h2>
+                <p className="mt-1 text-sm text-slate-500">Search and manage partner organisation records.</p>
+              </div>
+              <button type="button" onClick={() => setShowPartnershipRegister(false)} className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back to Partnerships</button>
+            </div>
         <nav className="ciu-status-tabs" aria-label="Partnership status filters" style={{ marginBottom: 14 }}>
           {[
             { label: "All Partnerships", value: "all", count: records.length },
@@ -472,6 +492,9 @@ export default function PartnershipsPage() {
             </div>
           )}
         </section>
+          </>
+        )}
+
       </div>
 
 
