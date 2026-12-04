@@ -1235,7 +1235,6 @@ export default function DashboardPage() {
                   </Link>
                 ),
               )}
-            </div>
 
             {intakeSummary.reconciliation.map((item) => (
               <div key={item.label} className="w-[150px] shrink-0 rounded-xl border border-[#e4ebe5] bg-[#fbfdfb] p-3">
