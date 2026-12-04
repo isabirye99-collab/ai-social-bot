@@ -41,7 +41,7 @@ function parseCsv(text: string): Record<string, string>[] {
   for (let i = 0; i < text.length; i++) { const ch = text[i]; if (ch === "\"" && quoted && text[i + 1] === "\"") { cell += "\""; i++; } else if (ch === "\"") quoted = !quoted; else if (ch === "," && !quoted) { row.push(cell); cell = ""; } else if ((ch === "\n" || ch === "\r") && !quoted) { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); if (row.some(v => v.trim())) rows.push(row); row = []; cell = ""; } else cell += ch; }
   row.push(cell); if (row.some(v => v.trim())) rows.push(row);
   if (rows.length < 2) return [];
-  const headers = rows[0].map(h => h.trim().toLowerCase().replace(/[\s-]+/g, "_").replace(/[^a-z0-9_]/g, ""));
+  const headers = rows[0].map(h => h.replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[\s-]+/g, "_").replace(/[^a-z0-9_]/g, ""));
   return rows.slice(1).map(values => Object.fromEntries(headers.map((header, i) => [header, (values[i] || "").trim()])));
 }
 
@@ -304,7 +304,7 @@ export default function StudentEnrolmentPage() {
       const { error: insertError } = await supabase.from("leads").insert(contacts);
       if (insertError) throw insertError;
       setNotice(contacts.length + " contact" + (contacts.length === 1 ? "" : "s") + " imported. Rows without a name or phone were skipped. Existing contacts were not overwritten."); await loadData();
-    } catch (err) { setError(err instanceof Error ? err.message : "Could not import contacts. Check the CSV headers and try again."); }
+    } catch (err) { const detail = err instanceof Error ? err.message : (typeof err === "object" && err !== null && "message" in err ? String((err as { message: unknown }).message) : "Unknown import error"); setError("CSV import failed: " + detail); }
     finally { setCsvUploading(false); }
   };
 
