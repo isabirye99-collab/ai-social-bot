@@ -214,6 +214,7 @@ export default function LeadsPage() {
     useState<string | null>(null);
 
   const [schools, setSchools] = useState<SchoolOption[]>([]);
+  const [salespersonNames, setSalespersonNames] = useState<Record<string, string>>({});
 
   const [newLead, setNewLead] = useState({
     school_id: "",
@@ -326,6 +327,20 @@ export default function LeadsPage() {
       }
 
       setLeads(allLeadRows);
+
+      // Resolve assigned staff names for manager visibility; missing profile access should not block Leads.
+      const assignedIds = Array.from(new Set(allLeadRows.map((lead) => lead.assigned_to).filter(Boolean))) as string[];
+      if (assignedIds.length) {
+        const { data: assignedProfiles } = await supabase
+          .from("profiles")
+          .select("id, full_name")
+          .in("id", assignedIds);
+        const nameMap: Record<string, string> = {};
+        (assignedProfiles || []).forEach((profile) => { nameMap[profile.id] = profile.full_name || "Assigned staff"; });
+        setSalespersonNames(nameMap);
+      } else {
+        setSalespersonNames({});
+      }
 
       // School linking is optional; a school-list failure must not block lead management.
       const { data: schoolData } = await supabase
@@ -1617,7 +1632,7 @@ export default function LeadsPage() {
               <table
                 className="ciu-report-table"
                 style={{
-                  minWidth: 1290,
+                  minWidth: 1510,
                 }}
               >
                 <thead
@@ -1654,7 +1669,15 @@ export default function LeadsPage() {
                     </th>
 
                     <th>
-                      STATUS
+                      LEAD STATUS
+                    </th>
+
+                    <th>
+                      ASSIGNED TO
+                    </th>
+
+                    <th>
+                      NEXT FOLLOW-UP
                     </th>
 
                     <th>
@@ -1726,6 +1749,14 @@ export default function LeadsPage() {
                                 displayStatus
                               }
                             />
+                          </td>
+
+                          <td>
+                            {lead.assigned_to ? (salespersonNames[lead.assigned_to] || "Assigned staff") : "Unassigned"}
+                          </td>
+
+                          <td>
+                            {formatDateTime(lead.next_follow_up_at)}
                           </td>
 
                           <td>
