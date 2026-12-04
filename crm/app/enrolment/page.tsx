@@ -96,12 +96,7 @@ export default function StudentEnrolmentPage() {
       if (authError) throw authError;
       if (!authData.user) throw new Error("Please sign in to view Student Enrolment.");
       setCurrentUserId(authData.user.id);
-      const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
-      if (profileError) throw profileError;
-      const role = profile?.role || "";
-
       let leadQuery = supabase.from("leads").select("id,ciu_number,name,phone,email,product_service,status,follow_up_status,feedback,next_follow_up_at,assigned_to,intake_year,intake_month,created_at").order("name", { ascending: true });
-      if (role === "salesperson") leadQuery = leadQuery.eq("assigned_to", authData.user.id);
       const [leadResult, staffResult, taskResult, interactionResult, admissionResult] = await Promise.all([
         fetchAllPages(leadQuery),
         supabase.from("profiles").select("id,full_name,role,is_active").eq("is_active", true).order("full_name", { ascending: true }),
