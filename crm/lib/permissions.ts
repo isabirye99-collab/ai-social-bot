@@ -51,7 +51,7 @@ export const MODULE_LABELS: Record<CrmModule, string> = {
   leads: "Leads",
   schools: "School Database",
   customers: "Customers",
-  pipeline: "Pipeline",
+  pipeline: "Student Enrolment",
   tasks: "Tasks",
   engagement: "Call Centre & WhatsApp",
   marketing: "Marketing",
