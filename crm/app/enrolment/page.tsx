@@ -85,6 +85,7 @@ export default function StudentEnrolmentPage() {
   const [contactSaving, setContactSaving] = useState(false);
   const [csvUploading, setCsvUploading] = useState(false);
   const [importDuplicates, setImportDuplicates] = useState<ImportDuplicate[]>([]);
+  const [selectedDuplicateLeadIds, setSelectedDuplicateLeadIds] = useState<string[]>([]);
   const [contactDraft, setContactDraft] = useState<ContactDraft>({ name: "", phone: "", email: "", ciu_number: "", product_service: "", status: "Admitted", intake_year: "", intake_month: "" });
 
   const loadData = useCallback(async () => {
@@ -341,9 +342,50 @@ export default function StudentEnrolmentPage() {
     const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = "ciu-student-enrolment-contacts.csv"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
   };
 
+  const bulkUpdateCsvDuplicates = async () => {
+    const ids = Array.from(new Set(importDuplicates.map(item => item.matchedLeadId).filter((id): id is string => !!id && selectedDuplicateLeadIds.includes(id))));
+    if (!ids.length) { setError("Select at least one duplicate that matches an existing CRM lead."); return; }
+    const outcomes = ["Applied", "Admitted", "Application Fee Paid", "Acceptance Fee Paid", "Enrolled", "Follow up later", "Financial issues", "Still deciding", "No Answer", "Unreachable", "Deferred", "Not interested", "Lost / withdrawn", "Wrong number"];
+    const outcomeChoice = window.prompt("Choose an outcome for " + ids.length + " selected existing lead(s):\\n" + outcomes.map((v,i) => (i+1) + ". " + v).join("\\n"));
+    if (outcomeChoice === null) return;
+    const oi = Number(outcomeChoice);
+    if (!outcomeChoice.trim() || !Number.isInteger(oi) || oi < 1 || oi > outcomes.length) { setError("Enter a valid outcome number."); return; }
+    const outcome = outcomes[oi-1];
+    const intakes = [
+      { label: "Keep each current intake", year: undefined as number | null | undefined, month: undefined as number | null | undefined },
+      { label: "Needs intake assignment", year: null as number | null, month: null as number | null },
+      { label: "November 2026", year: 2026, month: 11 }, { label: "February 2027", year: 2027, month: 2 },
+      { label: "April 2027", year: 2027, month: 4 }, { label: "August 2027", year: 2027, month: 8 },
+      { label: "November 2027", year: 2027, month: 11 }, { label: "February 2028", year: 2028, month: 2 },
+    ];
+    const intakeChoice = window.prompt("Choose intake for the selected leads:\\n" + intakes.map((v,i) => (i+1) + ". " + v.label).join("\\n"));
+    if (intakeChoice === null) return;
+    const ii = Number(intakeChoice);
+    if (!intakeChoice.trim() || !Number.isInteger(ii) || ii < 1 || ii > intakes.length) { setError("Enter a valid intake number."); return; }
+    const intake = intakes[ii-1];
+    if (!window.confirm("Update " + ids.length + " existing lead(s) to '" + outcome + "' and intake '" + intake.label + "'?")) return;
+    setBulkIntakeBusy(true); setError(""); setNotice("");
+    try {
+      const status = outcome === "Enrolled" ? "converted" : ["Applied", "Admitted", "Application Fee Paid", "Acceptance Fee Paid"].includes(outcome) ? "qualified" : ["Not interested", "Lost / withdrawn"].includes(outcome) ? "lost" : outcome === "Wrong number" ? "unqualified" : "contacted";
+      const update: Record<string, unknown> = { status, follow_up_status: outcome, updated_at: new Date().toISOString() };
+      if (["Enrolled", "Not interested", "Lost / withdrawn", "Wrong number"].includes(outcome)) update.next_follow_up_at = null;
+      if (intake.year !== undefined) { update.intake_year = intake.year; update.intake_month = intake.month; }
+      const { error: leadError } = await supabase.from("leads").update(update).in("id", ids);
+      if (leadError) throw leadError;
+      if (intake.year !== undefined) {
+        const { error: admissionError } = await supabase.from("admissions").update({ intake_year: intake.year, intake_month: intake.month }).in("lead_id", ids);
+        if (admissionError) throw admissionError;
+      }
+      setSelectedDuplicateLeadIds([]);
+      setNotice("Updated " + ids.length + " existing lead(s) from the CSV duplicate list.");
+      await loadData();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not bulk-update the selected CSV duplicates."); }
+    finally { setBulkIntakeBusy(false); }
+  };
+
   const uploadContactsCsv = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]; event.target.value = ""; if (!file) return;
-    setCsvUploading(true); setError(""); setNotice(""); setImportDuplicates([]);
+    setCsvUploading(true); setError(""); setNotice(""); setImportDuplicates([]); setSelectedDuplicateLeadIds([]);
     try {
       const parsed = parseCsv(await file.text());
       const contacts = parsed.map(row => {
@@ -415,7 +457,7 @@ export default function StudentEnrolmentPage() {
     </div>
     {error && <div role="alert" className="whitespace-pre-wrap rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
-    {importDuplicates.length > 0 && <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4" aria-labelledby="csv-duplicates-heading"><div><h2 id="csv-duplicates-heading" className="font-semibold text-slate-900">Duplicate leads from this CSV</h2><p className="mt-1 text-sm text-slate-600">These rows were not imported as new leads. For an existing CRM match, open the lead to update it to Admitted, Applied, Enrolled, or another outcome.</p></div><div className="overflow-x-auto rounded-lg border border-amber-200 bg-white"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-2">CSV name</th><th className="px-3 py-2">CSV phone</th><th className="px-3 py-2">Match found</th><th className="px-3 py-2">Duplicate reason</th><th className="px-3 py-2">Action</th></tr></thead><tbody className="divide-y divide-slate-100">{importDuplicates.map((d,i) => { const matchedLead = d.matchedLeadId ? leads.find(lead => lead.id === d.matchedLeadId) : undefined; return <tr key={d.matchedLeadId || `${d.phone}-${i}`}><td className="px-3 py-3 font-medium text-slate-800">{d.name}</td><td className="px-3 py-3 text-slate-600">{d.phone}</td><td className="px-3 py-3">{d.matchedLeadId ? <><p className="font-medium text-slate-800">{d.matchedName}</p><p className="text-xs text-slate-500">{d.matchedPhone}</p></> : <span className="text-slate-500">Duplicate within this CSV; no existing CRM lead to open</span>}</td><td className="px-3 py-3 text-slate-600">{d.reason}</td><td className="px-3 py-3">{matchedLead ? <button type="button" onClick={() => startFollowUp(matchedLead)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Open / update lead</button> : d.matchedLeadId ? <button type="button" onClick={() => { setQuery(d.phone); setSection("all"); setSelectedIntake("all"); setNotice("Search is set to the duplicate phone number. Find the lead in the list and open it to update the outcome."); }} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">Locate lead</button> : <span className="text-xs text-slate-500">No action available</span>}</td></tr>; })}</tbody></table></div><div className="flex justify-end"><button type="button" onClick={() => setImportDuplicates([])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700">Dismiss duplicate list</button></div></section>}
+    {importDuplicates.length > 0 && <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4" aria-labelledby="csv-duplicates-heading"><div><h2 id="csv-duplicates-heading" className="font-semibold text-slate-900">Duplicate leads from this CSV</h2><p className="mt-1 text-sm text-slate-600">Select one or more rows that match existing CRM leads, then update their outcome and intake together. Duplicates within the CSV that have no existing CRM match cannot be bulk-updated as existing records.</p><div className="mt-3 flex flex-wrap items-center gap-2"><label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={importDuplicates.some(d => !!d.matchedLeadId) && importDuplicates.filter(d => !!d.matchedLeadId).every(d => selectedDuplicateLeadIds.includes(d.matchedLeadId!))} onChange={e => setSelectedDuplicateLeadIds(e.target.checked ? Array.from(new Set(importDuplicates.map(d => d.matchedLeadId).filter((id): id is string => !!id))) : [])} />Select all matched duplicates</label><button type="button" disabled={bulkIntakeBusy || selectedDuplicateLeadIds.length===0} onClick={() => void bulkUpdateCsvDuplicates()} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{bulkIntakeBusy ? "Updating…" : "Update selected (" + selectedDuplicateLeadIds.length + ")"}</button></div></div><div className="overflow-x-auto rounded-lg border border-amber-200 bg-white"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-2">Select</th><th className="px-3 py-2">CSV name</th><th className="px-3 py-2">CSV phone</th><th className="px-3 py-2">Match found</th><th className="px-3 py-2">Duplicate reason</th><th className="px-3 py-2">Action</th></tr></thead><tbody className="divide-y divide-slate-100">{importDuplicates.map((d,i) => { const matchedLead = d.matchedLeadId ? leads.find(lead => lead.id === d.matchedLeadId) : undefined; return <tr key={`${d.matchedLeadId || d.phone}-${i}`} className={d.matchedLeadId && selectedDuplicateLeadIds.includes(d.matchedLeadId) ? "bg-emerald-50" : ""}><td className="px-3 py-3"><input type="checkbox" aria-label={"Select duplicate " + d.name} disabled={!d.matchedLeadId || bulkIntakeBusy} checked={!!d.matchedLeadId && selectedDuplicateLeadIds.includes(d.matchedLeadId)} onChange={e => setSelectedDuplicateLeadIds(current => e.target.checked ? Array.from(new Set([...current, d.matchedLeadId!])) : current.filter(id => id !== d.matchedLeadId))} /></td><td className="px-3 py-3 font-medium text-slate-800">{d.name}</td><td className="px-3 py-3 text-slate-600">{d.phone}</td><td className="px-3 py-3">{d.matchedLeadId ? <><p className="font-medium text-slate-800">{d.matchedName}</p><p className="text-xs text-slate-500">{d.matchedPhone}</p></> : <span className="text-slate-500">Duplicate within this CSV; no existing CRM lead to open</span>}</td><td className="px-3 py-3 text-slate-600">{d.reason}</td><td className="px-3 py-3">{matchedLead ? <button type="button" onClick={() => startFollowUp(matchedLead)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Open / update lead</button> : d.matchedLeadId ? <button type="button" onClick={() => { setQuery(d.phone); setSection("all"); setSelectedIntake("all"); setNotice("Search is set to the duplicate phone number. Find the lead in the list and open it to update the outcome."); }} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">Locate lead</button> : <span className="text-xs text-slate-500">No action available</span>}</td></tr>; })}</tbody></table></div><div className="flex justify-end"><button type="button" onClick={() => setImportDuplicates([])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700">Dismiss duplicate list</button></div></section>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       {[
         {key:"all",label:"All admitted students",value:counts.all},
