@@ -262,6 +262,7 @@ export default function CRMLayout({
         : "flex-1 space-y-1 overflow-y-auto px-3 py-5"}
     >
       {visibleNav.map((item) => (
+        <>
         <Link
           key={item.href}
           href={item.href}
@@ -312,6 +313,7 @@ export default function CRMLayout({
             </div>)}
           </div>
         )}
+        </>
       ))}
     </nav>
   );
