@@ -123,6 +123,17 @@ export default function AlumniProfilePage() {
         <div><div style={{ color: brand, fontSize: 11, fontWeight: 800, letterSpacing: 1.4 }}>ALUMNI RECORD · {profile.alumni_id}</div><h1 style={{ margin: "6px 0", fontSize: 28, fontWeight: 850 }}>{profile.full_name}</h1><p style={{ margin: 0, color: "#718078", fontSize: 13 }}>{profile.program || "Programme not recorded"}{profile.graduation_year ? " · Class of " + profile.graduation_year : ""}{profile.faculty ? " · " + profile.faculty : ""}</p></div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><span style={{ alignSelf: "center", padding: "7px 10px", borderRadius: 20, background: profile.verification_status === "verified" ? "#e7f5ec" : "#fff4d9", color: profile.verification_status === "verified" ? "#17643f" : "#855b0a", fontSize: 11, fontWeight: 800, textTransform: "capitalize" }}>{profile.verification_status.replaceAll("_"," ")}</span><button onClick={() => void load()} style={secondary}>Refresh</button></div>
       </header>
+      <section aria-label="Quick alumni actions" style={{ ...card, marginBottom: 14, padding: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div><div style={{ fontSize: 12, fontWeight: 850 }}>Take action</div><div style={{ color: "#718078", fontSize: 11, marginTop: 3 }}>Contact this alumnus or schedule the next step without re-entering their details.</div></div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {profile.phone && <a href={"tel:" + profile.phone} style={{ ...secondary, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Call</a>}
+            {profile.whatsapp && <a href={"https://wa.me/" + profile.whatsapp.replace(/\D/g, "")} target="_blank" rel="noreferrer" style={{ ...secondary, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>WhatsApp</a>}
+            {profile.work_email && <a href={"mailto:" + profile.work_email} style={{ ...secondary, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Email</a>}
+            <Link href={"/alumni/tasks?alumni_id=" + encodeURIComponent(profile.id) + "&alumni_name=" + encodeURIComponent(profile.full_name)} style={{ ...primary, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Create follow-up</Link>
+          </div>
+        </div>
+      </section>
       {notice && <div style={{ ...card, marginBottom: 12, color: "#17643f", background: "#eff9f1" }}>{notice}</div>}
       {error && <div role="alert" style={{ ...card, marginBottom: 12, color: "#a32828", borderColor: "#f2cccc" }}>{error}</div>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 12, marginBottom: 16 }}>
