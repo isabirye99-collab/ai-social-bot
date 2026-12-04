@@ -4,7 +4,8 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
-type Communication = { id: string; channel: string; subject: string | null; message_summary: string | null; audience: string | null; delivery_status: string | null; sent_at: string; alumni: { full_name: string; alumni_id: string } | null };\ntype AlumniOption = { id: string; full_name: string; alumni_id: string };
+type Communication = { id: string; channel: string; subject: string | null; message_summary: string | null; audience: string | null; delivery_status: string | null; sent_at: string; alumni: { full_name: string; alumni_id: string } | null };
+type AlumniOption = { id: string; full_name: string; alumni_id: string };
 const card: React.CSSProperties = { background: "#fff", border: "1px solid #e4ebe6", borderRadius: 14, padding: 18, boxShadow: "0 4px 16px rgba(20,54,39,.035)" };
 const field: React.CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", marginTop: 6, height: 40, padding: "0 10px", border: "1px solid #dce5df", borderRadius: 8, background: "#fff", color: "#173d34" };
 const primary: React.CSSProperties = { border: 0, borderRadius: 8, padding: "9px 13px", background: "#106053", color: "#fff", fontWeight: 750, cursor: "pointer" };
