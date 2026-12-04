@@ -53,6 +53,19 @@ export default function AlumniTasksPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const alumniId = params.get("alumni_id");
+    const alumniName = params.get("alumni_name");
+    if (!alumniId) return;
+    setForm(current => ({
+      ...current,
+      alumni_id: alumniId,
+      title: current.title || (alumniName ? "Follow up with " + alumniName : "Alumni follow-up"),
+      task_type: current.task_type || "follow_up"
+    }));
+  }, []);
+
   const counts = useMemo(() => ({
     open: tasks.filter(t => t.status === "open").length,
     overdue: tasks.filter(t => t.status !== "completed" && t.status !== "cancelled" && t.due_date && t.due_date < today()).length,
