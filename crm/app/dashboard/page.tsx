@@ -627,10 +627,6 @@ export default function DashboardPage() {
       ),
     );
 
-    const enrolledOpportunities = selectedIntakeOpportunities.filter((item) =>
-      opportunityIsInStage(item, "Enrolled") &&
-      (item.status === "won" || item.status === "open")
-    );
     const enrolledTotal = enrolledStudentTotal;
 
     const weightedForecast = openDeals.reduce(
