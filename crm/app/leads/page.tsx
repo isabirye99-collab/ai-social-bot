@@ -482,10 +482,6 @@ export default function LeadsPage() {
 
   const [intakeYearForStats, intakeMonthForStats] = selectedIntake.split("-").map(Number);
   const intakeLeads = selectedIntake === "all" ? leads : leads.filter((lead) => selectedIntake === "unassigned" ? (!lead.intake_year || !lead.intake_month) : lead.intake_year === intakeYearForStats && lead.intake_month === intakeMonthForStats);
-  const activeLeads = intakeLeads.filter((lead) => !statusIsClosed(lead.status)).length;
-  const interestedLeads = intakeLeads.filter((lead) => statusIsQualified(lead.status)).length;
-  const closedLeads = intakeLeads.filter((lead) => statusIsClosed(lead.status)).length;
-
   async function handleAddLead(
     event: React.FormEvent
   ) {
