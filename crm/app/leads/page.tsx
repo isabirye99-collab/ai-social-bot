@@ -1005,19 +1005,12 @@ export default function LeadsPage() {
   }
 
   function getLeadProgress(lead: Lead) {
-    const status = (lead.status || "").trim().toLowerCase().replace(/[_-]+/g, " ");
     const outcome = (lead.follow_up_status || "").trim().toLowerCase().replace(/[_-]+/g, " ");
-    const progressText = `${status} ${outcome}`;
     const hasFollowUp = Boolean(outcome && outcome !== "pending");
-    const applied = /applied|application/.test(progressText);
-    const admitted = /admitted|admission|accepted/.test(progressText);
-    const enrolled = /enrolled|enrollment|registered/.test(progressText);
     return [
       { label: "Lead captured", done: true },
-      { label: "Follow-up recorded", done: hasFollowUp },
-      { label: "Application", done: applied || admitted || enrolled },
-      { label: "Admitted", done: admitted || enrolled },
-      { label: "Enrolled", done: enrolled },
+      { label: "Contact outcome recorded", done: hasFollowUp },
+      { label: "Follow-up scheduled", done: Boolean(lead.next_follow_up_at) },
     ];
   }
 
@@ -1405,7 +1398,7 @@ export default function LeadsPage() {
             <button type="button" onClick={() => setOutcomeFilter("")} aria-pressed={!outcomeFilter} className={`lead-outcomes-total ${!outcomeFilter ? "lead-outcomes-total-active" : ""}`}>{leadOutcomeBreakdown.total.toLocaleString()} leads</button>
           </div>
           <div className="lead-outcomes-primary">
-            {leadOutcomeBreakdown.items.filter((item) => ["Pending", "Interested", "Applied", "Application Submitted", "Admitted", "Enrolled"].includes(item.label)).map((item) => {
+            {leadOutcomeBreakdown.items.filter((item) => ["Pending", "Interested", "Follow up later", "Not interested", "Financial issues", "Lost Leads", "Dropped"].includes(item.label)).map((item) => {
               const active = outcomeFilter === item.label;
               return (
                 <button key={item.label} type="button" onClick={() => setOutcomeFilter(active ? "" : item.label)} aria-pressed={active} aria-label={`Filter to ${item.count} leads with outcome ${item.label}`} className={`lead-outcome-chip ${active ? "lead-outcome-chip-active" : ""}`}>
@@ -1415,9 +1408,9 @@ export default function LeadsPage() {
             })}
           </div>
           <details className="lead-outcomes-secondary" open={["Paid Application Fee", "Acceptance Fee Paid", "Paid Acceptance Fee", "Other / unrecognized outcome"].includes(outcomeFilter)}>
-            <summary>Payment and other follow-up outcomes <span>Expand for more filters</span></summary>
+            <summary>Other contact outcomes <span>Expand for more filters</span></summary>
             <div className="lead-outcomes-secondary-grid">
-              {leadOutcomeBreakdown.items.filter((item) => !["Pending", "Interested", "Applied", "Application Submitted", "Admitted", "Enrolled"].includes(item.label)).map((item) => {
+              {leadOutcomeBreakdown.items.filter((item) => !["Pending", "Interested", "Follow up later", "Not interested", "Financial issues", "Lost Leads", "Dropped"].includes(item.label)).map((item) => {
                 const active = outcomeFilter === item.label;
                 return (
                   <button key={item.label} type="button" onClick={() => setOutcomeFilter(active ? "" : item.label)} aria-pressed={active} aria-label={`Filter to ${item.count} leads with outcome ${item.label}`} className={`lead-outcome-chip ${active ? "lead-outcome-chip-active" : ""}`}>
