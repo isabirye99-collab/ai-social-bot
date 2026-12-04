@@ -877,11 +877,10 @@ export default function DashboardPage() {
 
   const funnel = useMemo(() => {
     const stages = [
-      { label: "Leads", value: intakeSummary.total, color: "#075442", tint: "#eaf4ef", href: "/leads" },
-      { label: "Interested", value: intakeSummary.interested, color: "#8bc63f", tint: "#f1f8e8", href: "/leads" },
-      { label: "Applied", value: intakeSummary.applied, color: "#075442", tint: "#eaf4ef", href: "/pipeline" },
-      { label: "Admitted", value: intakeSummary.admitted, color: "#8bc63f", tint: "#f1f8e8", href: "/enrolment" },
-      { label: "Enrolled", value: intakeSummary.enrolled, color: "#075442", tint: "#eaf4ef", href: "/enrolment" },
+      { label: "Leads", value: intakeSummary.total, description: "Total leads in this intake", color: "#075442", tint: "#eaf4ef", href: "/leads" },
+      { label: "Interested", value: intakeSummary.interested, description: "Interested or qualified leads", color: "#8bc63f", tint: "#f1f8e8", href: "/leads" },
+      { label: "Admitted", value: intakeSummary.admitted, description: "Applied and admitted combined", color: "#8bc63f", tint: "#f1f8e8", href: "/enrolment" },
+      { label: "Enrolled", value: intakeSummary.enrolled, description: "Included within admitted", color: "#075442", tint: "#eaf4ef", href: "/enrolment" },
     ];
     const first = Math.max(stages[0].value, 1);
     return stages.map((stage) => ({
@@ -1146,7 +1145,7 @@ export default function DashboardPage() {
           MAIN WORKSPACE
       ===================================================== */}
 
-      <section className="ciu-animate-in ciu-animate-delay-1 grid gap-4 lg:grid-cols-[1.65fr_.85fr]">
+      <section className="ciu-animate-in ciu-animate-delay-1 grid gap-4">
         {/* Admissions funnel */}
 
         <div className="rounded-2xl border border-[#e2e9e5] bg-white shadow-[0_4px_18px_rgba(20,50,40,.035)]">
@@ -1185,7 +1184,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="p-5">
-            <div className="grid gap-3 md:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {funnel.map(
                 (stage, index) => (
                   <Link
@@ -1208,7 +1207,7 @@ export default function DashboardPage() {
                         {stage.value.toLocaleString()}
                       </div>
                       <div className="mt-1.5 text-[10px] font-medium text-[#728177]">
-                        records at this stage
+                        {stage.description}
                       </div>
                     </div>
 
@@ -1238,42 +1237,33 @@ export default function DashboardPage() {
               )}
             </div>
 
-
+            <div className="mt-4 border-t border-[#e6ede7] pt-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-extrabold uppercase tracking-[0.08em] text-[#40584e]">Lead status breakdown</h3>
+                <p className="text-[10px] text-[#728177]">Each lead is counted once in this breakdown.</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                {intakeSummary.reconciliation.map((item) => (
+                  <div key={item.label} className="rounded-xl border border-[#e4ebe5] bg-[#fbfdfb] p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-xs font-bold text-[#344b3d]">{item.label}</div>
+                      <div className="text-xl font-black leading-none text-[#173b2b]">{item.count.toLocaleString()}</div>
+                    </div>
+                    <p className="mt-2 text-[10px] leading-relaxed text-[#7b8980]">{item.description}</p>
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e9efea]">
+                      <div className="h-full rounded-full bg-[#8bc63f]" style={{ width: (intakeSummary.total ? item.count / intakeSummary.total * 100 : 0) + "%" }} />
+                    </div>
+                    <p className="mt-1 text-right text-[10px] font-bold text-[#62766a]">{intakeSummary.total ? Math.round(item.count / intakeSummary.total * 100) : 0}% of intake</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 text-xs text-[#53665a]">
+                Accountability check: <strong>{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0) === intakeSummary.total ? "Balanced — all leads accounted for" : "Mismatch — review lead statuses"}</strong>
+                <span className="ml-2 text-[#728177]">{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0).toLocaleString()} / {intakeSummary.total.toLocaleString()} leads</span>
+              </div>
+            </div>
           </div>
         </div>
-
-        {/* Intake reconciliation: mutually exclusive buckets that sum to total leads */}
-        <section className="mt-4 rounded-2xl border border-[#dfe8e1] bg-white shadow-[0_4px_18px_rgba(20,50,40,.035)]">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e6ede7] px-5 py-4">
-            <div>
-              <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#819087]">Intake accountability</p>
-              <h2 className="mt-1 text-base font-black tracking-[-0.02em] text-[#17211b]">Lead Reconciliation</h2>
-              <p className="mt-1 text-xs text-[#728177]">Each lead is counted once. Applied and admitted are combined; enrolled is shown separately.</p>
-            </div>
-            <div className="rounded-xl border border-[#dce9df] bg-[#f5faf5] px-4 py-2 text-right">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-[#62766a]">Total leads</div>
-              <div className="text-2xl font-black text-[#075442]">{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0).toLocaleString()} <span className="text-xs font-semibold text-[#728177]">/ {intakeSummary.total.toLocaleString()}</span></div>
-            </div>
-          </div>
-          <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
-            {intakeSummary.reconciliation.map((item) => (
-              <div key={item.label} className="rounded-xl border border-[#e4ebe5] bg-[#fbfdfb] p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="text-xs font-bold text-[#344b3d]">{item.label}</div>
-                  <div className="text-xl font-black leading-none text-[#173b2b]">{item.count.toLocaleString()}</div>
-                </div>
-                <p className="mt-2 text-[10px] leading-relaxed text-[#7b8980]">{item.description}</p>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e9efea]">
-                  <div className="h-full rounded-full bg-[#8bc63f]" style={{ width: `${intakeSummary.total ? item.count / intakeSummary.total * 100 : 0}%` }} />
-                </div>
-                <p className="mt-1 text-right text-[10px] font-bold text-[#62766a]">{intakeSummary.total ? Math.round(item.count / intakeSummary.total * 100) : 0}% of intake</p>
-              </div>
-            ))}
-          </div>
-          <div className="border-t border-[#e6ede7] px-5 py-3 text-xs text-[#53665a]">
-            Reconciliation check: <strong>{intakeSummary.reconciliation.reduce((sum, item) => sum + item.count, 0) === intakeSummary.total ? "Balanced — all leads accounted for" : "Mismatch — review lead statuses"}</strong>
-          </div>
-        </section>
 
         {/* Today's focus */}
 
