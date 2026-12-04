@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useIntakeSelection } from "@/lib/use-intake-selection";
+import { isAdmissionStage, isEnrolledStage } from "@/lib/student-enrolment-status";
 
 type Lead = {
   id: string;
@@ -23,15 +24,13 @@ type Lead = {
 type Staff = { id: string; full_name: string | null; role: string | null; is_active: boolean | null };
 type Task = { id: string; title: string; description: string | null; lead_id: string | null; assigned_to: string | null; due_at: string | null; status: string; priority: string | null; created_at: string; completed_at: string | null };
 type Interaction = { id: string; lead_id: string | null; outcome: string | null; contacted_at: string | null; assigned_to: string | null };
+type Admission = { id: string; lead_id: string | null; stage: string | null; intake_year: number | null; intake_month: number | null };
 type ContactDraft = { name: string; phone: string; email: string; ciu_number: string; product_service: string; status: string; intake_year: string; intake_month: string };
 
 const supabase = createClient();
 const norm = (v: string | null | undefined) => (v || "").trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
-const isRegistered = (lead: Lead) => ["enrolled", "registered", "registration complete", "student registered"].includes(norm(lead.status));
-const isAdmittedStatus = (value: string | null | undefined) => {
-  const s = norm(value);
-  return ["admitted", "applied", "applied/admitted", "application submitted", "acceptance fee paid", "paid acceptance fee", "accepted", "offer made"].includes(s);
-};
+const isRegistered = (lead: Lead) => isEnrolledStage(lead.status) || isEnrolledStage(lead.follow_up_status);
+const isAdmittedStatus = (value: string | null | undefined) => isAdmissionStage(value);
 const dateLabel = (value: string | null | undefined) => value ? new Date(value).toLocaleDateString("en-UG", { day: "2-digit", month: "short", year: "numeric" }) : "Not scheduled";
 const intakeKey = (lead: Lead) => lead.intake_month && lead.intake_year ? `${lead.intake_year}-${lead.intake_month}` : "unassigned";
 const intakeLabel = (lead: Lead) => lead.intake_month && lead.intake_year ? `${new Date(lead.intake_year, lead.intake_month - 1, 1).toLocaleString("en", { month: "short" })} ${lead.intake_year}` : "Intake not set";
@@ -64,6 +63,7 @@ export default function StudentEnrolmentPage() {
   const [staff, setStaff] = useState<Staff[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [interactions, setInteractions] = useState<Interaction[]>([]);
+  const [admissions, setAdmissions] = useState<Admission[]>([]);
   const [currentUserId, setCurrentUserId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -95,20 +95,23 @@ export default function StudentEnrolmentPage() {
 
       let leadQuery = supabase.from("leads").select("id,ciu_number,name,phone,email,product_service,status,follow_up_status,feedback,next_follow_up_at,assigned_to,intake_year,intake_month,created_at").order("name", { ascending: true });
       if (role === "salesperson") leadQuery = leadQuery.eq("assigned_to", authData.user.id);
-      const [leadResult, staffResult, taskResult, interactionResult] = await Promise.all([
+      const [leadResult, staffResult, taskResult, interactionResult, admissionResult] = await Promise.all([
         fetchAllPages(leadQuery),
         supabase.from("profiles").select("id,full_name,role,is_active").eq("is_active", true).order("full_name", { ascending: true }),
         fetchAllPages(supabase.from("tasks").select("id,title,description,lead_id,assigned_to,due_at,status,priority,created_at,completed_at").order("created_at", { ascending: false })),
         fetchAllPages(supabase.from("engagement_interactions").select("id,lead_id,outcome,contacted_at,assigned_to").order("contacted_at", { ascending: false })),
+        fetchAllPages(supabase.from("admissions").select("id,lead_id,stage,intake_year,intake_month")),
       ]);
       if (leadResult.error) throw leadResult.error;
       if (staffResult.error) throw staffResult.error;
       if (taskResult.error) throw taskResult.error;
       if (interactionResult.error) throw interactionResult.error;
+      if (admissionResult.error) throw admissionResult.error;
       setLeads((leadResult.data || []) as Lead[]);
       setStaff((staffResult.data || []) as Staff[]);
       setTasks((taskResult.data || []) as Task[]);
       setInteractions((interactionResult.data || []) as Interaction[]);
+      setAdmissions((admissionResult.data || []) as Admission[]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load admitted students.");
     } finally {
@@ -119,13 +122,22 @@ export default function StudentEnrolmentPage() {
   useEffect(() => { void loadData(); }, [loadData]);
 
   const admitted = useMemo(() => {
-    const admittedInteractionLeadIds = new Set(interactions.filter(i => ["admitted", "applied", "application submitted", "applied/admitted", "acceptance fee paid", "paid acceptance fee", "enrolled", "registered", "follow up later", "financial issues", "still deciding", "no answer", "unreachable", "deferred", "other"].includes(norm(i.outcome))).map(i => i.lead_id).filter(Boolean));
-    const admittedTaskLeadIds = new Set(tasks.filter(task => task.lead_id && /\b(admitted|admission|applied|application submitted|acceptance fee paid|paid acceptance fee|offer made|accepted)\b/i.test((task.title || "") + " " + (task.description || ""))).map(task => task.lead_id).filter(Boolean));
-    return leads.filter(lead => (isAdmittedStatus(lead.status) || isAdmittedStatus(lead.follow_up_status) || ["follow up later", "financial issues", "still deciding", "no answer", "unreachable", "deferred", "other", "not interested", "lost / withdrawn", "wrong number"].includes(norm(lead.follow_up_status)) || isRegistered(lead) || admittedInteractionLeadIds.has(lead.id) || admittedTaskLeadIds.has(lead.id)) && (!["lost", "lost lead", "dropped", "not interested", "unqualified"].includes(norm(lead.status)) || ["not interested", "lost / withdrawn", "wrong number"].includes(norm(lead.follow_up_status))));
-  }, [leads, interactions, tasks]);
+    const qualifies = (lead: Lead) =>
+      isAdmittedStatus(lead.status) ||
+      isAdmittedStatus(lead.follow_up_status) ||
+      admissions.some(item => item.lead_id === lead.id && isAdmissionStage(item.stage)) ||
+      interactions.some(item => item.lead_id === lead.id && isAdmissionStage(item.outcome));
+    return leads.filter(lead => {
+      if (!qualifies(lead)) return false;
+      const terminalLeadStatus = ["lost", "lost lead", "dropped", "not interested", "unqualified"].includes(norm(lead.status));
+      const terminalOutcome = ["not interested", "lost / withdrawn", "wrong number"].includes(norm(lead.follow_up_status));
+      const hasAdmissionRecord = admissions.some(item => item.lead_id === lead.id && isAdmissionStage(item.stage));
+      return !terminalLeadStatus || terminalOutcome || hasAdmissionRecord || isAdmittedStatus(lead.status);
+    });
+  }, [leads, interactions, admissions]);
 
   const rows = useMemo(() => admitted.map(lead => {
-    const registered = isRegistered(lead) || interactions.some(item => item.lead_id === lead.id && ["enrolled", "registered", "registration complete"].includes(norm(item.outcome)));
+    const registered = isRegistered(lead) || admissions.some(item => item.lead_id === lead.id && isEnrolledStage(item.stage)) || interactions.some(item => item.lead_id === lead.id && isEnrolledStage(item.outcome));
     const leadTasks = tasks.filter(task => task.lead_id === lead.id);
     const openTasks = leadTasks.filter(activeTask).sort((a,b) => {
       if (!a.due_at) return 1;
@@ -136,7 +148,7 @@ export default function StudentEnrolmentPage() {
     const lastContact = interactions.find(item => item.lead_id === lead.id) || null;
     const overdue = !registered && !!nextTask?.due_at && new Date(nextTask.due_at).getTime() < Date.now();
     return { lead, registered, openTasks, nextTask, lastContact, overdue };
-  }), [admitted, tasks, interactions]);
+  }), [admitted, tasks, interactions, admissions]);
 
   const intakeOptions = useMemo(() => [...new Set(rows.map(r => intakeKey(r.lead)))].sort(), [rows]);
   const filtered = rows.filter(row => {
