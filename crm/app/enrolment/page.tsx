@@ -72,6 +72,8 @@ export default function StudentEnrolmentPage() {
   const [section, setSection] = useState("all");
   const [selectedIntake, setSelectedIntake] = useIntakeSelection();
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+  const [bulkIntakeBusy, setBulkIntakeBusy] = useState(false);
   const [studentOutcome, setStudentOutcome] = useState("Follow up later");
   const [feedbackDraft, setFeedbackDraft] = useState("");
   const [nextFollowUpDraft, setNextFollowUpDraft] = useState("");
@@ -222,6 +224,37 @@ export default function StudentEnrolmentPage() {
   };
 
   const personName = (id: string | null) => id ? (staff.find(p => p.id === id)?.full_name || "Assigned staff member") : "Unassigned";
+  const changeSelectedIntake = async () => {
+    const selected = filtered.filter(row => selectedLeadIds.includes(row.lead.id));
+    if (!selected.length) { setError("Select at least one student first."); return; }
+    const options = [
+      { label: "Needs intake assignment", year: null as number | null, month: null as number | null },
+      { label: "November 2026", year: 2026, month: 11 },
+      { label: "February 2027", year: 2027, month: 2 },
+      { label: "April 2027", year: 2027, month: 4 },
+      { label: "August 2027", year: 2027, month: 8 },
+      { label: "November 2027", year: 2027, month: 11 },
+      { label: "February 2028", year: 2028, month: 2 },
+    ];
+    const choice = window.prompt("Choose the new intake for " + selected.length + " selected student(s):\n" + options.map((option, index) => (index + 1) + ". " + option.label).join("\n"));
+    const choiceNumber = Number(choice);
+    if (choice === null) return;
+    if (!choice.trim() || !Number.isInteger(choiceNumber) || choiceNumber < 1 || choiceNumber > options.length) { setError("Enter a valid intake number from the list."); return; }
+    const intake = options[choiceNumber - 1];
+    if (!window.confirm("Change intake to " + intake.label + " for " + selected.length + " selected student(s)? This updates their lead and admission records.")) return;
+    setBulkIntakeBusy(true); setError(""); setNotice("");
+    try {
+      const ids = selected.map(row => row.lead.id);
+      const { error: leadError } = await supabase.from("leads").update({ intake_year: intake.year, intake_month: intake.month, updated_at: new Date().toISOString() }).in("id", ids);
+      if (leadError) throw leadError;
+      const { error: admissionError } = await supabase.from("admissions").update({ intake_year: intake.year, intake_month: intake.month }).in("lead_id", ids);
+      if (admissionError) throw admissionError;
+      setSelectedLeadIds([]);
+      setNotice("Changed intake to " + intake.label + " for " + selected.length + " selected student(s).");
+      await loadData();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not update the selected students intake."); }
+    finally { setBulkIntakeBusy(false); }
+  };
 
   const addContact = async (event: FormEvent) => {
     event.preventDefault();
@@ -301,11 +334,13 @@ export default function StudentEnrolmentPage() {
       <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search name, student number, phone, programme…" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600" />
       <select value={selectedIntake || "all"} onChange={e => setSelectedIntake(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">All intakes</option>{intakeOptions.map(i => <option key={i} value={i}>{i === "unassigned" ? "Intake not set" : (() => { const [year, month] = i.split("-").map(Number); return `${new Date(year, month - 1, 1).toLocaleString("en", { month: "short" })} ${year}`; })()}</option>)}</select>
       <a href="/tasks" className="rounded-lg border border-slate-300 px-4 py-2 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">Open Tasks</a>
+      <button type="button" disabled={bulkIntakeBusy || selectedLeadIds.length===0} onClick={() => void changeSelectedIntake()} className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">{bulkIntakeBusy ? "Updating intake…" : "Change intake (" + selectedLeadIds.length + ")"}</button>
+      <button type="button" onClick={() => setSelectedLeadIds([])} disabled={!selectedLeadIds.length || bulkIntakeBusy} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 disabled:opacity-50">Clear selection</button>
     </div>
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3"><h2 className="font-semibold text-slate-900">{section === "registered" ? "Registered students" : section === "due" ? "Follow-ups due" : section === "progress" ? "Registration follow-up in progress" : section === "risk" ? "Students at risk" : "Admitted students"}</h2><span className="text-xs text-slate-500">{filtered.length} records</span></div>
-      {loading ? <div className="p-10 text-center text-sm text-slate-500">Loading admitted students…</div> : filtered.length === 0 ? <div className="p-10 text-center"><p className="font-medium text-slate-700">No students found in this view.</p><p className="mt-1 text-sm text-slate-500">Check the intake filter or confirm that admission outcomes are recorded on the lead or interaction.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[1000px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Student</th><th className="px-4 py-3">Programme / intake</th><th className="px-4 py-3">Assigned to</th><th className="px-4 py-3">Next follow-up</th><th className="px-4 py-3">Last contact</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr></thead><tbody className="divide-y divide-slate-100">
-        {filtered.map(({lead,registered,nextTask,lastContact,overdue}) => <tr key={lead.id} onClick={() => startFollowUp(lead)} className="cursor-pointer hover:bg-emerald-50/50"><td className="px-4 py-3"><button type="button" onClick={event => { event.stopPropagation(); startFollowUp(lead); }} className="text-left font-semibold text-emerald-800 underline-offset-2 hover:underline">{lead.name || "Name not recorded"}</button><p className="mt-0.5 text-xs text-slate-500">{lead.ciu_number || "No student number"}{lead.phone ? ` · ${lead.phone}` : ""}</p></td><td className="px-4 py-3"><p className="text-slate-800">{lead.product_service || "Programme not recorded"}</p><p className="mt-0.5 text-xs text-slate-500">{intakeLabel(lead)}</p></td><td className="px-4 py-3 text-slate-700">{personName(lead.assigned_to)}</td><td className="px-4 py-3"><p className={overdue ? "font-semibold text-red-700" : "text-slate-700"}>{nextTask ? dateLabel(nextTask.due_at) : dateLabel(lead.next_follow_up_at)}</p><p className="mt-0.5 max-w-[230px] truncate text-xs text-slate-500">{nextTask?.title || "No open follow-up task"}</p></td><td className="px-4 py-3 text-slate-600">{dateLabel(lastContact?.contacted_at)}</td><td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${registered ? "bg-emerald-50 text-emerald-700" : overdue ? "bg-red-50 text-red-700" : nextTask || lastContact ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{registered ? "Enrolled" : lead.follow_up_status ? lead.follow_up_status : overdue ? "Overdue" : nextTask || lastContact ? "Follow-up active" : "Needs follow-up"}</span></td><td className="px-4 py-3"><button onClick={event => { event.stopPropagation(); startFollowUp(lead); }} className={`rounded-lg px-3 py-2 text-xs font-semibold ${registered ? "border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100" : "bg-emerald-700 text-white hover:bg-emerald-800"}`}>{registered ? "View / update" : "Record feedback"}</button></td></tr>)}
+      {loading ? <div className="p-10 text-center text-sm text-slate-500">Loading admitted students…</div> : filtered.length === 0 ? <div className="p-10 text-center"><p className="font-medium text-slate-700">No students found in this view.</p><p className="mt-1 text-sm text-slate-500">Check the intake filter or confirm that admission outcomes are recorded on the lead or interaction.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[1040px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-3 py-3"><input type="checkbox" aria-label="Select all visible students" checked={filtered.length>0 && filtered.every(row => selectedLeadIds.includes(row.lead.id))} onChange={event => setSelectedLeadIds(event.target.checked ? Array.from(new Set([...selectedLeadIds, ...filtered.map(row => row.lead.id)])) : selectedLeadIds.filter(id => !filtered.some(row => row.lead.id===id))} /></th><th className="px-4 py-3">Student</th><th className="px-4 py-3">Programme / intake</th><th className="px-4 py-3">Assigned to</th><th className="px-4 py-3">Next follow-up</th><th className="px-4 py-3">Last contact</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr></thead><tbody className="divide-y divide-slate-100">
+        {filtered.map(({lead,registered,nextTask,lastContact,overdue}) => <tr key={lead.id} onClick={() => startFollowUp(lead)} className={selectedLeadIds.includes(lead.id) ? "cursor-pointer bg-emerald-50/70 hover:bg-emerald-50" : "cursor-pointer hover:bg-emerald-50/50"}><td className="px-3 py-3" onClick={event => event.stopPropagation()}><input type="checkbox" aria-label={"Select " + (lead.name || "student")} checked={selectedLeadIds.includes(lead.id)} onChange={event => setSelectedLeadIds(current => event.target.checked ? Array.from(new Set([...current, lead.id])) : current.filter(id => id!==lead.id))} /></td><td className="px-4 py-3"><button type="button" onClick={event => { event.stopPropagation(); startFollowUp(lead); }} className="text-left font-semibold text-emerald-800 underline-offset-2 hover:underline">{lead.name || "Name not recorded"}</button><p className="mt-0.5 text-xs text-slate-500">{lead.ciu_number || "No student number"}{lead.phone ? ` · ${lead.phone}` : ""}</p></td><td className="px-4 py-3"><p className="text-slate-800">{lead.product_service || "Programme not recorded"}</p><p className="mt-0.5 text-xs text-slate-500">{intakeLabel(lead)}</p></td><td className="px-4 py-3 text-slate-700">{personName(lead.assigned_to)}</td><td className="px-4 py-3"><p className={overdue ? "font-semibold text-red-700" : "text-slate-700"}>{nextTask ? dateLabel(nextTask.due_at) : dateLabel(lead.next_follow_up_at)}</p><p className="mt-0.5 max-w-[230px] truncate text-xs text-slate-500">{nextTask?.title || "No open follow-up task"}</p></td><td className="px-4 py-3 text-slate-600">{dateLabel(lastContact?.contacted_at)}</td><td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${registered ? "bg-emerald-50 text-emerald-700" : overdue ? "bg-red-50 text-red-700" : nextTask || lastContact ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{registered ? "Enrolled" : lead.follow_up_status ? lead.follow_up_status : overdue ? "Overdue" : nextTask || lastContact ? "Follow-up active" : "Needs follow-up"}</span></td><td className="px-4 py-3"><button onClick={event => { event.stopPropagation(); startFollowUp(lead); }} className={`rounded-lg px-3 py-2 text-xs font-semibold ${registered ? "border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100" : "bg-emerald-700 text-white hover:bg-emerald-800"}`}>{registered ? "View / update" : "Record feedback"}</button></td></tr>)}
       </tbody></table></div>}
     </div>
     <p className="text-xs leading-5 text-slate-500">Student lists are assembled from lead admission status and recorded engagement outcomes, then matched to existing tasks by lead ID. Registration status is based on the current CRM lead status or a recorded enrolled/registered interaction; this screen does not independently verify registration with Campus Dynamics.</p>
