@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-type AlumniProfile = {
+type AlumniContactLog = { id: string; channel: string; subject: string | null; message_summary: string | null; delivery_status: string | null; sent_at: string };\n\ntype AlumniProfile = {
   id: string; alumni_id: string; student_no: string | null; full_name: string; gender: string | null;
   work_email: string | null; phone: string | null; whatsapp: string | null; linkedin: string | null;
   city: string | null; nationality: string | null; program: string | null; faculty: string | null;
@@ -29,7 +29,7 @@ export default function AlumniProfilePage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
   const supabase = createClient();
-  const [profile, setProfile] = useState<AlumniProfile | null>(null);
+  const [profile, setProfile] = useState<AlumniProfile | null>(null);\n  const [contactHistory, setContactHistory] = useState<AlumniContactLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -37,9 +37,13 @@ export default function AlumniProfilePage() {
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    const { data, error: queryError } = await supabase.from("alumni").select("*").eq("id", id).single();
-    if (queryError) setError(queryError.message);
-    else setProfile(data as AlumniProfile);
+    const [profileResult, historyResult] = await Promise.all([
+      supabase.from("alumni").select("*").eq("id", id).single(),
+      supabase.from("alumni_communications").select("id,channel,subject,message_summary,delivery_status,sent_at").eq("alumni_id", id).order("sent_at", { ascending: false }).limit(50)
+    ]);
+    if (profileResult.error) setError(profileResult.error.message);
+    else setProfile(profileResult.data as AlumniProfile);
+    if (!historyResult.error) setContactHistory((historyResult.data || []) as AlumniContactLog[]);
     setLoading(false);
   }, [id, supabase]);
 
@@ -131,6 +135,7 @@ export default function AlumniProfilePage() {
             {profile.whatsapp && <a href={"https://wa.me/" + profile.whatsapp.replace(/\D/g, "")} target="_blank" rel="noreferrer" style={{ ...secondary, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>WhatsApp</a>}
             {profile.work_email && <a href={"mailto:" + profile.work_email} style={{ ...secondary, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Email</a>}
             <Link href={"/alumni/tasks?alumni_id=" + encodeURIComponent(profile.id) + "&alumni_name=" + encodeURIComponent(profile.full_name)} style={{ ...primary, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Create follow-up</Link>
+            <Link href={"/alumni/communications?alumni_id=" + encodeURIComponent(profile.id) + "&alumni_name=" + encodeURIComponent(profile.full_name)} style={{ ...secondary, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Log contact</Link>
           </div>
         </div>
       </section>
@@ -139,6 +144,13 @@ export default function AlumniProfilePage() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 12, marginBottom: 16 }}>
         {[["Alumni ID",profile.alumni_id],["Student number",profile.student_no || "Not recorded"],["Contact channels",[profile.work_email,profile.phone,profile.whatsapp].filter(Boolean).length + " recorded"],["Last verified",profile.last_verified_at ? new Date(profile.last_verified_at).toLocaleDateString() : "Not yet verified"]].map(([label,value]) => <div key={String(label)} style={card}><div style={{ color: "#718078", fontSize: 11, fontWeight: 750 }}>{label}</div><div style={{ fontSize: 16, fontWeight: 850, marginTop: 6, overflowWrap: "anywhere" }}>{value}</div></div>)}
       </div>
+      <section style={{ ...card, marginBottom: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+          <div><h2 style={{ margin: 0, fontSize: 17, fontWeight: 850 }}>Contact history</h2><p style={{ margin: "4px 0 0", color: "#718078", fontSize: 12 }}>Recent contact attempts and outcomes recorded against this alumnus.</p></div>
+          <Link href={"/alumni/communications?alumni_id=" + encodeURIComponent(profile.id) + "&alumni_name=" + encodeURIComponent(profile.full_name)} style={{ ...secondary, textDecoration: "none" }}>Log contact</Link>
+        </div>
+        {contactHistory.length === 0 ? <p style={{ margin: 0, color: "#718078", fontSize: 12 }}>No individual contact history recorded yet. Use Log contact after speaking to or attempting to reach this alumnus.</p> : <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", minWidth: 540, fontSize: 12 }}><thead><tr style={{ background: "#f4f8f5", textAlign: "left", color: "#61736a" }}>{["Date","Channel","Activity / campaign","Status","Outcome / notes"].map(label => <th key={label} style={{ padding: 10 }}>{label}</th>)}</tr></thead><tbody>{contactHistory.map(log => <tr key={log.id} style={{ borderTop: "1px solid #edf1ee" }}><td style={{ padding: 10, whiteSpace: "nowrap" }}>{new Date(log.sent_at).toLocaleString()}</td><td style={{ padding: 10 }}>{log.channel}</td><td style={{ padding: 10 }}>{log.subject || "—"}</td><td style={{ padding: 10, textTransform: "capitalize" }}>{log.delivery_status || "—"}</td><td style={{ padding: 10 }}>{log.message_summary || "—"}</td></tr>)}</tbody></table></div>}
+      </section>
       <section style={{ ...card, marginBottom: 14 }}>
         <h2 style={{ margin: "0 0 14px", fontSize: 17, fontWeight: 850 }}>Personal & academic information</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 13 }}>
