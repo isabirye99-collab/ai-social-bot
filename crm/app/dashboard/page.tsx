@@ -844,7 +844,7 @@ export default function DashboardPage() {
       const has = (values: string[]) => stages.some(value => values.includes(value));
       let bucket = "Others";
       if (has(droppedStages)) bucket = "Dropped / Lost";
-      else if (has([...appliedStages, ...admittedStages])) bucket = "Applied / Admitted";
+      else if (has([...appliedStages, ...admittedStages, ...enrolledStages])) bucket = "Applied / Admitted";
       else if (has(["interested", "qualified", "contacted", "follow up later", "follow-up later"])) bucket = "Interested";
       else if (has(["new", "pending", "pending follow up", "pending follow-up", "in progress", "follow up", "follow-up", "contact attempted"])) bucket = "Pending follow-up";
       reconciliation.find(item => item.label === bucket)!.count += 1;
