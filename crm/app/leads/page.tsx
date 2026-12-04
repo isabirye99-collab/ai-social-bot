@@ -27,7 +27,7 @@ type Lead = {
 
 type SchoolOption = { id: string; school_name: string; district: string | null };
 
-type LeadCsvReviewItem = { candidate: Record<string, any>; match: Lead | null; decision: "merge" | "skip" };
+type LeadCsvReviewItem = { candidate: Record<string, any>; match: Lead | null; decision: "merge" | "skip"; matchSource?: "existing" | "upload"; matchIndex?: number };
 
 type Activity = {
   id: string;
@@ -63,8 +63,8 @@ const OUTCOMES = [
   "Admitted",
   "Paid Application Fee",
   "Acceptance Fee Paid",
-  "Paid Acceptance Fee",
   "Enrolled",
+  "Moved to Pipeline",
   "Follow up later",
   "Not interested",
   "Financial issues",
@@ -97,6 +97,13 @@ const statusMap: Record<string, string> = {
   "no answer": "No Answer",
   converted: "Applied/Admitted",
 };
+
+function normalizeRecruitmentOutcome(value: string | null | undefined) {
+  const normalized = (value || "").trim().toLowerCase().replace(/[ _-]+/g, " ");
+  if (normalized === "paid acceptance fee") return "acceptance fee paid";
+  if (normalized === "application fee paid") return "paid application fee";
+  return normalized;
+}
 
 function getDisplayStatus(status: string | null) {
   if (!status) return "Pending";
@@ -415,15 +422,13 @@ export default function LeadsPage() {
         programFilter === "All" ||
         (lead.product_service || "") === programFilter;
 
-      const normalizeOutcome = (value: string | null | undefined) =>
-        (value || "").trim().toLowerCase().replace(/[ _-]+/g, " ");
-      const savedOutcome = normalizeOutcome(lead.follow_up_status);
-      const expectedOutcome = normalizeOutcome(outcomeFilter);
+      const savedOutcome = normalizeRecruitmentOutcome(lead.follow_up_status);
+      const expectedOutcome = normalizeRecruitmentOutcome(outcomeFilter);
       const matchesOutcome =
         !outcomeFilter ||
         outcomeFilter === "All Leads" ||
         (outcomeFilter === "Other / unrecognized outcome"
-          ? Boolean(savedOutcome && savedOutcome !== "pending" && !["interested", "applied", "application submitted", "admitted", "paid application fee", "acceptance fee paid", "paid acceptance fee", "enrolled", "follow up later", "not interested", "financial issues", "lost leads", "no answer", "unreachable", "wrong number", "dropped"].includes(savedOutcome))
+          ? Boolean(savedOutcome && savedOutcome !== "pending" && !["interested", "applied", "application submitted", "admitted", "paid application fee", "acceptance fee paid", "enrolled", "follow up later", "not interested", "financial issues", "lost leads", "no answer", "unreachable", "wrong number", "dropped", "moved to pipeline"].includes(savedOutcome))
           : outcomeFilter === "Pending"
             ? !savedOutcome || savedOutcome === "pending"
             : savedOutcome === expectedOutcome);
@@ -446,8 +451,7 @@ export default function LeadsPage() {
   ]);
 
   const leadOutcomeBreakdown = useMemo(() => {
-    const normalize = (value: string | null | undefined) =>
-      (value || "").trim().toLowerCase().replace(/[ _-]+/g, " ");
+    const normalize = normalizeRecruitmentOutcome;
     const counts = new Map<string, number>();
     OUTCOMES.forEach((outcome) => counts.set(normalize(outcome), 0));
     let unrecorded = 0;
@@ -800,26 +804,39 @@ export default function LeadsPage() {
       });
       if (!candidates.length) throw new Error("No valid leads found. Name and Phone are required.");
 
-      // Load existing leads visible to this user for duplicate review, rather than silently discarding rows.
-      const { data: existingRows, error: existingError } = await supabase
-        .from("leads")
-        .select("id,ciu_number,name,phone,email,product_service,status,follow_up_status,next_follow_up_at,assigned_to,created_at,intake_year,intake_month,original_intake_year,original_intake_month")
-        .order("created_at", { ascending: false })
-        .limit(5000);
-      if (existingError) throw existingError;
-      const existing = (existingRows || []) as Lead[];
+      // Read every lead page visible under the current user's access policies; do not stop at the first 5,000.
+      const existing: Lead[] = [];
+      const pageSize = 1000;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data: existingRows, error: existingError } = await supabase
+          .from("leads")
+          .select("id,ciu_number,name,phone,email,product_service,status,follow_up_status,next_follow_up_at,assigned_to,created_at,intake_year,intake_month,original_intake_year,original_intake_month")
+          .order("created_at", { ascending: false })
+          .range(offset, offset + pageSize - 1);
+        if (existingError) throw existingError;
+        const batch = (existingRows || []) as Lead[];
+        existing.push(...batch);
+        if (batch.length < pageSize) break;
+      }
       const normalize = (value: unknown) => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
       const digits = (value: unknown) => String(value || "").replace(/\D/g, "");
       const normalizedEmail = (value: unknown) => normalize(value);
-      const reviewItems: LeadCsvReviewItem[] = candidates.map((candidate) => {
-        const match = existing.find((lead) => {
-          const sameName = normalize(lead.name) && normalize(lead.name) === normalize(candidate.name);
-          const samePhone = digits(lead.phone) && digits(lead.phone) === digits(candidate.phone);
-          const sameEmail = normalizedEmail(lead.email) && normalizedEmail(lead.email) === normalizedEmail(candidate.email);
-          const sameCiu = normalize(lead.ciu_number) && normalize(lead.ciu_number) === normalize(candidate.ciu_number);
-          return Boolean(sameName || samePhone || sameEmail || sameCiu);
-        }) || null;
-        return { candidate, match, decision: "skip" };
+      const isMatch = (lead: Record<string, any>, candidate: Record<string, any>) => {
+        const sameName = normalize(lead.name) && normalize(lead.name) === normalize(candidate.name);
+        const samePhone = digits(lead.phone) && digits(lead.phone) === digits(candidate.phone);
+        const sameEmail = normalizedEmail(lead.email) && normalizedEmail(lead.email) === normalizedEmail(candidate.email);
+        const sameCiu = normalize(lead.ciu_number) && normalize(lead.ciu_number) === normalize(candidate.ciu_number);
+        return Boolean(sameName || samePhone || sameEmail || sameCiu);
+      };
+      const reviewItems: LeadCsvReviewItem[] = candidates.map((candidate, index) => {
+        const existingMatch = existing.find((lead) => isMatch(lead as unknown as Record<string, any>, candidate));
+        if (existingMatch) return { candidate, match: existingMatch, decision: "skip", matchSource: "existing" };
+        const earlierIndex = candidates.slice(0, index).findIndex((earlier) => isMatch(earlier, candidate));
+        if (earlierIndex >= 0) {
+          const uploadMatch = { ...candidates[earlierIndex], id: "__csv_row_" + (earlierIndex + 2) } as unknown as Lead;
+          return { candidate, match: uploadMatch, decision: "merge", matchSource: "upload", matchIndex: earlierIndex };
+        }
+        return { candidate, match: null, decision: "skip" };
       });
       setCsvInvalidCount(invalid);
       setCsvReviewItems(reviewItems);
@@ -843,7 +860,26 @@ export default function LeadsPage() {
       let merged = 0;
       let inserted = 0;
       let skipped = 0;
+      let mergedFromUpload = 0;
+      // Consolidate only the CSV rows the user explicitly chose to merge.
+      items.forEach((item) => {
+        if (item.matchSource === "upload" && item.decision === "merge" && typeof item.matchIndex === "number") {
+          const target = items[item.matchIndex]?.candidate;
+          if (target) {
+            Object.keys(item.candidate).forEach((field) => {
+              const oldValue = target[field];
+              const newValue = item.candidate[field];
+              if ((oldValue === null || oldValue === undefined || String(oldValue).trim() === "") && newValue !== null && newValue !== undefined && String(newValue).trim() !== "") target[field] = newValue;
+            });
+            mergedFromUpload++;
+          }
+        }
+      });
       for (const item of items) {
+        if (item.matchSource === "upload") {
+          if (item.decision === "skip") skipped++;
+          continue;
+        }
         if (item.match && item.decision === "skip") {
           skipped++;
           continue;
@@ -879,7 +915,7 @@ export default function LeadsPage() {
       setCsvReviewItems([]);
       setCsvInvalidCount(0);
       await loadLeads();
-      setCsvSummary("Import complete: " + inserted + " new lead(s), " + merged + " existing record(s) updated only where fields were blank, " + skipped + " duplicate(s) skipped, and " + invalid + " invalid row(s) skipped. Existing lead records were not deleted.");
+      setCsvSummary("Import complete: " + inserted + " new lead(s), " + merged + " existing record(s) updated only where fields were blank, " + mergedFromUpload + " duplicate CSV row(s) merged into an earlier row, " + skipped + " duplicate(s) skipped, and " + invalid + " invalid row(s) skipped. Existing lead records were not deleted.");
     } catch (err) {
       console.error("Leads CSV import failed:", err);
       setError(err instanceof Error ? "CSV import failed: " + err.message : "CSV import failed. Please check the file and try again.");
