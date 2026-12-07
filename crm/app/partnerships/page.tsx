@@ -411,17 +411,6 @@ export default function PartnershipsPage() {
               <a href="/partnerships/mous/scholarships" className="mt-4 inline-flex text-sm font-semibold text-emerald-800 hover:underline">Open scholarships →</a>
             </section>
           </div>
-          <section aria-label="Partnership work shortcuts" className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <h3 className="font-semibold text-slate-900">Work shortcuts</h3>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <a href="/partnerships/mous" className="rounded-lg bg-[#00695c] px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-[#00574f]">MOU Register</a>
-              <a href="/partnerships/mous/commitments" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Commitments</a>
-              <a href="/partnerships/mous/reviews" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Quarterly Reviews</a>
-              <a href="/partnerships/mous/scholarships" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Scholarships</a>
-              <a href="/partnerships/mous/performance" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Performance</a>
-              <button type="button" onClick={() => setShowPartnershipRegister(true)} className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Partnership Contacts Register</button>
-            </div>
-          </section>
         </section>
 
         <div className="border-t border-slate-200 pt-5"><h2 className="text-base font-semibold text-slate-900">Partnership tools</h2><p className="mt-1 text-sm text-slate-500">Open a tool only when you need to work in that section.</p></div>
