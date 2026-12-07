@@ -28,6 +28,7 @@ type Admission = { id: string; lead_id: string | null; stage: string | null; int
 type IntakeHistory = { id: string; lead_id: string; previous_intake_year: number | null; previous_intake_month: number | null; new_intake_year: number | null; new_intake_month: number | null; changed_at: string };
 type ContactDraft = { name: string; phone: string; email: string; ciu_number: string; product_service: string; status: string; intake_year: string; intake_month: string };
 type ImportDuplicate = { name: string; phone: string; matchedName: string; matchedPhone: string; reason: string; matchedLeadId: string | null };
+type IntakeOption = { value: string; year: number; month: number; label: string };
 
 const supabase = createClient();
 const norm = (v: string | null | undefined) => (v || "").trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
@@ -67,6 +68,7 @@ export default function StudentEnrolmentPage() {
   const [interactions, setInteractions] = useState<Interaction[]>([]);
   const [admissions, setAdmissions] = useState<Admission[]>([]);
   const [intakeHistory, setIntakeHistory] = useState<IntakeHistory[]>([]);
+  const [configuredIntakes, setConfiguredIntakes] = useState<IntakeOption[]>([]);
   const [currentUserId, setCurrentUserId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -99,13 +101,14 @@ export default function StudentEnrolmentPage() {
       if (!authData.user) throw new Error("Please sign in to view Student Enrolment.");
       setCurrentUserId(authData.user.id);
       let leadQuery = supabase.from("leads").select("id,ciu_number,name,phone,email,product_service,status,follow_up_status,feedback,next_follow_up_at,assigned_to,intake_year,intake_month,created_at").order("name", { ascending: true });
-      const [leadResult, staffResult, taskResult, interactionResult, admissionResult, intakeHistoryResult] = await Promise.all([
+      const [leadResult, staffResult, taskResult, interactionResult, admissionResult, intakeHistoryResult, settingsResult] = await Promise.all([
         fetchAllPages(leadQuery),
         supabase.from("profiles").select("id,full_name,role,is_active").eq("is_active", true).order("full_name", { ascending: true }),
         fetchAllPages(supabase.from("tasks").select("id,title,description,lead_id,assigned_to,due_at,status,priority,created_at,completed_at").order("created_at", { ascending: false })),
         fetchAllPages(supabase.from("engagement_interactions").select("id,lead_id,outcome,contacted_at,assigned_to").order("contacted_at", { ascending: false })),
         fetchAllPages(supabase.from("admissions").select("id,lead_id,stage,intake_year,intake_month")),
         fetchAllPages(supabase.from("lead_intake_history").select("id,lead_id,previous_intake_year,previous_intake_month,new_intake_year,new_intake_month,changed_at").order("changed_at", { ascending: false })),
+        supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle(),
       ]);
       if (leadResult.error) throw leadResult.error;
       if (staffResult.error) throw staffResult.error;
@@ -119,6 +122,9 @@ export default function StudentEnrolmentPage() {
       setInteractions((interactionResult.data || []) as Interaction[]);
       setAdmissions((admissionResult.data || []) as Admission[]);
       setIntakeHistory((intakeHistoryResult.data || []) as IntakeHistory[]);
+      const preferences = settingsResult.data?.preferences as { intakes?: IntakeOption[] } | null;
+      const validIntakes = Array.isArray(preferences?.intakes) ? preferences.intakes.filter((item) => item && /^\d{4}-(?:[1-9]|1[0-2])$/.test(item.value) && Number.isInteger(Number(item.year)) && Number.isInteger(Number(item.month)) && Number(item.month) >= 1 && Number(item.month) <= 12 && Boolean(item.label)) : [];
+      setConfiguredIntakes(validIntakes);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load admitted students.");
     } finally {
@@ -157,7 +163,11 @@ export default function StudentEnrolmentPage() {
     return { lead, registered, openTasks, nextTask, lastContact, overdue };
   }), [admitted, tasks, interactions, admissions]);
 
-  const intakeOptions = useMemo(() => [...new Set(leads.map(intakeKey))].sort((a, b) => a === "unassigned" ? -1 : b === "unassigned" ? 1 : a.localeCompare(b)), [leads]);
+  const intakeOptions = useMemo(() => {
+    const configuredValues = configuredIntakes.map((intake) => intake.value);
+    const existingValues = leads.map(intakeKey).filter((value) => value !== "unassigned");
+    return [...new Set([...configuredValues, ...existingValues])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }, [leads, configuredIntakes]);
   const intakeRows = useMemo(
     () => rows.filter(row => !selectedIntake || selectedIntake === "all" || intakeKey(row.lead) === selectedIntake),
     [rows, selectedIntake],
@@ -242,11 +252,7 @@ export default function StudentEnrolmentPage() {
     if (!selected.length) { setError("Select at least one student first."); return; }
     const options = [
       { label: "Needs intake assignment", year: null as number | null, month: null as number | null },
-      { label: "November 2026", year: 2026, month: 11 },
-      { label: "February 2027", year: 2027, month: 2 },
-      { label: "April 2027", year: 2027, month: 4 },
-      { label: "November 2027", year: 2027, month: 11 },
-      { label: "February 2028", year: 2028, month: 2 },
+      ...configuredIntakes.map((intake) => ({ label: intake.label, year: intake.year, month: intake.month })),
     ];
     const choice = window.prompt("Choose the new intake for " + selected.length + " selected student(s):\n" + options.map((option, index) => (index + 1) + ". " + option.label).join("\n"));
     const choiceNumber = Number(choice);
@@ -467,7 +473,7 @@ export default function StudentEnrolmentPage() {
     </div>
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
       <input aria-label="Search student enrolment" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search name, student number, phone, programme…" className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600" />
-      <label className="flex items-center gap-2 text-sm font-medium text-slate-700">Intake<select aria-label="Filter by intake" value={selectedIntake || "all"} onChange={e => setSelectedIntake(e.target.value)} className="min-w-[175px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">All intakes</option>{intakeOptions.map(i => <option key={i} value={i}>{i === "unassigned" ? "Intake not set" : (() => { const [year, month] = i.split("-").map(Number); return `${new Date(year, month - 1, 1).toLocaleString("en", { month: "short" })} ${year}`; })()}</option>)}</select></label>
+      <label className="flex items-center gap-2 text-sm font-medium text-slate-700">Intake<select aria-label="Filter by intake" value={selectedIntake || "all"} onChange={e => setSelectedIntake(e.target.value)} className="min-w-[175px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">All intakes</option><option value="unassigned">Intake not set</option>{intakeOptions.map(i => <option key={i} value={i}>{configuredIntakes.find((configured) => configured.value === i)?.label || (() => { const [year, month] = i.split("-").map(Number); return `${new Date(year, month - 1, 1).toLocaleString("en", { month: "short" })} ${year}`; })()}</option>)}</select></label>
       <button type="button" onClick={() => setShowContactForm(true)} className="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Add contact</button>
       <label className={`shrink-0 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 ${csvUploading ? "pointer-events-none opacity-50" : ""}`}>{csvUploading ? "Importing…" : "Upload CSV"}<input type="file" accept=".csv,text/csv" onChange={uploadContactsCsv} disabled={csvUploading} className="hidden" /></label>
       <button type="button" onClick={downloadContactsCsv} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Download CSV</button>
