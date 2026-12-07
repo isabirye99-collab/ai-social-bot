@@ -369,9 +369,9 @@ export default function PartnershipsPage() {
         <section aria-labelledby="partnership-priorities-title" className="space-y-5">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-800">Daily work centre</p>
-              <h2 id="partnership-priorities-title" className="mt-1 text-xl font-semibold tracking-tight text-slate-900">Today&apos;s priorities · {new Date().toLocaleDateString("en-UG", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</h2>
-              <p className="mt-1 text-sm text-slate-500">Start here to review partnership work and open the relevant tool.</p>
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-800">Partnerships · Daily priorities</p>
+              <h2 id="partnership-priorities-title" className="mt-1 text-xl font-semibold tracking-tight text-slate-900">MOU Daily Work Centre</h2>
+              <p className="mt-1 text-sm text-slate-500">Today&apos;s priorities · {new Date().toLocaleDateString("en-UG", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}. Review MOU work first, then open the relevant tool.</p>
             </div>
             <a href="/partnerships/mous/performance" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Open performance overview</a>
           </div>
