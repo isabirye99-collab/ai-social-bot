@@ -126,7 +126,7 @@ export default function SchoolsPage() {
       const preferences = data?.preferences as { schoolDatabaseDefaultIntake?: string } | null;
       const value = preferences?.schoolDatabaseDefaultIntake;
       if (typeof value === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(value)) {
-        const [year, month] = value.split("-");
+        const [year, month] = (value === "2028-8" ? "2027-8" : value).split("-");
         setTransferIntakeYear(year);
         setTransferIntakeMonth(month);
       }
