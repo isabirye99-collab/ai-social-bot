@@ -363,39 +363,68 @@ export default function PartnershipsPage() {
               <p className="mt-1 text-sm text-slate-500">Manage institutional relationships and import partner records.</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => { setFileError(""); setEditingRecord(null); setContactForm({ name: "", primary_contact_name: "", primary_contact_email: "", primary_contact_phone: "", category: "", status: "prospect", notes: "" }); setShowAddContact(true); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#00695c] bg-white px-4 text-sm font-semibold text-[#00695c] hover:bg-emerald-50"><Users size={16} /> Add Contact</button>
-            <button type="button" onClick={downloadTemplate} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-              <Download size={16} /> CSV template
-            </button>
-            <button type="button" onClick={() => { resetImport(); setShowImport(true); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#00695c] px-4 text-sm font-semibold text-white hover:bg-[#00574f]">
-              <Upload size={16} /> Upload CSV
-            </button>
-          </div>
+
         </header>
 
-        <section aria-label="Partnership performance overview" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          {[
-            { label: "Active MOUs", value: performanceStats.activeMous, detail: `${performanceStats.totalMous} agreements recorded` },
-            { label: "MOU commitments", value: performanceStats.commitments, detail: "Targets and deliverables tracked" },
-            { label: "Overdue reviews", value: performanceStats.overdueReviews, detail: "Reviews needing follow-up" },
-            { label: "Approved scholarship awards", value: performanceStats.plannedAwards, detail: "Awards in approved or open allocations" },
-            { label: "Scholarship recipients", value: performanceStats.recipients, detail: "Students recorded against awards" },
-          ].map((item) => (
-            <a key={item.label} href="/partnerships/mous/performance" className="group rounded-xl border border-slate-200 bg-white p-4 transition hover:border-emerald-300 hover:bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-600">
-              <div className="text-sm font-medium text-slate-500">{item.label}</div>
-              <div className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{loading ? "—" : performanceAvailable ? item.value.toLocaleString() : "—"}</div>
-              <div className="mt-1 text-xs text-slate-500">{performanceAvailable ? item.detail : "Performance data unavailable — open dashboard to review"}</div>
-            </a>
-          ))}
-        </section>
-        {!performanceAvailable && (
-          <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
-            <span>MOU and scholarship performance indicators could not be loaded. Open the performance dashboard for details.</span>
-            <a href="/partnerships/mous/performance" className="font-semibold underline">Open performance dashboard</a>
+        <section aria-labelledby="partnership-priorities-title" className="space-y-5">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-800">Daily work centre</p>
+              <h2 id="partnership-priorities-title" className="mt-1 text-xl font-semibold tracking-tight text-slate-900">Today&apos;s priorities · {new Date().toLocaleDateString("en-UG", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</h2>
+              <p className="mt-1 text-sm text-slate-500">Start here to review partnership work and open the relevant tool.</p>
+            </div>
+            <a href="/partnerships/mous/performance" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Open performance overview</a>
           </div>
-        )}
+          {!performanceAvailable && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              MOU and scholarship priorities could not be loaded from saved records. Open the relevant tool or refresh to check access; unavailable counts are not shown as zero.
+            </div>
+          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              { label: "Overdue MOU reviews", value: performanceStats.overdueReviews, detail: "Review these first", href: "/partnerships/mous/reviews", urgent: performanceStats.overdueReviews > 0 },
+              { label: "Active MOUs", value: performanceStats.activeMous, detail: `${performanceStats.totalMous} agreements recorded`, href: "/partnerships/mous", urgent: false },
+              { label: "MOU commitments", value: performanceStats.commitments, detail: "Tracked deliverables and targets", href: "/partnerships/mous/commitments", urgent: false },
+              { label: "Scholarship recipients", value: performanceStats.recipients, detail: `${performanceStats.plannedAwards} approved/open awards`, href: "/partnerships/mous/scholarships", urgent: false },
+            ].map((item) => (
+              <a key={item.label} href={item.href} className={`group rounded-xl border p-4 transition hover:bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-600 ${item.urgent ? "border-amber-300 bg-amber-50/60" : "border-slate-200 bg-white"}`}>
+                <div className="text-sm font-medium text-slate-500">{item.label}</div>
+                <div className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{loading ? "—" : performanceAvailable ? item.value.toLocaleString() : "—"}</div>
+                <div className="mt-1 text-xs text-slate-500">{performanceAvailable ? item.detail : "Saved data unavailable"}</div>
+              </a>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-slate-900">Reviews needing attention</h3><p className="mt-1 text-sm text-slate-500">Quarterly MOU review queue</p></div><AlertCircle size={19} className="text-amber-700" /></div>
+              <p className="mt-3 text-sm text-slate-700">{!performanceAvailable ? "Review queue status is unavailable." : performanceStats.overdueReviews > 0 ? `${performanceStats.overdueReviews} review(s) are overdue. Open the queue and follow up.` : "No overdue reviews identified in the saved review records."}</p>
+              <a href="/partnerships/mous/reviews" className="mt-4 inline-flex text-sm font-semibold text-emerald-800 hover:underline">Open quarterly reviews →</a>
+            </section>
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-slate-900">Agreements and commitments</h3><p className="mt-1 text-sm text-slate-500">Track delivery against each MOU</p></div><Handshake size={19} className="text-emerald-800" /></div>
+              <p className="mt-3 text-sm text-slate-700">{!performanceAvailable ? "Agreement and commitment totals are unavailable." : `${performanceStats.activeMous} active MOU(s) and ${performanceStats.commitments} recorded commitment(s) are available to review.`}</p>
+              <div className="mt-4 flex flex-wrap gap-4 text-sm font-semibold"><a href="/partnerships/mous" className="text-emerald-800 hover:underline">MOU register →</a><a href="/partnerships/mous/commitments" className="text-emerald-800 hover:underline">Commitments →</a></div>
+            </section>
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-slate-900">Scholarship follow-up</h3><p className="mt-1 text-sm text-slate-500">Awards and recipient records</p></div><Users size={19} className="text-emerald-800" /></div>
+              <p className="mt-3 text-sm text-slate-700">{!performanceAvailable ? "Scholarship figures are unavailable." : `${performanceStats.plannedAwards} awards are in approved/open allocations; ${performanceStats.recipients} recipient record(s) are saved.`}</p>
+              <a href="/partnerships/mous/scholarships" className="mt-4 inline-flex text-sm font-semibold text-emerald-800 hover:underline">Open scholarships →</a>
+            </section>
+          </div>
+          <section aria-label="Partnership work shortcuts" className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <h3 className="font-semibold text-slate-900">Work shortcuts</h3>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a href="/partnerships/mous" className="rounded-lg bg-[#00695c] px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-[#00574f]">MOU Register</a>
+              <a href="/partnerships/mous/commitments" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Commitments</a>
+              <a href="/partnerships/mous/reviews" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Quarterly Reviews</a>
+              <a href="/partnerships/mous/scholarships" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Scholarships</a>
+              <a href="/partnerships/mous/performance" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Performance</a>
+              <button type="button" onClick={() => setShowPartnershipRegister(true)} className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Partnership Contacts Register</button>
+            </div>
+          </section>
+        </section>
 
+        <div className="border-t border-slate-200 pt-5"><h2 className="text-base font-semibold text-slate-900">Partnership tools</h2><p className="mt-1 text-sm text-slate-500">Open a tool only when you need to work in that section.</p></div>
         <nav aria-label="Partnership management sections" className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
           <a href="/partnerships/mous" className="inline-flex min-h-10 items-center rounded-lg bg-[#00695c] px-4 text-sm font-semibold text-white hover:bg-[#00574f]">MOU Register</a>
           <a href="/partnerships/mous/commitments" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Commitments</a>
@@ -412,7 +441,12 @@ export default function PartnershipsPage() {
                 <h2 className="text-lg font-semibold text-slate-900">Partnership Register</h2>
                 <p className="mt-1 text-sm text-slate-500">Search and manage partner organisation records.</p>
               </div>
-              <button type="button" onClick={() => setShowPartnershipRegister(false)} className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back to Partnerships</button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => { setFileError(""); setEditingRecord(null); setContactForm({ name: "", primary_contact_name: "", primary_contact_email: "", primary_contact_phone: "", category: "", status: "prospect", notes: "" }); setShowAddContact(true); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#00695c] bg-white px-4 text-sm font-semibold text-[#00695c] hover:bg-emerald-50"><Users size={16} /> Add Contact</button>
+                <button type="button" onClick={downloadTemplate} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><Download size={16} /> CSV template</button>
+                <button type="button" onClick={() => { resetImport(); setShowImport(true); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#00695c] px-4 text-sm font-semibold text-white hover:bg-[#00574f]"><Upload size={16} /> Upload CSV</button>
+                <button type="button" onClick={() => setShowPartnershipRegister(false)} className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back to Priorities</button>
+              </div>
             </div>
         <nav className="ciu-status-tabs" aria-label="Partnership status filters" style={{ marginBottom: 14 }}>
           {[
