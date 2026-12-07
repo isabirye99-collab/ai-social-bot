@@ -56,6 +56,7 @@ export default function AlumniPage() {
   const [needsReview, setNeedsReview] = useState(0);
   const [verified, setVerified] = useState(0);
   const [employed, setEmployed] = useState(0);
+  const [priorityCounts, setPriorityCounts] = useState({ overdueTasks: 0, dueTodayTasks: 0, activeTasks: 0, pendingUpdates: 0, duplicateFlags: 0 });
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -66,14 +67,28 @@ export default function AlumniPage() {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const [all, review, good, work] = await Promise.all([
+      const now = new Date();
+      const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const [all, review, good, work, overdueTasks, dueTodayTasks, activeTasks, pendingUpdates, duplicateFlags] = await Promise.all([
         supabase.from("alumni").select("id", { count: "exact", head: true }).neq("duplicate_review_status", "confirmed_duplicate"),
         supabase.from("alumni").select("id", { count: "exact", head: true }).in("verification_status", ["needs_review", "contact_required", "in_progress"]).neq("duplicate_review_status", "confirmed_duplicate"),
         supabase.from("alumni").select("id", { count: "exact", head: true }).eq("verification_status", "verified").neq("duplicate_review_status", "confirmed_duplicate"),
         supabase.from("alumni").select("id", { count: "exact", head: true }).ilike("employment_status", "employed").neq("duplicate_review_status", "confirmed_duplicate"),
+        supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).neq("status", "completed").neq("status", "cancelled").lt("due_date", todayKey),
+        supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).neq("status", "completed").neq("status", "cancelled").eq("due_date", todayKey),
+        supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).in("status", ["open", "in_progress"]),
+        supabase.from("alumni_profile_updates").select("id", { count: "exact", head: true }).eq("review_status", "pending"),
+        supabase.from("alumni").select("id", { count: "exact", head: true }).eq("duplicate_review_status", "unreviewed"),
       ]);
       if (all.error) throw all.error;
       setTotal(all.count || 0); setNeedsReview(review.count || 0); setVerified(good.count || 0); setEmployed(work.count || 0);
+      setPriorityCounts({
+        overdueTasks: overdueTasks.count || 0,
+        dueTodayTasks: dueTodayTasks.count || 0,
+        activeTasks: activeTasks.count || 0,
+        pendingUpdates: pendingUpdates.count || 0,
+        duplicateFlags: duplicateFlags.count || 0,
+      });
       let query = supabase.from("alumni").select("id,alumni_id,full_name,program,graduation_year,phone,work_email,employment_status,verification_status,missing_fields", { count: "exact" }).neq("duplicate_review_status", "confirmed_duplicate").order("full_name").range(page * pageSize, page * pageSize + pageSize - 1);
       if (search.trim()) query = query.or("full_name.ilike.%"+search.trim()+"%,alumni_id.ilike.%"+search.trim()+"%,work_email.ilike.%"+search.trim()+"%");
       if (status !== "all") query = query.eq("verification_status", status);
@@ -194,38 +209,71 @@ export default function AlumniPage() {
       </label>
     </div>
 {activeTab === "work" && (
-    <section aria-label="Alumni daily work centre" style={{ ...card, marginBottom: 14, padding: 20, background: "linear-gradient(135deg, #f5faf6 0%, #ffffff 72%)" }}>
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-        <div><div style={{ color: brand, fontSize: 10, fontWeight: 800, letterSpacing: 1.2 }}>DAILY WORK CENTRE</div><h2 style={{ margin: "5px 0 4px", fontSize: 19, fontWeight: 800 }}>What needs attention?</h2><p style={{ margin: 0, color: "#718078", fontSize: 12 }}>Start with pending profile checks, then move to alumni engagement and follow-up activities.</p></div>
-        <span style={{ borderRadius: 20, padding: "6px 10px", background: "#e8f3eb", color: brand, fontSize: 11, fontWeight: 750 }}>{new Date().toLocaleDateString("en-UG", { weekday: "short", day: "numeric", month: "short" })}</span>
+    {activeTab === "work" && (
+    <section aria-label="Alumni daily work centre" style={{ ...card, marginBottom: 16, padding: 22 }}>
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
+        <div>
+          <div style={{ color: brand, fontSize: 10, fontWeight: 850, letterSpacing: 1.4 }}>ALUMNI RELATIONS · DAILY WORK</div>
+          <h2 style={{ margin: "7px 0 5px", fontSize: 22, fontWeight: 850 }}>Today&apos;s priorities · {new Date().toLocaleDateString("en-CA")}</h2>
+          <p style={{ margin: 0, color: "#718078", fontSize: 12, lineHeight: 1.6 }}>Use these queues to decide what to follow up today. Counts are calculated from saved alumni tasks, profile-update requests and duplicate-review records.</p>
+        </div>
+        <button type="button" onClick={() => void load()} style={{ border: "1px solid #d9e4dd", background: "#fff", color: brand, borderRadius: 8, padding: "9px 13px", fontWeight: 750, cursor: "pointer" }}>Refresh priorities</button>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
-        <Link href="/alumni/reviews" style={{ display: "block", padding: 15, border: "1px solid #dce9df", borderRadius: 11, background: "#fff", textDecoration: "none", color: "#173d34" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}><strong style={{ fontSize: 13 }}>Review profile updates</strong><span style={{ color: brand, fontSize: 19 }}>↗</span></div>
-          <div style={{ fontSize: 25, fontWeight: 800, marginTop: 8, color: brand }}>{needsReview.toLocaleString()}</div>
-          <p style={{ margin: "4px 0 0", color: "#718078", fontSize: 11, lineHeight: 1.5 }}>Records marked needs review, contact required or in progress. Review and verify submitted information.</p>
-        </Link>
-        <Link href="/alumni/duplicates" style={{ display: "block", padding: 15, border: "1px solid #dce9df", borderRadius: 11, background: "#fff", textDecoration: "none", color: "#173d34" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}><strong style={{ fontSize: 13 }}>Resolve duplicate flags</strong><span style={{ color: brand, fontSize: 19 }}>↗</span></div>
-          <div style={{ fontSize: 25, fontWeight: 800, marginTop: 8, color: brand }}>Open queue</div>
-          <p style={{ margin: "4px 0 0", color: "#718078", fontSize: 11, lineHeight: 1.5 }}>Check possible duplicate records carefully before confirming or dismissing a match.</p>
-        </Link>
-        <Link href="/alumni/tasks" style={{ display: "block", padding: 15, border: "1px solid #dce9df", borderRadius: 11, background: "#fff", textDecoration: "none", color: "#173d34" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}><strong style={{ fontSize: 13 }}>Daily work & follow-ups</strong><span style={{ color: brand, fontSize: 19 }}>↗</span></div>
-          <div style={{ fontSize: 25, fontWeight: 800, marginTop: 8, color: brand }}>Task register</div>
-          <p style={{ margin: "4px 0 0", color: "#718078", fontSize: 11, lineHeight: 1.5 }}>Assign alumni calls, profile reviews and follow-ups to Vivian Kayaga or another staff member; track due dates and outcomes.</p>
-        </Link>
-        <Link href="/alumni/communications" style={{ display: "block", padding: 15, border: "1px solid #dce9df", borderRadius: 11, background: "#fff", textDecoration: "none", color: "#173d34" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}><strong style={{ fontSize: 13 }}>Engage alumni</strong><span style={{ color: brand, fontSize: 19 }}>↗</span></div>
-          <div style={{ fontSize: 25, fontWeight: 800, marginTop: 8, color: brand }}>Communications</div>
-          <p style={{ margin: "4px 0 0", color: "#718078", fontSize: 11, lineHeight: 1.5 }}>Open alumni communications to plan targeted outreach and record engagement activity.</p>
-        </Link>
-        <Link href="/alumni/reports" style={{ display: "block", padding: 15, border: "1px solid #dce9df", borderRadius: 11, background: "#fff", textDecoration: "none", color: "#173d34" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}><strong style={{ fontSize: 13 }}>Account for results</strong><span style={{ color: brand, fontSize: 19 }}>↗</span></div>
-          <div style={{ fontSize: 25, fontWeight: 800, marginTop: 8, color: brand }}>{verified.toLocaleString()} verified</div>
-          <p style={{ margin: "4px 0 0", color: "#718078", fontSize: 11, lineHeight: 1.5 }}>Review alumni reporting and monitor profile verification progress across the database.</p>
-        </Link>
+      <div role="status" style={{ margin: "15px 0", borderRadius: 10, padding: "12px 14px", background: priorityCounts.overdueTasks ? "#fff5e8" : "#eff8f1", border: "1px solid " + (priorityCounts.overdueTasks ? "#f1d6a8" : "#d7eadc"), color: priorityCounts.overdueTasks ? "#8a4b08" : "#17643f", fontSize: 13, fontWeight: 800 }}>
+        {loading ? "Checking saved alumni work records…" : priorityCounts.overdueTasks ? priorityCounts.overdueTasks.toLocaleString() + " overdue follow-up task(s) need attention" : "No overdue items identified"}
       </div>
+      <p style={{ margin: "0 0 12px", color: "#718078", fontSize: 12 }}>Start with overdue work, then handle today&apos;s follow-ups and pending profile actions.</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 12, marginBottom: 20 }}>
+        {[
+          { label: "Overdue follow-ups", value: priorityCounts.overdueTasks, note: "Past due and still open", href: "/alumni/tasks" },
+          { label: "Due today", value: priorityCounts.dueTodayTasks, note: "Tasks scheduled for today", href: "/alumni/tasks" },
+          { label: "Profile updates to review", value: priorityCounts.pendingUpdates, note: "Awaiting review decision", href: "/alumni/reviews" },
+          { label: "Duplicate flags", value: priorityCounts.duplicateFlags, note: "Records needing a decision", href: "/alumni/duplicates" },
+        ].map((item) => <Link key={item.label} href={item.href} style={{ display: "block", textDecoration: "none", color: "#173d34", border: "1px solid #e0e9e2", borderRadius: 11, padding: 15, background: "#fff" }}>
+          <div style={{ fontSize: 12, fontWeight: 750, color: "#52685d" }}>{item.label}</div>
+          <div style={{ fontSize: 28, fontWeight: 850, color: brand, margin: "7px 0 4px" }}>{loading ? "—" : item.value.toLocaleString()}</div>
+          <div style={{ fontSize: 11, color: "#718078" }}>{item.note}</div>
+        </Link>)}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
+        <section style={{ border: "1px solid #e4ebe6", borderRadius: 11, padding: 16 }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 850 }}>Follow-ups needing attention</h3>
+          <p style={{ margin: "5px 0 12px", fontSize: 12, color: "#718078" }}>Overdue and due-today tasks saved in the alumni work register.</p>
+          <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 10 }}>{loading ? "Checking tasks…" : priorityCounts.overdueTasks + priorityCounts.dueTodayTasks === 0 ? "No overdue or due-today tasks identified" : (priorityCounts.overdueTasks + priorityCounts.dueTodayTasks).toLocaleString() + " task(s) to work through"}</div>
+          <Link href="/alumni/tasks" style={{ color: brand, fontSize: 12, fontWeight: 850, textDecoration: "none" }}>Open follow-ups →</Link>
+        </section>
+        <section style={{ border: "1px solid #e4ebe6", borderRadius: 11, padding: 16 }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 850 }}>Profile updates to review</h3>
+          <p style={{ margin: "5px 0 12px", fontSize: 12, color: "#718078" }}>Review information submitted by alumni before applying changes.</p>
+          <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 10 }}>{loading ? "Checking requests…" : priorityCounts.pendingUpdates === 0 ? "No profile updates awaiting review" : priorityCounts.pendingUpdates.toLocaleString() + " request(s) awaiting review"}</div>
+          <Link href="/alumni/reviews" style={{ color: brand, fontSize: 12, fontWeight: 850, textDecoration: "none" }}>Review submissions →</Link>
+        </section>
+        <section style={{ border: "1px solid #e4ebe6", borderRadius: 11, padding: 16 }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 850 }}>Alumni records needing attention</h3>
+          <p style={{ margin: "5px 0 12px", fontSize: 12, color: "#718078" }}>Check possible duplicate records and incomplete profile information.</p>
+          <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 10 }}>{loading ? "Checking records…" : priorityCounts.duplicateFlags === 0 && needsReview === 0 ? "No record-review flags identified" : priorityCounts.duplicateFlags.toLocaleString() + " duplicate flag(s) · " + needsReview.toLocaleString() + " profiles needing verification"}</div>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}><Link href="/alumni/duplicates" style={{ color: brand, fontSize: 12, fontWeight: 850, textDecoration: "none" }}>Review duplicates →</Link><button type="button" onClick={() => setActiveTab("directory")} style={{ border: 0, padding: 0, background: "transparent", color: brand, fontSize: 12, fontWeight: 850, cursor: "pointer" }}>Open directory →</button></div>
+        </section>
+      </div>
+      <section style={{ marginTop: 18, borderTop: "1px solid #e8eee9", paddingTop: 17 }}>
+        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 850 }}>Alumni work shortcuts</h3>
+        <p style={{ margin: "5px 0 13px", fontSize: 12, color: "#718078" }}>Open a tool only when you need to work in that area.</p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))", gap: 10 }}>
+          {[
+            { href: "/alumni/tasks", title: "Daily Work & Follow-ups", note: "Create tasks, set due dates and record outcomes." },
+            { href: "/alumni/communications", title: "Alumni Engagement", note: "Log calls, messages and other contact activity." },
+            { href: "/alumni/events", title: "Events & Attendance", note: "Coordinate alumni events and participation." },
+            { href: "/alumni/mentorship", title: "Mentorship", note: "Manage mentoring activities and follow-through." },
+            { href: "/alumni/referrals", title: "Referrals", note: "Track referrals and next actions." },
+            { href: "/alumni/reports", title: "Performance & Reports", note: "Review recorded activity and outcomes." },
+          ].map((item) => <Link key={item.href} href={item.href} style={{ display: "block", padding: 13, border: "1px solid #e0e9e2", borderRadius: 9, color: "#173d34", background: "#fff", textDecoration: "none" }}>
+            <div style={{ fontSize: 12, fontWeight: 850 }}>{item.title}</div><p style={{ margin: "5px 0 0", fontSize: 11, lineHeight: 1.5, color: "#718078" }}>{item.note}</p>
+          </Link>)}
+          <Link href="/alumni-update" target="_blank" style={{ display: "block", padding: 13, border: "1px solid #e0e9e2", borderRadius: 9, color: "#173d34", background: "#fff", textDecoration: "none" }}>
+            <div style={{ fontSize: 12, fontWeight: 850 }}>Public Alumni Update Link</div><p style={{ margin: "5px 0 0", fontSize: 11, lineHeight: 1.5, color: "#718078" }}>Let alumni submit profile updates without signing in.</p>
+          </Link>
+        </div>
+      </section>
     </section>
     )}
     <nav aria-label="Alumni workspace tabs" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16, padding: 6, border: "1px solid #e1e9e3", borderRadius: 12, background: "#f7faf8" }}>
