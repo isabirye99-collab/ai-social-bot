@@ -301,7 +301,7 @@ export default function LeadsPage() {
       if (leadsUseDefault && typeof configuredDefaultIntake === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(configuredDefaultIntake)) {
         const [year, month] = configuredDefaultIntake.split("-");
         setDefaultIntakeValue(configuredDefaultIntake);
-        setNewLead((current) => ({ ...current, intake_year: current.intake_year || year, intake_month: current.intake_month || month }));
+        setNewLead((current) => ({ ...current, intake_year: year, intake_month: month }));
         setIntakeDraftYear(year);
         setIntakeDraftMonth(month);
         setBulkIntakeYear(year);
