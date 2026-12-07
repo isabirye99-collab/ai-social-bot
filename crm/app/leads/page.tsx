@@ -292,7 +292,16 @@ export default function LeadsPage() {
 
       // Intake options are centrally managed in Settings and shared across the CRM.
       const { data: crmSettings } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
-      const configuredIntakes = (crmSettings?.preferences as { intakes?: IntakeOption[] } | null)?.intakes;
+      const crmPreferences = crmSettings?.preferences as { intakes?: IntakeOption[]; defaultIntake?: string } | null;
+      const configuredIntakes = crmPreferences?.intakes;
+      const configuredDefaultIntake = crmPreferences?.defaultIntake;
+      if (typeof configuredDefaultIntake === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(configuredDefaultIntake)) {
+        const [year, month] = configuredDefaultIntake.split("-");
+        setIntakeDraftYear(year);
+        setIntakeDraftMonth(month);
+        setBulkIntakeYear(year);
+        setBulkIntakeMonth(month);
+      }
       if (Array.isArray(configuredIntakes) && configuredIntakes.length) {
         const validIntakes = configuredIntakes.filter((item) => item && /^\d{4}-(?:[1-9]|1[0-2])$/.test(item.value) && Number.isInteger(Number(item.year)) && Number.isInteger(Number(item.month)) && Number(item.month) >= 1 && Number(item.month) <= 12 && Boolean(item.label));
         if (validIntakes.length) setIntakeOptions(validIntakes);
