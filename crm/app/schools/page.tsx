@@ -316,12 +316,25 @@ export default function SchoolsPage() {
       const schoolName = (contact: StudentContact) => contact.school?.school_name || schools.find(s => s.id === contact.school_id)?.school_name || "School Database";
       const phoneKey = (value: string | null | undefined) => (value || "").replace(/[^0-9+]/g, "");
       let crmCreated = 0, leadsCreated = 0, tasksCreated = 0, skipped = 0;
+      const loadAll = async (table: "contacts" | "leads") => {
+        const rows: any[] = [];
+        for (let offset = 0; ; offset += 1000) {
+          const result = table === "contacts"
+            ? await supabase.from("contacts").select("id,phone,email").range(offset, offset + 999)
+            : await supabase.from("leads").select("id,phone,email").range(offset, offset + 999);
+          if (result.error) throw result.error;
+          const batch = result.data || [];
+          rows.push(...batch);
+          if (batch.length < 1000) break;
+        }
+        return rows;
+      };
+      const existingContacts: any[] = (transferTargets.crm || transferTargets.tasks) ? await loadAll("contacts") : [];
+      const existingLeads: any[] = transferTargets.leads ? await loadAll("leads") : [];
       for (const student of selected) {
         const phone = student.contact.trim();
         const email = (student.email || "").trim().toLowerCase();
-        const { data: contactRows, error: contactLookupError } = await supabase.from("contacts").select("id,phone,email").limit(1000);
-        if (contactLookupError && (transferTargets.crm || transferTargets.tasks)) throw contactLookupError;
-        let contactId = (contactRows || []).find((item: any) => phoneKey(item.phone) === phoneKey(phone) || (email && (item.email || "").toLowerCase() === email))?.id as string | undefined;
+        let contactId = existingContacts.find((item: any) => phoneKey(item.phone) === phoneKey(phone) || (email && (item.email || "").toLowerCase() === email))?.id as string | undefined;
         if ((transferTargets.crm || transferTargets.tasks) && !contactId) {
           const nameParts = student.student_name.trim().split(/\s+/);
           const { data: createdContact, error: createContactError } = await supabase.from("contacts").insert({
@@ -333,14 +346,12 @@ export default function SchoolsPage() {
             assigned_to: transferAssignedTo || user.id,
           }).select("id").single();
           if (createContactError) throw createContactError;
-          contactId = createdContact.id; crmCreated++;
+          contactId = createdContact.id; existingContacts.push({ id: contactId, phone, email }); crmCreated++;
         } else if (contactId && transferTargets.crm) skipped++;
 
         let leadId: string | null = null;
         if (transferTargets.leads) {
-          const { data: matchingLeads, error: leadLookupError } = await supabase.from("leads").select("id,phone,email").limit(1000);
-          if (leadLookupError) throw leadLookupError;
-          const duplicate = (matchingLeads || []).some((lead: any) => phoneKey(lead.phone) === phoneKey(phone) || (email && (lead.email || "").toLowerCase() === email));
+          const duplicate = existingLeads.some((lead: any) => phoneKey(lead.phone) === phoneKey(phone) || (email && (lead.email || "").toLowerCase() === email));
           if (duplicate) { skipped++; }
           else {
             const { data: createdLead, error: createLeadError } = await supabase.from("leads").insert({
@@ -351,7 +362,7 @@ export default function SchoolsPage() {
               notes: "Transferred from School Database (" + schoolName(student) + "). Student contact ID: " + student.id,
             }).select("id").single();
             if (createLeadError) throw createLeadError;
-            leadId = createdLead.id; leadsCreated++;
+            leadId = createdLead.id; existingLeads.push({ id: leadId, phone, email }); leadsCreated++;
           }
         }
         if (transferTargets.tasks) {
