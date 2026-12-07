@@ -210,7 +210,6 @@ export default function AlumniPage() {
       </label>
     </div>
 {activeTab === "work" && (
-    {activeTab === "work" && (
     <section aria-label="Alumni daily work centre" style={{ ...card, marginBottom: 16, padding: 22 }}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
         <div>
