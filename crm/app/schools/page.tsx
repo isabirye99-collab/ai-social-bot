@@ -88,7 +88,7 @@ export default function SchoolsPage() {
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [showTransfer, setShowTransfer] = useState(false);
   const [transferTargets, setTransferTargets] = useState({ crm: true, leads: true, tasks: true });
-  const [transferIntakeYear, setTransferIntakeYear] = useState("2028");
+  const [transferIntakeYear, setTransferIntakeYear] = useState("2027");
   const [transferIntakeMonth, setTransferIntakeMonth] = useState("8");
   const [transferTaskType, setTransferTaskType] = useState("call");
   const [transferAssignedTo, setTransferAssignedTo] = useState("");
@@ -123,8 +123,8 @@ export default function SchoolsPage() {
     async function loadDefaultIntake() {
       const { data, error: settingsError } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
       if (settingsError || !mounted) return;
-      const preferences = data?.preferences as { defaultIntake?: string } | null;
-      const value = preferences?.defaultIntake;
+      const preferences = data?.preferences as { schoolDatabaseDefaultIntake?: string } | null;
+      const value = preferences?.schoolDatabaseDefaultIntake;
       if (typeof value === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(value)) {
         const [year, month] = value.split("-");
         setTransferIntakeYear(year);
