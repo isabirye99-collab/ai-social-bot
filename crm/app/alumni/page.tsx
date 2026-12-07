@@ -80,7 +80,8 @@ export default function AlumniPage() {
         supabase.from("alumni_profile_updates").select("id", { count: "exact", head: true }).eq("review_status", "pending"),
         supabase.from("alumni").select("id", { count: "exact", head: true }).eq("duplicate_review_status", "unreviewed"),
       ]);
-      if (all.error) throw all.error;
+      const queryError = [all, review, good, work, overdueTasks, dueTodayTasks, activeTasks, pendingUpdates, duplicateFlags].find((result) => result.error)?.error;
+      if (queryError) throw queryError;
       setTotal(all.count || 0); setNeedsReview(review.count || 0); setVerified(good.count || 0); setEmployed(work.count || 0);
       setPriorityCounts({
         overdueTasks: overdueTasks.count || 0,
