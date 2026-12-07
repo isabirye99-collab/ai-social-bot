@@ -50,7 +50,7 @@ type CrmBrandingPreferences = {
   secondaryColor?: string;
 };
 
-type AllPreferences = Preferences & CrmBrandingPreferences & { defaultIntake?: string };
+type AllPreferences = Preferences & CrmBrandingPreferences & { defaultIntake?: string; defaultIntakeModules?: string[]; schoolDatabaseDefaultIntake?: string };
 
 type CrmSettings = {
   logo_data_url: string | null;
@@ -204,7 +204,9 @@ export default function Settings() {
   const [intakeOptions, setIntakeOptions] = useState<IntakeOption[]>(DEFAULT_INTAKES);
   const [newIntakeYear, setNewIntakeYear] = useState("2027");
   const [newIntakeMonth, setNewIntakeMonth] = useState("2");
-  const [defaultIntake, setDefaultIntake] = useState("2028-8");
+  const [defaultIntake, setDefaultIntake] = useState("2027-2");
+  const [defaultIntakeModules, setDefaultIntakeModules] = useState<string[]>(["leads", "walk_ins", "tasks", "contacts"]);
+  const [schoolDatabaseDefaultIntake, setSchoolDatabaseDefaultIntake] = useState("2027-8");
 
   const [lastSavedAt, setLastSavedAt] =
     useState<string | null>(null);
@@ -295,12 +297,16 @@ export default function Settings() {
           };
 
           const configuredIntakes = (settings.preferences as (Partial<AllPreferences> & { intakes?: IntakeOption[]; defaultIntake?: string }) | null)?.intakes;
-          const configuredDefaultIntake = (settings.preferences as (Partial<AllPreferences> & { intakes?: IntakeOption[]; defaultIntake?: string }) | null)?.defaultIntake;
+          const configuredDefaultIntake = (settings.preferences as (Partial<AllPreferences> & { intakes?: IntakeOption[]; defaultIntake?: string; defaultIntakeModules?: string[]; schoolDatabaseDefaultIntake?: string }) | null)?.defaultIntake;
+          const savedDefaultModules = (settings.preferences as { defaultIntakeModules?: string[] } | null)?.defaultIntakeModules;
+          const savedSchoolDefault = (settings.preferences as { schoolDatabaseDefaultIntake?: string } | null)?.schoolDatabaseDefaultIntake;
+          if (Array.isArray(savedDefaultModules)) setDefaultIntakeModules(savedDefaultModules.filter((value) => ["leads", "walk_ins", "tasks", "contacts", "admissions"].includes(value)));
+          if (typeof savedSchoolDefault === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(savedSchoolDefault)) setSchoolDatabaseDefaultIntake(savedSchoolDefault);
           if (typeof configuredDefaultIntake === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(configuredDefaultIntake)) setDefaultIntake(configuredDefaultIntake);
           if (Array.isArray(configuredIntakes) && configuredIntakes.length) {
             const validIntakes = configuredIntakes.filter((item) => item && /^\d{4}-(?:[1-9]|1[0-2])$/.test(item.value) && Number.isInteger(Number(item.year)) && Number.isInteger(Number(item.month)) && Number(item.month) >= 1 && Number(item.month) <= 12 && Boolean(item.label));
             const nextIntakes = [...validIntakes];
-            const selectedDefault = typeof configuredDefaultIntake === "string" ? configuredDefaultIntake : "2028-8";
+            const selectedDefault = typeof configuredDefaultIntake === "string" ? configuredDefaultIntake : "2027-2";
             if (!nextIntakes.some((item) => item.value === selectedDefault)) {
               const [year, month] = selectedDefault.split("-").map(Number);
               if (year && month >= 1 && month <= 12) nextIntakes.push({ value: selectedDefault, year, month, label: new Date(year, month - 1, 1).toLocaleString("en-GB", { month: "long", year: "numeric" }) });
@@ -596,6 +602,8 @@ export default function Settings() {
               ...branding,
               intakes: intakeOptions,
               defaultIntake,
+              defaultIntakeModules,
+              schoolDatabaseDefaultIntake,
             },
             updated_by: user.id,
             updated_at:
@@ -649,7 +657,11 @@ export default function Settings() {
         ...DEFAULT_BRANDING,
         ...((verifiedSettings.preferences || {}) as Partial<CrmBrandingPreferences>),
       };
-      const verifiedDefaultIntake = (verifiedSettings.preferences as (Partial<AllPreferences> & { intakes?: IntakeOption[]; defaultIntake?: string }) | null)?.defaultIntake;
+      const verifiedDefaultIntake = (verifiedSettings.preferences as (Partial<AllPreferences> & { intakes?: IntakeOption[]; defaultIntake?: string; defaultIntakeModules?: string[]; schoolDatabaseDefaultIntake?: string }) | null)?.defaultIntake;
+      const verifiedDefaultModules = (verifiedSettings.preferences as { defaultIntakeModules?: string[] } | null)?.defaultIntakeModules;
+      const verifiedSchoolDefault = (verifiedSettings.preferences as { schoolDatabaseDefaultIntake?: string } | null)?.schoolDatabaseDefaultIntake;
+      if (Array.isArray(verifiedDefaultModules)) setDefaultIntakeModules(verifiedDefaultModules.filter((value) => ["leads", "walk_ins", "tasks", "contacts", "admissions"].includes(value)));
+      if (typeof verifiedSchoolDefault === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(verifiedSchoolDefault)) setSchoolDatabaseDefaultIntake(verifiedSchoolDefault);
       if (typeof verifiedDefaultIntake === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(verifiedDefaultIntake)) setDefaultIntake(verifiedDefaultIntake);
       const verifiedIntakes = (verifiedSettings.preferences as (Partial<AllPreferences> & { intakes?: IntakeOption[] }) | null)?.intakes;
       if (Array.isArray(verifiedIntakes) && verifiedIntakes.length) setIntakeOptions(verifiedIntakes);
@@ -1968,13 +1980,36 @@ export default function Settings() {
             <div className="crm-card">
               <div className="crm-card-header"><div><h2>Recruitment Intakes</h2><span>Add intake periods here. They will appear in the intake selector across Leads and related lead forms.</span></div></div>
               <div className="crm-card-body" style={{ display: "grid", gap: 16 }}>
-                <div style={{ display: "grid", gap: 8, padding: 14, border: "1px solid #cfe5de", borderRadius: 10, background: "#f8fbf9" }}>
-                  <label style={{ display: "grid", gap: 6, fontSize: 12, fontWeight: 800, color: "#17322c" }}>Default intake for new student transfers and new lead forms
+                <div style={{ display: "grid", gap: 12, padding: 14, border: "1px solid #cfe5de", borderRadius: 10, background: "#f8fbf9" }}>
+                  <h3 style={{ margin: 0, color: "#17322c", fontSize: 14 }}>Shared default intake</h3>
+                  <label style={{ display: "grid", gap: 6, fontSize: 12, fontWeight: 800, color: "#17322c" }}>Default intake period
                     <select value={defaultIntake} onChange={(event) => { setDefaultIntake(event.target.value); setSaved(false); setSuccessMessage(""); }} style={{ minHeight: 42, padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 8, background: "#fff", color: "#17322c" }}>
                       {intakeOptions.map((intake) => <option key={intake.value} value={intake.value}>{intake.label}</option>)}
                     </select>
                   </label>
-                  <p style={{ margin: 0, color: "#64748b", fontSize: 11 }}>Choose the intake that should be preselected for new transfers and lead-entry workflows. Existing student and lead intake assignments will not be changed.</p>
+                  <div style={{ display: "grid", gap: 8 }}>
+                    <strong style={{ fontSize: 12, color: "#17322c" }}>Apply this default to these modules</strong>
+                    {[
+                      { value: "leads", label: "Leads — new lead records" },
+                      { value: "walk_ins", label: "Walk-ins — new walk-in registrations" },
+                      { value: "tasks", label: "Tasks and follow-ups created independently" },
+                      { value: "contacts", label: "General CRM contacts" },
+                      { value: "admissions", label: "Admissions and enrolment entry forms" },
+                    ].map((module) => <label key={module.value} style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 12, color: "#334155" }}>
+                      <input type="checkbox" checked={defaultIntakeModules.includes(module.value)} onChange={(event) => { setDefaultIntakeModules((current) => event.target.checked ? [...current, module.value] : current.filter((value) => value !== module.value)); setSaved(false); setSuccessMessage(""); }} />
+                      {module.label}
+                    </label>)}
+                  </div>
+                  <div style={{ display: "grid", gap: 6, paddingTop: 10, borderTop: "1px solid #dfe9e5" }}>
+                    <h3 style={{ margin: 0, color: "#17322c", fontSize: 14 }}>School Database default</h3>
+                    <label style={{ display: "grid", gap: 6, fontSize: 12, fontWeight: 800, color: "#17322c" }}>Default intake for transfers from School Database
+                      <select value={schoolDatabaseDefaultIntake} onChange={(event) => { setSchoolDatabaseDefaultIntake(event.target.value); setSaved(false); setSuccessMessage(""); }} style={{ minHeight: 42, padding: "9px 12px", border: "1px solid #cbd5e1", borderRadius: 8, background: "#fff", color: "#17322c" }}>
+                        {intakeOptions.map((intake) => <option key={intake.value} value={intake.value}>{intake.label}</option>)}
+                      </select>
+                    </label>
+                    <p style={{ margin: 0, color: "#64748b", fontSize: 11 }}>School Database is separate from the shared default and starts at August 2027. Change it here when your school outreach cycle changes. Existing assignments are not changed.</p>
+                  </div>
+                  <p style={{ margin: 0, color: "#64748b", fontSize: 11 }}>These choices control defaults for new records only; they do not reassign existing students, leads, or tasks. A module must be wired to this setting before it will use the shared default.</p>
                 </div>
                 <form onSubmit={(event) => {
                   event.preventDefault();
