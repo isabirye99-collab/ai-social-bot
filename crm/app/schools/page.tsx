@@ -41,7 +41,7 @@ type SchoolForm = {
 };
 
 type Staff = { id: string; full_name: string | null; role: string | null };
-type StudentContact = { id: string; school_id: string; student_name: string; contact: string; email: string | null; program: string; created_at: string; intake_year?: number | null; intake_month?: number | null; school?: { school_name: string } | null };
+type StudentContact = { id: string; school_id: string; student_name: string; contact: string; email: string | null; program: string; created_at: string; school?: { school_name: string } | null };
 type StudentContactForm = { school_id: string; student_name: string; contact: string; email: string; program: string };
 const EMPTY_STUDENT_FORM: StudentContactForm = { school_id: "", student_name: "", contact: "", email: "", program: "" };
 
@@ -100,28 +100,17 @@ export default function SchoolsPage() {
     setLoading(true);
     setError("");
     try {
-      const [{ data: schoolRows, error: schoolError }, { data: staffRows, error: staffError }, { data: contactRows, error: contactError }, { data: leadRows, error: leadError }] = await Promise.all([
+      const [{ data: schoolRows, error: schoolError }, { data: staffRows, error: staffError }, { data: contactRows, error: contactError }] = await Promise.all([
         supabase.from("schools").select("*").order("updated_at", { ascending: false }),
         supabase.from("profiles").select("id,full_name,role").eq("is_active", true).order("full_name"),
         supabase.from("school_student_contacts").select("id,school_id,student_name,contact,email,program,created_at,school:schools(school_name)").order("created_at", { ascending: false }),
-        supabase.from("leads").select("phone,intake_year,intake_month").limit(10000),
       ]);
       if (schoolError) throw schoolError;
       if (staffError) throw staffError;
-      if (leadError) throw leadError;
       setSchools((schoolRows || []) as School[]);
       setStaff((staffRows || []) as Staff[]);
       if (contactError) throw contactError;
-      const normalizePhone = (value: string | null | undefined) => (value || "").replace(/[^0-9]/g, "");
-      const intakeByPhone = new Map<string, { intake_year: number | null; intake_month: number | null }>();
-      (leadRows || []).forEach((lead: { phone: string | null; intake_year: number | null; intake_month: number | null }) => {
-        const phone = normalizePhone(lead.phone);
-        if (phone && !intakeByPhone.has(phone)) intakeByPhone.set(phone, { intake_year: lead.intake_year, intake_month: lead.intake_month });
-      });
-      setStudentContacts(((contactRows || []) as unknown as StudentContact[]).map(contact => ({
-        ...contact,
-        ...(intakeByPhone.get(normalizePhone(contact.contact)) || { intake_year: null, intake_month: null }),
-      })));
+      setStudentContacts((contactRows || []) as unknown as StudentContact[]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to load the School Database.");
     } finally {
@@ -377,7 +366,7 @@ export default function SchoolsPage() {
     const q = studentSearch.trim().toLowerCase();
     const rows = studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(q)));
     const escape = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
-    const csv = [["School name","Student name","Contact","Email","Program","Intake","Date added"], ...rows.map(s => [s.school?.school_name || schools.find(x => x.id === s.school_id)?.school_name || "",s.student_name,s.contact,s.email || "",s.program,s.intake_year && s.intake_month ? new Date(s.intake_year, s.intake_month - 1, 1).toLocaleDateString("en", { month: "long", year: "numeric" }) : "Intake not set",dateLabel(s.created_at)])].map(row => row.map(escape).join(",")).join("\r\n");
+    const csv = [["School name","Student name","Contact","Email","Program","Date added"], ...rows.map(s => [s.school?.school_name || schools.find(x => x.id === s.school_id)?.school_name || "",s.student_name,s.contact,s.email || "",s.program,dateLabel(s.created_at)])].map(row => row.map(escape).join(",")).join("\r\n");
     const blob = new Blob(["\ufeff",csv], {type:"text/csv;charset=utf-8;"});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -606,7 +595,7 @@ export default function SchoolsPage() {
           <div className="flex items-end gap-2"><button disabled={saving} className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{saving ? "Saving…" : editingStudentId ? "Save changes" : "Save student"}</button><button type="button" onClick={() => {setShowStudentForm(false); setEditingStudentId(null);}} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm">Cancel</button></div>
         </form>}
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs text-slate-500">{studentContacts.length} student contacts</p><input aria-label="Search student contacts" placeholder="Search student, school, contact, program…" className={fieldClass() + " sm:min-w-80"} value={studentSearch} onChange={e => setStudentSearch(e.target.value)} /></div>
-        {(() => { const q = studentSearch.trim().toLowerCase(); const rows = studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(q))); return rows.length ? <div className="overflow-x-auto"><table className="min-w-[980px] w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3"><input type="checkbox" aria-label="Select all student contacts" checked={studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))).length > 0 && studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))).every(s => selectedStudentIds.includes(s.id))} onChange={e => { const visible = studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))); setSelectedStudentIds(current => e.target.checked ? Array.from(new Set([...current, ...visible.map(s => s.id)])) : current.filter(id => !visible.some(s => s.id === id))); }} /></th><th className="px-4 py-3">School name</th><th className="px-4 py-3">Student name</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Program</th><th className="px-4 py-3">Intake</th><th className="px-4 py-3">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map(student => <tr key={student.id} className={selectedStudentIds.includes(student.id) ? "bg-amber-50 hover:bg-amber-50" : "hover:bg-slate-50/70"}><td className="px-4 py-3"><input type="checkbox" aria-label={"Select " + student.student_name} checked={selectedStudentIds.includes(student.id)} onChange={() => toggleStudentSelection(student.id)} /></td><td className="px-4 py-3 font-medium">{student.school?.school_name || schools.find(s => s.id === student.school_id)?.school_name || "—"}</td><td className="px-4 py-3">{student.student_name}</td><td className="px-4 py-3">{student.contact}</td><td className="px-4 py-3">{student.email || "—"}</td><td className="px-4 py-3">{student.program}</td><td className="px-4 py-3 whitespace-nowrap">{student.intake_year && student.intake_month ? new Date(student.intake_year, student.intake_month - 1, 1).toLocaleDateString("en", { month: "long", year: "numeric" }) : <span className="text-slate-400">Intake not set</span>}</td><td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => editStudentContact(student)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">Edit</button><button onClick={() => void deleteStudentContact(student)} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-red-600">Delete</button></div></td></tr>)}</tbody></table></div> : <div className="p-8 text-center text-sm text-slate-500">No student contacts found. Add a contact to get started.</div>; })()}
+        {(() => { const q = studentSearch.trim().toLowerCase(); const rows = studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(q))); return rows.length ? <div className="overflow-x-auto"><table className="min-w-[850px] w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3"><input type="checkbox" aria-label="Select all student contacts" checked={studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))).length > 0 && studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))).every(s => selectedStudentIds.includes(s.id))} onChange={e => { const visible = studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))); setSelectedStudentIds(current => e.target.checked ? Array.from(new Set([...current, ...visible.map(s => s.id)])) : current.filter(id => !visible.some(s => s.id === id))); }} /></th><th className="px-4 py-3">School name</th><th className="px-4 py-3">Student name</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Program</th><th className="px-4 py-3">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map(student => <tr key={student.id} className={selectedStudentIds.includes(student.id) ? "bg-amber-50 hover:bg-amber-50" : "hover:bg-slate-50/70"}><td className="px-4 py-3"><input type="checkbox" aria-label={"Select " + student.student_name} checked={selectedStudentIds.includes(student.id)} onChange={() => toggleStudentSelection(student.id)} /></td><td className="px-4 py-3 font-medium">{student.school?.school_name || schools.find(s => s.id === student.school_id)?.school_name || "—"}</td><td className="px-4 py-3">{student.student_name}</td><td className="px-4 py-3">{student.contact}</td><td className="px-4 py-3">{student.email || "—"}</td><td className="px-4 py-3">{student.program}</td><td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => editStudentContact(student)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">Edit</button><button onClick={() => void deleteStudentContact(student)} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-red-600">Delete</button></div></td></tr>)}</tbody></table></div> : <div className="p-8 text-center text-sm text-slate-500">No student contacts found. Add a contact to get started.</div>; })()}
       </section>}
 
       {activeView === "schools" && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
