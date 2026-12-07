@@ -93,6 +93,8 @@ export default function SchoolsPage() {
   const [transferTaskType, setTransferTaskType] = useState("call");
   const [transferAssignedTo, setTransferAssignedTo] = useState("");
   const [transferring, setTransferring] = useState(false);
+  const [toolbarIntake, setToolbarIntake] = useState("2027-8");
+  const [changingIntake, setChangingIntake] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -359,6 +361,54 @@ export default function SchoolsPage() {
   }
 
 
+  function downloadStudentContactsCsv() {
+    const q = studentSearch.trim().toLowerCase();
+    const rows = studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(q)));
+    const escape = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+    const csv = [["School name","Student name","Contact","Email","Program","Date added"], ...rows.map(s => [s.school?.school_name || schools.find(x => x.id === s.school_id)?.school_name || "",s.student_name,s.contact,s.email || "",s.program,dateLabel(s.created_at)])].map(row => row.map(escape).join(",")).join("\r\n");
+    const blob = new Blob(["\\ufeff",csv], {type:"text/csv;charset=utf-8;"});
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = "ciu-student-contacts.csv"; anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function changeSelectedIntake() {
+    const selected = studentContacts.filter(contact => selectedStudentIds.includes(contact.id));
+    if (!selected.length) { setError("Select at least one student contact first."); return; }
+    const parts = toolbarIntake.split("-").map(Number);
+    const year = parts[0], month = parts[1];
+    if (!year || month < 1 || month > 12) { setError("Choose a valid intake."); return; }
+    setChangingIntake(true); setError(""); setSuccess("");
+    try {
+      const normalizePhone = (value: string | null | undefined) => (value || "").replace(/[^0-9]/g, "");
+      const {data: leadRows, error: leadReadError} = await supabase.from("leads").select("id,phone").limit(10000);
+      if (leadReadError) throw leadReadError;
+      const matching = (leadRows || []).filter((lead: {id:string;phone:string|null}) => selected.some(contact => normalizePhone(contact.contact) && normalizePhone(contact.contact) === normalizePhone(lead.phone)));
+      if (!matching.length) throw new Error("No existing CRM leads matched the selected student contacts by phone number. No intake was changed.");
+      let updatedTasks = 0;
+      for (const lead of matching) {
+        const {error: updateLeadError} = await supabase.from("leads").update({intake_year:year,intake_month:month}).eq("id",lead.id);
+        if (updateLeadError) throw updateLeadError;
+        const {data: taskRows,error:taskReadError} = await supabase.from("tasks").select("id").eq("lead_id",lead.id);
+        if (taskReadError) throw taskReadError;
+        const taskIds = (taskRows || []).map((task:{id:string})=>task.id);
+        if (taskIds.length) {
+          const {error:taskUpdateError} = await supabase.from("tasks").update({intake_year:year,intake_month:month}).in("id",taskIds);
+          if (taskUpdateError) throw taskUpdateError;
+          updatedTasks += taskIds.length;
+        }
+      }
+      setSuccess("Intake changed for " + matching.length + " CRM lead(s) and " + updatedTasks + " linked task(s). Student contact records were preserved.");
+      setSelectedStudentIds([]);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to change intake for the selected contacts.");
+    } finally {
+      setChangingIntake(false);
+    }
+  }
+
   function toggleStudentSelection(id: string) {
     setSelectedStudentIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
   }
@@ -521,18 +571,21 @@ export default function SchoolsPage() {
 
       {activeView === "students" && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 p-4">
-          <div className="mb-3"><h2 className="font-bold text-slate-900">Student contact list</h2><p className="mt-1 text-xs text-slate-500">Search, add or import students, highlight selected contacts, or create a school registration link.</p></div>
           <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
             <input aria-label="Search student contacts" placeholder="Search student, school, contact, program…" className={fieldClass() + " min-w-0 flex-1 xl:min-w-48"} value={studentSearch} onChange={e => setStudentSearch(e.target.value)} />
-            <label className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">{importingCsv ? "Uploading CSV…" : "Upload CSV+"}<input type="file" accept=".csv,text/csv" className="sr-only" disabled={importingCsv} onChange={e => { void importStudentCsv(e.target.files?.[0]); e.currentTarget.value = ""; }} /></label>
-            <button type="button" onClick={() => { setEditingStudentId(null); setStudentForm(EMPTY_STUDENT_FORM); setShowStudentForm(v => !v); }} className="shrink-0 rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white">+ Add student contact</button>
-            <button type="button" disabled={!selectedStudentIds.length} onClick={() => { setShowTransfer(true); setError(""); }} className="shrink-0 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50">★ Highlight ({selectedStudentIds.length})</button>
+            <select aria-label="Intake for selected contacts" className={fieldClass() + " min-w-0 xl:max-w-48"} value={toolbarIntake} onChange={e => { setToolbarIntake(e.target.value); const parts=e.target.value.split("-"); setTransferIntakeYear(parts[0]); setTransferIntakeMonth(parts[1]); }}><option value="2027-2">February 2027</option><option value="2027-4">April 2027</option><option value="2027-8">August 2027</option><option value="2027-11">November 2027</option><option value="2028-2">February 2028</option><option value="2028-8">August 2028</option></select>
+            <label className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">{importingCsv ? "Uploading CSV…" : "Upload CSV"}<input type="file" accept=".csv,text/csv" className="sr-only" disabled={importingCsv} onChange={e => { void importStudentCsv(e.target.files?.[0]); e.currentTarget.value = ""; }} /></label>
+            <button type="button" onClick={downloadStudentContactsCsv} className="shrink-0 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Download CSV</button>
+            <button type="button" onClick={() => { setEditingStudentId(null); setStudentForm(EMPTY_STUDENT_FORM); setShowStudentForm(v => !v); }} className="shrink-0 rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white">+ Add contact</button>
+            <button type="button" disabled={!selectedStudentIds.length} onClick={() => { setShowTransfer(true); setError(""); }} className="shrink-0 rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50">Bulk update ({selectedStudentIds.length})</button>
+            <button type="button" disabled={!selectedStudentIds.length || changingIntake} onClick={() => void changeSelectedIntake()} className="shrink-0 rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50">{changingIntake ? "Changing intake…" : "Change intake"}</button>
+            <button type="button" disabled={!selectedStudentIds.length} onClick={() => setSelectedStudentIds([])} className="shrink-0 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50">Clear selection</button>
+            <button type="button" onClick={() => { window.location.href = "/tasks"; }} className="shrink-0 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Open tasks</button>
             <select aria-label="Select secondary school" className={fieldClass() + " min-w-0 xl:max-w-56"} value={publicFormSchoolId} onChange={e => setPublicFormSchoolId(e.target.value)}><option value="">Select secondary school</option>{schools.filter(s => s.school_type.toLowerCase() === "secondary").map(s => <option key={s.id} value={s.id}>{s.school_name}</option>)}</select>
             <button type="button" onClick={() => void copyStudentFormLink()} className="shrink-0 rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm font-semibold text-emerald-800">Copy link</button>
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-500">{studentContacts.length} student contacts · {selectedStudentIds.length} selected</p><p className="text-xs text-slate-500">New student contacts automatically create a lead with a salesperson and August 2027 intake by default.</p></div>
         </div>
-        <div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">CSV columns: School name, Student name, Contact, Email (optional), Program. School names must match existing records. Choose a secondary school to copy its phone registration link.</div>
         {showStudentForm && <form onSubmit={saveStudentContact} className="grid grid-cols-1 gap-4 border-b border-slate-100 p-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="space-y-1.5 text-sm font-medium text-slate-700">School name *<select required className={fieldClass()} value={studentForm.school_id} onChange={e => setStudentForm(v => ({...v, school_id:e.target.value}))}><option value="">Select secondary school</option>{schools.filter(s => s.school_type === "Secondary").map(s => <option key={s.id} value={s.id}>{s.school_name}</option>)}</select></label>
           <label className="space-y-1.5 text-sm font-medium text-slate-700">Student name *<input required className={fieldClass()} value={studentForm.student_name} onChange={e => setStudentForm(v => ({...v, student_name:e.target.value}))} /></label>
