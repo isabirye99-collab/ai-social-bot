@@ -1993,8 +1993,8 @@ export default function Settings() {
                       { value: "leads", label: "Leads — new lead records" },
                       { value: "walk_ins", label: "Walk-ins — new walk-in registrations" },
                       { value: "tasks", label: "Tasks and follow-ups created independently" },
-                      { value: "contacts", label: "General CRM contacts" },
-                      { value: "admissions", label: "Admissions and enrolment entry forms" },
+
+
                     ].map((module) => <label key={module.value} style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 12, color: "#334155" }}>
                       <input type="checkbox" checked={defaultIntakeModules.includes(module.value)} onChange={(event) => { setDefaultIntakeModules((current) => event.target.checked ? [...current, module.value] : current.filter((value) => value !== module.value)); setSaved(false); setSuccessMessage(""); }} />
                       {module.label}
@@ -2009,7 +2009,7 @@ export default function Settings() {
                     </label>
                     <p style={{ margin: 0, color: "#64748b", fontSize: 11 }}>School Database is separate from the shared default and starts at August 2027. Change it here when your school outreach cycle changes. Existing assignments are not changed.</p>
                   </div>
-                  <p style={{ margin: 0, color: "#64748b", fontSize: 11 }}>These choices control defaults for new records only; they do not reassign existing students, leads, or tasks. A module must be wired to this setting before it will use the shared default.</p>
+                  <p style={{ margin: 0, color: "#64748b", fontSize: 11 }}>These choices apply the shared default to new leads, walk-ins and standalone tasks/follow-ups where selected. Admissions and enrolment continue to retain the intake on the existing lead. Existing records are not reassigned.</p>
                 </div>
                 <form onSubmit={(event) => {
                   event.preventDefault();
