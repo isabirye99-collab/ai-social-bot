@@ -1278,21 +1278,8 @@ export default function DashboardPage() {
               </h2>
             </div>
 
-            <div className="flex items-center gap-2">
-              <label className="sr-only" htmlFor="recruitment-performance-intake">Recruitment performance intake</label>
-              <select id="recruitment-performance-intake" value={selectedIntake} onChange={(event) => setSelectedIntake(event.target.value)} aria-label="Select intake for recruitment performance" className="max-w-[175px] rounded-lg border border-[#cfded4] bg-white px-2 py-2 text-[11px] font-semibold text-[#173b2b]">
-                <option value="all">All Intakes</option>
-                <option value="unassigned">Needs intake assignment</option>
-                <option value="2026-11">November 2026</option>
-                <option value="2027-2">February 2027</option>
-                <option value="2027-4">April 2027</option>
-                <option value="2027-8">August 2027</option>
-                <option value="2027-11">November 2027</option>
-                <option value="2028-2">February 2028</option>
-              </select>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#e8f5ef] text-[#075442]">
-                <Icon name="chart" size={16} />
-              </span>
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#e8f5ef] text-[#075442]">
+              <Icon name="chart" size={16} />
             </div>
           </div>
 
@@ -1429,7 +1416,7 @@ export default function DashboardPage() {
       {/* =====================================================
           RECRUITMENT ACTIVITY
       ===================================================== */}
-      <section className="ciu-animate-in ciu-animate-delay-3 mt-4 grid gap-4 xl:grid-cols-[1.15fr_1fr_.85fr]" aria-label="Recruitment activity">
+      <section className="ciu-animate-in ciu-animate-delay-3 mt-4 grid gap-4 lg:grid-cols-2" aria-label="Recruitment activity">
         <div className="overflow-hidden rounded-2xl border border-[#e2e9e5] bg-white shadow-[0_4px_18px_rgba(20,50,40,.035)]">
           <div className="border-b border-[#e4ebe6] bg-[#f7faf8] px-5 py-4">
             <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#718078]">Six-month view</p>
@@ -1482,29 +1469,6 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-[#e2e9e5] bg-white shadow-[0_4px_18px_rgba(20,50,40,.035)]">
-          <div className="flex items-center justify-between border-b border-[#e4ebe6] bg-[#f7faf8] px-5 py-4">
-            <div>
-              <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#718078]">Next actions</p>
-              <h2 className="mt-1 text-base font-black text-[#173b2b]">Upcoming Follow-ups</h2>
-            </div>
-            <Link href="/leads" className="text-xs font-bold text-[#00695c] hover:underline">View all →</Link>
-          </div>
-          <div className="divide-y divide-[#edf1ef]">
-            {upcomingFollowUps.length ? upcomingFollowUps.map((lead) => (
-              <Link key={lead.id} href="/leads" className="flex items-start gap-3 px-4 py-3 transition hover:bg-[#f8fbf9]">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#edf6ef] text-sm text-[#00695c]">↗</span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold text-[#263d31]">{lead.name || lead.ciu_number || "Unnamed lead"}</p>
-                  <p className="mt-1 text-[10px] text-[#718078]">{new Date(lead.next_follow_up_at as string).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
-                </div>
-              </Link>
-            )) : <p className="px-4 py-8 text-sm text-[#718078]">No follow-ups have been scheduled.</p>}
-          </div>
-          <div className="border-t border-[#edf1ef] bg-[#fbfdfb] px-4 py-3">
-            <Link href="/marketing" className="text-xs font-bold text-[#00695c] hover:underline">Open Marketing &amp; Campaigns →</Link>
-          </div>
-        </div>
       </section>
 
       {/* =====================================================
