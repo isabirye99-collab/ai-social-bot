@@ -84,6 +84,15 @@ export default function SchoolsPage() {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [activeView, setActiveView] = useState<"students" | "schools">("students");
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [showTransfer, setShowTransfer] = useState(false);
+  const [transferTargets, setTransferTargets] = useState({ crm: true, leads: true, tasks: true });
+  const [transferIntakeYear, setTransferIntakeYear] = useState("2028");
+  const [transferIntakeMonth, setTransferIntakeMonth] = useState("8");
+  const [transferTaskType, setTransferTaskType] = useState("call");
+  const [transferAssignedTo, setTransferAssignedTo] = useState("");
+  const [transferring, setTransferring] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -290,6 +299,81 @@ export default function SchoolsPage() {
     }
   }
 
+
+  function toggleStudentSelection(id: string) {
+    setSelectedStudentIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
+  }
+
+  async function transferSelectedStudents() {
+    const selected = studentContacts.filter(contact => selectedStudentIds.includes(contact.id));
+    if (!selected.length) { setError("Select at least one student contact first."); return; }
+    if (!transferTargets.crm && !transferTargets.leads && !transferTargets.tasks) { setError("Choose at least one destination."); return; }
+    setTransferring(true); setError(""); setSuccess("");
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error("Please sign in again before transferring contacts.");
+      const schoolName = (contact: StudentContact) => contact.school?.school_name || schools.find(s => s.id === contact.school_id)?.school_name || "School Database";
+      const phoneKey = (value: string | null | undefined) => (value || "").replace(/[^0-9+]/g, "");
+      let crmCreated = 0, leadsCreated = 0, tasksCreated = 0, skipped = 0;
+      for (const student of selected) {
+        const phone = student.contact.trim();
+        const email = (student.email || "").trim().toLowerCase();
+        const { data: contactRows, error: contactLookupError } = await supabase.from("contacts").select("id,phone,email").limit(1000);
+        if (contactLookupError && (transferTargets.crm || transferTargets.tasks)) throw contactLookupError;
+        let contactId = (contactRows || []).find((item: any) => phoneKey(item.phone) === phoneKey(phone) || (email && (item.email || "").toLowerCase() === email))?.id as string | undefined;
+        if ((transferTargets.crm || transferTargets.tasks) && !contactId) {
+          const nameParts = student.student_name.trim().split(/\s+/);
+          const { data: createdContact, error: createContactError } = await supabase.from("contacts").insert({
+            first_name: nameParts[0] || student.student_name,
+            last_name: nameParts.slice(1).join(" ") || null,
+            phone, email: email || null,
+            source: "School Database — " + schoolName(student),
+            notes: "Programme interest: " + student.program + ". Originating student contact ID: " + student.id,
+            assigned_to: transferAssignedTo || user.id,
+          }).select("id").single();
+          if (createContactError) throw createContactError;
+          contactId = createdContact.id; crmCreated++;
+        } else if (contactId && transferTargets.crm) skipped++;
+
+        let leadId: string | null = null;
+        if (transferTargets.leads) {
+          const { data: matchingLeads, error: leadLookupError } = await supabase.from("leads").select("id,phone,email").limit(1000);
+          if (leadLookupError) throw leadLookupError;
+          const duplicate = (matchingLeads || []).some((lead: any) => phoneKey(lead.phone) === phoneKey(phone) || (email && (lead.email || "").toLowerCase() === email));
+          if (duplicate) { skipped++; }
+          else {
+            const { data: createdLead, error: createLeadError } = await supabase.from("leads").insert({
+              name: student.student_name, phone, email: email || null, product_service: student.program,
+              school_id: student.school_id, contact_id: contactId || null, status: "new", score: 0,
+              follow_up_status: "Pending", amount_paid: 0, assigned_to: transferAssignedTo || user.id,
+              intake_year: Number(transferIntakeYear), intake_month: Number(transferIntakeMonth),
+              notes: "Transferred from School Database (" + schoolName(student) + "). Student contact ID: " + student.id,
+            }).select("id").single();
+            if (createLeadError) throw createLeadError;
+            leadId = createdLead.id; leadsCreated++;
+          }
+        }
+        if (transferTargets.tasks) {
+          const due = new Date(); due.setDate(due.getDate() + 7);
+          const { error: taskError } = await supabase.from("tasks").insert({
+            title: (transferTaskType === "call" ? "Call " : transferTaskType === "whatsapp" ? "WhatsApp " : transferTaskType === "email" ? "Email " : transferTaskType === "meeting" ? "Meet " : "Follow up with ") + student.student_name,
+            description: "School outreach follow-up. School: " + schoolName(student) + ". Programme interest: " + student.program + ". Phone: " + phone + (email ? ". Email: " + email : ""),
+            task_type: transferTaskType, lead_id: leadId, contact_id: contactId || null,
+            assigned_to: transferAssignedTo || user.id, due_at: due.toISOString(), status: "pending",
+            priority: "medium", created_by: user.id, intake_year: Number(transferIntakeYear), intake_month: Number(transferIntakeMonth),
+          });
+          if (taskError) throw taskError;
+          tasksCreated++;
+        }
+      }
+      setSuccess("Transfer complete — " + crmCreated + " CRM contacts created, " + leadsCreated + " leads created, " + tasksCreated + " follow-up tasks created." + (skipped ? " " + skipped + " existing contact/lead matches were kept to avoid duplicates." : ""));
+      setSelectedStudentIds([]); setShowTransfer(false); await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to transfer selected contacts. Check CRM permissions and try again.");
+    } finally { setTransferring(false); }
+  }
+
   async function deleteStudentContact(contact: StudentContact) {
     if (!window.confirm("Delete student contact for " + contact.student_name + "?")) return;
     const { error: deleteError } = await supabase.from("school_student_contacts").delete().eq("id", contact.id);
@@ -313,12 +397,17 @@ export default function SchoolsPage() {
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">School Database</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">Maintain school contacts, plan outreach visits and estimate potential student recruitment.</p>
         </div>
-        <button onClick={startNew} className="inline-flex items-center justify-center rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-900">+ Add school</button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setActiveView("students")} className={`rounded-xl border px-4 py-2.5 text-sm font-semibold ${activeView === "students" ? "border-emerald-800 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-white text-slate-600"}`}>Student list ({studentContacts.length})</button>
+          <button onClick={() => { setActiveView("schools"); setShowForm(false); }} className={`rounded-xl border px-4 py-2.5 text-sm font-semibold ${activeView === "schools" ? "border-emerald-800 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-white text-slate-600"}`}>View schools ({schools.length})</button>
+          <button onClick={() => { setActiveView("schools"); startNew(); }} className="inline-flex items-center justify-center rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-900">+ Add school</button>
+        </div>
       </header>
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
       {success && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{success}</div>}
 
+      {activeView === "schools" && <>
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-5">
         {[
           { label: "Schools", value: stats.total },
@@ -332,7 +421,9 @@ export default function SchoolsPage() {
         </div>)}
       </section>
 
-      {showForm && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      </>}
+
+      {activeView === "schools" && showForm && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5 flex items-center justify-between gap-3">
           <div><h2 className="text-lg font-bold text-slate-900">{editingId ? "Edit school" : "Add a school"}</h2><p className="mt-1 text-sm text-slate-500">Record the school and its outreach contact details.</p></div>
           <button type="button" onClick={() => setShowForm(false)} className="rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100">Cancel</button>
@@ -358,8 +449,13 @@ export default function SchoolsPage() {
         </form>
       </section>}
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-bold text-slate-900">Secondary school student contacts</h2><p className="mt-1 text-xs text-slate-500">Add contacts manually, import a CSV, or share a phone-friendly registration link with students.</p></div><div className="flex flex-wrap gap-2"><label className="inline-flex cursor-pointer items-center rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">{importingCsv ? "Importing CSV…" : "Upload CSV"}<input type="file" accept=".csv,text/csv" className="sr-only" disabled={importingCsv} onChange={e => { void importStudentCsv(e.target.files?.[0]); e.currentTarget.value = ""; }} /></label><button onClick={() => { setEditingStudentId(null); setStudentForm(EMPTY_STUDENT_FORM); setShowStudentForm(v => !v); }} className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white">+ Add student contact</button></div></div><div className="grid grid-cols-1 gap-2 border-b border-slate-100 bg-emerald-50/50 p-4 sm:grid-cols-[1fr_auto] sm:items-center"><div><p className="text-sm font-semibold text-slate-800">Field registration link</p><p className="mt-1 text-xs text-slate-600">Choose a secondary school, then copy a link students can open on their phones. They do not need a CRM account.</p></div><div className="flex gap-2"><select aria-label="School for student registration link" className={fieldClass()} value={publicFormSchoolId} onChange={e => setPublicFormSchoolId(e.target.value)}><option value="">Select secondary school</option>{schools.filter(s => s.school_type.toLowerCase() === "secondary").map(s => <option key={s.id} value={s.id}>{s.school_name}</option>)}</select><button type="button" onClick={() => void copyStudentFormLink()} className="shrink-0 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-800">Copy link</button></div></div><div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">CSV columns: School name, Student name, Contact, Email (optional), Program. School names must match existing records.</div>
+      {activeView === "students" && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-bold text-slate-900">Student contact list</h2><p className="mt-1 text-xs text-slate-500">Add contacts manually, import a CSV, or share a phone-friendly registration link with students.</p></div><div className="flex flex-wrap gap-2"><label className="inline-flex cursor-pointer items-center rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">{importingCsv ? "Importing CSV…" : "Upload CSV"}<input type="file" accept=".csv,text/csv" className="sr-only" disabled={importingCsv} onChange={e => { void importStudentCsv(e.target.files?.[0]); e.currentTarget.value = ""; }} /></label><button onClick={() => { setEditingStudentId(null); setStudentForm(EMPTY_STUDENT_FORM); setShowStudentForm(v => !v); }} className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white">+ Add student contact</button></div></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-emerald-50/40 px-4 py-3">
+          <div><p className="text-sm font-semibold text-slate-800">Follow-up actions</p><p className="text-xs text-slate-600">Select students, then highlight and send them to the CRM, Leads or Tasks. Default intake: August 2028.</p></div>
+          <div className="flex items-center gap-2"><span className="text-xs font-semibold text-slate-600">{selectedStudentIds.length} selected</span><button type="button" disabled={!selectedStudentIds.length} onClick={() => { setShowTransfer(true); setError(""); }} className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50">★ Highlight & transfer</button></div>
+        </div>
+        <div className="grid grid-cols-1 gap-2 border-b border-slate-100 bg-emerald-50/50 p-4 sm:grid-cols-[1fr_auto] sm:items-center"><div><p className="text-sm font-semibold text-slate-800">Field registration link</p><p className="mt-1 text-xs text-slate-600">Choose a secondary school, then copy a link students can open on their phones. They do not need a CRM account.</p></div><div className="flex gap-2"><select aria-label="School for student registration link" className={fieldClass()} value={publicFormSchoolId} onChange={e => setPublicFormSchoolId(e.target.value)}><option value="">Select secondary school</option>{schools.filter(s => s.school_type.toLowerCase() === "secondary").map(s => <option key={s.id} value={s.id}>{s.school_name}</option>)}</select><button type="button" onClick={() => void copyStudentFormLink()} className="shrink-0 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-800">Copy link</button></div></div><div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">CSV columns: School name, Student name, Contact, Email (optional), Program. School names must match existing records.</div>
         {showStudentForm && <form onSubmit={saveStudentContact} className="grid grid-cols-1 gap-4 border-b border-slate-100 p-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="space-y-1.5 text-sm font-medium text-slate-700">School name *<select required className={fieldClass()} value={studentForm.school_id} onChange={e => setStudentForm(v => ({...v, school_id:e.target.value}))}><option value="">Select secondary school</option>{schools.filter(s => s.school_type === "Secondary").map(s => <option key={s.id} value={s.id}>{s.school_name}</option>)}</select></label>
           <label className="space-y-1.5 text-sm font-medium text-slate-700">Student name *<input required className={fieldClass()} value={studentForm.student_name} onChange={e => setStudentForm(v => ({...v, student_name:e.target.value}))} /></label>
@@ -369,10 +465,10 @@ export default function SchoolsPage() {
           <div className="flex items-end gap-2"><button disabled={saving} className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{saving ? "Saving…" : editingStudentId ? "Save changes" : "Save student"}</button><button type="button" onClick={() => {setShowStudentForm(false); setEditingStudentId(null);}} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm">Cancel</button></div>
         </form>}
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs text-slate-500">{studentContacts.length} student contacts</p><input aria-label="Search student contacts" placeholder="Search student, school, contact, program…" className={fieldClass() + " sm:min-w-80"} value={studentSearch} onChange={e => setStudentSearch(e.target.value)} /></div>
-        {(() => { const q = studentSearch.trim().toLowerCase(); const rows = studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(q))); return rows.length ? <div className="overflow-x-auto"><table className="min-w-[850px] w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">School name</th><th className="px-4 py-3">Student name</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Program</th><th className="px-4 py-3">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map(student => <tr key={student.id} className="hover:bg-slate-50/70"><td className="px-4 py-3 font-medium">{student.school?.school_name || schools.find(s => s.id === student.school_id)?.school_name || "—"}</td><td className="px-4 py-3">{student.student_name}</td><td className="px-4 py-3">{student.contact}</td><td className="px-4 py-3">{student.email || "—"}</td><td className="px-4 py-3">{student.program}</td><td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => editStudentContact(student)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">Edit</button><button onClick={() => void deleteStudentContact(student)} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-red-600">Delete</button></div></td></tr>)}</tbody></table></div> : <div className="p-8 text-center text-sm text-slate-500">No student contacts found. Add a contact to get started.</div>; })()}
-      </section>
+        {(() => { const q = studentSearch.trim().toLowerCase(); const rows = studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(q))); return rows.length ? <div className="overflow-x-auto"><table className="min-w-[850px] w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3"><input type="checkbox" aria-label="Select all student contacts" checked={studentContacts.length > 0 && studentContacts.every(s => selectedStudentIds.includes(s.id))} onChange={e => setSelectedStudentIds(e.target.checked ? studentContacts.map(s => s.id) : [])} /></th><th className="px-4 py-3">School name</th><th className="px-4 py-3">Student name</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Program</th><th className="px-4 py-3">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map(student => <tr key={student.id} className={selectedStudentIds.includes(student.id) ? "bg-amber-50 hover:bg-amber-50" : "hover:bg-slate-50/70"}><td className="px-4 py-3"><input type="checkbox" aria-label={"Select " + student.student_name} checked={selectedStudentIds.includes(student.id)} onChange={() => toggleStudentSelection(student.id)} /></td><td className="px-4 py-3 font-medium">{student.school?.school_name || schools.find(s => s.id === student.school_id)?.school_name || "—"}</td><td className="px-4 py-3">{student.student_name}</td><td className="px-4 py-3">{student.contact}</td><td className="px-4 py-3">{student.email || "—"}</td><td className="px-4 py-3">{student.program}</td><td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => editStudentContact(student)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">Edit</button><button onClick={() => void deleteStudentContact(student)} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-red-600">Delete</button></div></td></tr>)}</tbody></table></div> : <div className="p-8 text-center text-sm text-slate-500">No student contacts found. Add a contact to get started.</div>; })()}
+      </section>}
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {activeView === "schools" && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div><h2 className="font-bold text-slate-900">Schools and outreach contacts</h2><p className="mt-1 text-xs text-slate-500">{visibleSchools.length} of {schools.length} records</p></div>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -397,7 +493,22 @@ export default function SchoolsPage() {
             </tbody>
           </table>
         </div>}
-      </section>
-    </main>
+      </section>}
+
+      {showTransfer && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-labelledby="transfer-title">
+        <section className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl sm:p-6">
+          <div className="flex items-start justify-between gap-3"><div><h2 id="transfer-title" className="text-lg font-bold text-slate-900">Highlight and transfer students</h2><p className="mt-1 text-sm text-slate-500">Transfer {selectedStudentIds.length} selected contact(s). Existing matches are retained to avoid duplicates.</p></div><button type="button" onClick={() => setShowTransfer(false)} className="rounded-lg px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-100">Close</button></div>
+          <div className="mt-5 space-y-3"><p className="text-sm font-semibold text-slate-800">Send selected contacts to</p>
+            {([{key:"crm",label:"General CRM contacts",desc:"Make the student available in the main contacts database."},{key:"leads",label:"Leads",desc:"Create a recruitment lead for programme follow-up."},{key:"tasks",label:"Tasks / follow-up",desc:"Create an assigned call, WhatsApp or email task."}] as const).map(target => <label key={target.key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 hover:bg-slate-50"><input type="checkbox" checked={transferTargets[target.key]} onChange={e => setTransferTargets(current => ({...current,[target.key]:e.target.checked}))} className="mt-1" /><span><span className="block text-sm font-semibold text-slate-800">{target.label}</span><span className="mt-0.5 block text-xs text-slate-500">{target.desc}</span></span></label>)}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="text-sm font-semibold text-slate-700">Intake<select className={fieldClass()+" mt-1"} value={transferIntakeYear+"-"+transferIntakeMonth} onChange={e => {const [year,month]=e.target.value.split("-");setTransferIntakeYear(year);setTransferIntakeMonth(month);}}><option value="2028-8">August 2028 (recommended)</option><option value="2028-2">February 2028</option><option value="2028-11">November 2028</option><option value="2029-2">February 2029</option><option value="2029-8">August 2029</option></select></label>
+              <label className="text-sm font-semibold text-slate-700">Assign follow-up to<select className={fieldClass()+" mt-1"} value={transferAssignedTo} onChange={e => setTransferAssignedTo(e.target.value)}><option value="">My account</option>{staff.map(person => <option key={person.id} value={person.id}>{person.full_name || "Unnamed staff"}</option>)}</select></label>
+              {transferTargets.tasks && <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Follow-up method<select className={fieldClass()+" mt-1"} value={transferTaskType} onChange={e => setTransferTaskType(e.target.value)}><option value="call">Phone call</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="meeting">Meeting</option><option value="other">Other follow-up</option></select></label>}
+            </div>
+          </div>
+          <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" onClick={() => setShowTransfer(false)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">Cancel</button><button type="button" disabled={transferring || (!transferTargets.crm && !transferTargets.leads && !transferTargets.tasks)} onClick={() => void transferSelectedStudents()} className="rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{transferring ? "Transferring…" : "Confirm transfer"}</button></div>
+        </section>
+      </div>}
+      </main>
   );
 }
