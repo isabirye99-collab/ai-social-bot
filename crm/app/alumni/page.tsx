@@ -48,7 +48,7 @@ export default function AlumniPage() {
   const supabase = createClient();
   const [rows, setRows] = useState<AlumniRow[]>([]);
   const [selectedAlumnus, setSelectedAlumnus] = useState<AlumniRow | null>(null);
-  const [showTools, setShowTools] = useState(false);
+  const [activeTab, setActiveTab] = useState<"work" | "directory">("work");
   const [total, setTotal] = useState(0);
   const [matchCount, setMatchCount] = useState(0);
   const [page, setPage] = useState(0);
@@ -193,6 +193,7 @@ export default function AlumniPage() {
         <input type="file" accept=".csv,text/csv" onChange={importCsv} disabled={importing} style={{ display: "none" }} />
       </label>
     </div>
+{activeTab === "work" && (
     <section aria-label="Alumni daily work centre" style={{ ...card, marginBottom: 14, padding: 20, background: "linear-gradient(135deg, #f5faf6 0%, #ffffff 72%)" }}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
         <div><div style={{ color: brand, fontSize: 10, fontWeight: 800, letterSpacing: 1.2 }}>DAILY WORK CENTRE</div><h2 style={{ margin: "5px 0 4px", fontSize: 19, fontWeight: 800 }}>What needs attention?</h2><p style={{ margin: 0, color: "#718078", fontSize: 12 }}>Start with pending profile checks, then move to alumni engagement and follow-up activities.</p></div>
@@ -226,24 +227,22 @@ export default function AlumniPage() {
         </Link>
       </div>
     </section>
-    <section aria-label="Other alumni tools" style={{ ...card, marginBottom: 14, padding: 0, overflow: "hidden" }}>
-      <button type="button" onClick={() => setShowTools((value) => !value)} aria-expanded={showTools} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "15px 18px", border: 0, background: "#fff", color: brand, textAlign: "left", cursor: "pointer", fontWeight: 800, fontSize: 13 }}>
-        <span>Other alumni tools</span><span style={{ display: "flex", alignItems: "center", gap: 8, color: "#718078", fontSize: 12, fontWeight: 650 }}>{showTools ? "Hide tools" : "Open tools"} <span aria-hidden="true">{showTools ? "−" : "+"}</span></span>
-      </button>
-      {showTools && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "0 18px 18px" }}>
-        {[
-          { href: "/alumni/tasks", label: "Daily Work & Follow-ups" },
-          { href: "/alumni/communications", label: "Communications" },
-          { href: "/alumni/events", label: "Events & Attendance" },
-          { href: "/alumni/mentorship", label: "Mentorship" },
-          { href: "/alumni/referrals", label: "Referrals" },
-          { href: "/alumni/reports", label: "Reports" },
-          { href: "/alumni/reviews", label: "Submitted Changes" },
-          { href: "/alumni/duplicates", label: "Duplicate Records" },
-          { href: "/alumni-update", label: "Public Update Link", external: true },
-        ].map((item) => <Link key={item.href} href={item.href} target={item.external ? "_blank" : undefined} style={{ display: "inline-flex", alignItems: "center", padding: "9px 12px", border: "1px solid #d9e4dd", borderRadius: 8, color: brand, background: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>{item.label}</Link>)}
-      </div>}
-    </section>
+    )}
+    <nav aria-label="Alumni workspace tabs" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16, padding: 6, border: "1px solid #e1e9e3", borderRadius: 12, background: "#f7faf8" }}>
+      <button type="button" onClick={() => setActiveTab("work")} aria-pressed={activeTab === "work"} style={{ border: "1px solid", borderColor: activeTab === "work" ? brand : "transparent", borderRadius: 8, padding: "10px 14px", background: activeTab === "work" ? brand : "transparent", color: activeTab === "work" ? "#fff" : "#466158", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>Daily Work</button>
+      <button type="button" onClick={() => setActiveTab("directory")} aria-pressed={activeTab === "directory"} style={{ border: "1px solid", borderColor: activeTab === "directory" ? brand : "transparent", borderRadius: 8, padding: "10px 14px", background: activeTab === "directory" ? brand : "transparent", color: activeTab === "directory" ? "#fff" : "#466158", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>Alumni Directory</button>
+      {[
+        { href: "/alumni/reviews", label: "Profile Updates" },
+        { href: "/alumni/tasks", label: "Follow-ups" },
+        { href: "/alumni/communications", label: "Engagement" },
+        { href: "/alumni/events", label: "Events" },
+        { href: "/alumni/mentorship", label: "Mentorship" },
+        { href: "/alumni/referrals", label: "Referrals" },
+        { href: "/alumni/reports", label: "Reports" },
+      ].map((item) => <Link key={item.href} href={item.href} style={{ display: "inline-flex", alignItems: "center", border: "1px solid transparent", borderRadius: 8, padding: "10px 12px", color: "#466158", textDecoration: "none", fontSize: 12, fontWeight: 750 }}>{item.label}</Link>)}
+    </nav>
+{activeTab === "directory" && (
+    <>
     <nav className="ciu-status-tabs" aria-label="Alumni verification filters" style={{ marginBottom: 14 }}>
       {[
         { label: "All Alumni", value: "all", count: total },
@@ -289,6 +288,8 @@ export default function AlumniPage() {
       </div>
     </section>
 
+    </>
+    )}
     {selectedAlumnus && <div onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedAlumnus(null); }} style={{ position: "fixed", inset: 0, zIndex: 110, background: "rgba(10,25,20,.38)", backdropFilter: "blur(2px)" }}>
       <aside role="dialog" aria-modal="true" aria-labelledby="alumni-details-title" className="ciu-alumni-drawer" style={{ marginLeft: "auto", width: "min(560px, 100%)", height: "100dvh", overflowY: "auto", background: "#fff", boxShadow: "-18px 0 50px rgba(15,23,42,.18)", borderLeft: "1px solid #e2e8f0", display: "flex", flexDirection: "column" }}>
         <header style={{ position: "sticky", top: 0, zIndex: 2, background: "rgba(255,255,255,.96)", backdropFilter: "blur(10px)", padding: "20px 24px", borderBottom: "1px solid #e5ece7", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
