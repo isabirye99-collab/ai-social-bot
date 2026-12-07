@@ -877,36 +877,38 @@ export default function DashboardPage() {
     };
   }, [leads, admissions, engagements, selectedIntake, approvedIntakeTargets]);
 
+  const selectedIntakeLabel = selectedIntake === "all"
+    ? "All intakes"
+    : selectedIntake === "unassigned"
+      ? "Needs intake assignment"
+      : (() => {
+          const [year, month] = selectedIntake.split("-").map(Number);
+          return Number.isFinite(year) && Number.isFinite(month)
+            ? new Date(year, month - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" })
+            : "Selected intake";
+        })();
+
   const performance = useMemo(() => {
-    const monthLeads = selectedIntakeLeads.filter((lead) =>
-      isThisMonth(lead.created_at),
+    // Recruitment performance is measured for the selected intake, not the current calendar month.
+    const intakeLeads = selectedIntakeLeads.length;
+    const intakeInterested = selectedIntakeLeads.filter(
+      (lead) => lead.status === "qualified" || lead.status === "interested",
     ).length;
 
-    const monthInterested = selectedIntakeLeads.filter(
-      (lead) =>
-        isThisMonth(lead.created_at) &&
-        (lead.status === "qualified" ||
-          lead.status === "interested"),
-    ).length;
-
-    const monthEnrolled = selectedIntakeAdmissions.filter(
-      (admission) =>
-        (admission.stage || "").toLowerCase() === "enrolled" &&
-        isThisMonth(admission.enrolled_at),
-    ).length;
+    // The Student Enrolment module records enrolment in the admissions table.
+    // Count distinct students/leads whose enrolment record is marked enrolled.
+    const intakeEnrolled = new Set(
+      selectedIntakeAdmissions
+        .filter((admission) => isEnrolledStage(admission.stage) && admission.lead_id)
+        .map((admission) => admission.lead_id),
+    ).size;
 
     return {
-      leads: monthLeads,
-      interested: monthInterested,
-      enrolled: monthEnrolled,
+      leads: intakeLeads,
+      interested: intakeInterested,
+      enrolled: intakeEnrolled,
     };
-  }, [
-    selectedIntakeLeads,
-    selectedIntakeAdmissions,
-    engagements,
-    opportunities,
-    pipelineStages,
-  ]);
+  }, [selectedIntakeLeads, selectedIntakeAdmissions]);
 
   const leadTrend = useMemo(() => {
     const now = new Date();
@@ -1268,7 +1270,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between rounded-t-2xl border-b border-[#dfeadd] bg-[#f4f9ef] px-5 py-4">
             <div>
               <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#819087]">
-                Current month
+                {selectedIntakeLabel}
               </p>
 
               <h2 className="mt-1 text-base font-black tracking-[-0.02em] text-[#17211b]">
