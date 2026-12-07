@@ -552,7 +552,7 @@ useEffect(() => {
       if (error || !mounted) return;
       const preferences = data?.preferences as { defaultIntake?: string; defaultIntakeModules?: string[]; intakes?: { value: string; year: number; month: number; label: string }[] } | null;
       const modules = Array.isArray(preferences?.defaultIntakeModules) ? preferences.defaultIntakeModules : ["leads", "walk_ins", "tasks", "contacts"];
-      const defaultValue = modules.includes("walk_ins") ? preferences?.defaultIntake : undefined;
+      const defaultValue = (modules.includes("walk_ins") || modules.includes("tasks")) ? preferences?.defaultIntake : undefined;
       if (typeof defaultValue === "string" && /^\\d{4}-(?:[1-9]|1[0-2])$/.test(defaultValue)) {
         const [year, month] = defaultValue.split("-");
         setWalkInIntakeYear(year);
@@ -1790,8 +1790,8 @@ useEffect(() => {
               : null,
         status: form.status,
         priority: form.priority,
-        intake_year: linkedLeadId ? (leads.find((lead) => lead.id === linkedLeadId)?.intake_year ?? (selectedIntake === "unassigned" ? null : selectedIntake === "all" ? 2027 : Number(selectedIntake.split("-")[0]))) : (selectedIntake === "unassigned" ? null : selectedIntake === "all" ? 2027 : Number(selectedIntake.split("-")[0])),
-        intake_month: linkedLeadId ? (leads.find((lead) => lead.id === linkedLeadId)?.intake_month ?? (selectedIntake === "unassigned" ? null : selectedIntake === "all" ? 2 : Number(selectedIntake.split("-")[1]))) : (selectedIntake === "unassigned" ? null : selectedIntake === "all" ? 2 : Number(selectedIntake.split("-")[1])),
+        intake_year: linkedLeadId ? (leads.find((lead) => lead.id === linkedLeadId)?.intake_year ?? Number(walkInIntakeYear)) : Number(walkInIntakeYear),
+        intake_month: linkedLeadId ? (leads.find((lead) => lead.id === linkedLeadId)?.intake_month ?? Number(walkInIntakeMonth)) : Number(walkInIntakeMonth),
         updated_at: new Date().toISOString(),
       };
 
