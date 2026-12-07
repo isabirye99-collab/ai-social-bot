@@ -301,7 +301,7 @@ export default function Settings() {
           const savedDefaultModules = (settings.preferences as { defaultIntakeModules?: string[] } | null)?.defaultIntakeModules;
           const savedSchoolDefault = (settings.preferences as { schoolDatabaseDefaultIntake?: string } | null)?.schoolDatabaseDefaultIntake;
           if (Array.isArray(savedDefaultModules)) setDefaultIntakeModules(savedDefaultModules.filter((value) => ["leads", "walk_ins", "tasks", "contacts", "admissions"].includes(value)));
-          if (typeof savedSchoolDefault === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(savedSchoolDefault)) setSchoolDatabaseDefaultIntake(savedSchoolDefault);
+          if (typeof savedSchoolDefault === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(savedSchoolDefault)) setSchoolDatabaseDefaultIntake(savedSchoolDefault === "2028-8" ? "2027-8" : savedSchoolDefault);
           if (typeof configuredDefaultIntake === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(configuredDefaultIntake)) setDefaultIntake(configuredDefaultIntake);
           if (Array.isArray(configuredIntakes) && configuredIntakes.length) {
             const validIntakes = configuredIntakes.filter((item) => item && /^\d{4}-(?:[1-9]|1[0-2])$/.test(item.value) && Number.isInteger(Number(item.year)) && Number.isInteger(Number(item.month)) && Number(item.month) >= 1 && Number(item.month) <= 12 && Boolean(item.label));
@@ -661,7 +661,7 @@ export default function Settings() {
       const verifiedDefaultModules = (verifiedSettings.preferences as { defaultIntakeModules?: string[] } | null)?.defaultIntakeModules;
       const verifiedSchoolDefault = (verifiedSettings.preferences as { schoolDatabaseDefaultIntake?: string } | null)?.schoolDatabaseDefaultIntake;
       if (Array.isArray(verifiedDefaultModules)) setDefaultIntakeModules(verifiedDefaultModules.filter((value) => ["leads", "walk_ins", "tasks", "contacts", "admissions"].includes(value)));
-      if (typeof verifiedSchoolDefault === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(verifiedSchoolDefault)) setSchoolDatabaseDefaultIntake(verifiedSchoolDefault);
+      if (typeof verifiedSchoolDefault === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(verifiedSchoolDefault)) setSchoolDatabaseDefaultIntake(verifiedSchoolDefault === "2028-8" ? "2027-8" : verifiedSchoolDefault);
       if (typeof verifiedDefaultIntake === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(verifiedDefaultIntake)) setDefaultIntake(verifiedDefaultIntake);
       const verifiedIntakes = (verifiedSettings.preferences as (Partial<AllPreferences> & { intakes?: IntakeOption[] }) | null)?.intakes;
       if (Array.isArray(verifiedIntakes) && verifiedIntakes.length) setIntakeOptions(verifiedIntakes);
