@@ -1278,12 +1278,22 @@ export default function DashboardPage() {
               </h2>
             </div>
 
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e8f5ef] text-[#075442]">
-              <Icon
-                name="chart"
-                size={16}
-              />
-            </span>
+            <div className="flex items-center gap-2">
+              <label className="sr-only" htmlFor="recruitment-performance-intake">Recruitment performance intake</label>
+              <select id="recruitment-performance-intake" value={selectedIntake} onChange={(event) => setSelectedIntake(event.target.value)} aria-label="Select intake for recruitment performance" className="max-w-[175px] rounded-lg border border-[#cfded4] bg-white px-2 py-2 text-[11px] font-semibold text-[#173b2b]">
+                <option value="all">All Intakes</option>
+                <option value="unassigned">Needs intake assignment</option>
+                <option value="2026-11">November 2026</option>
+                <option value="2027-2">February 2027</option>
+                <option value="2027-4">April 2027</option>
+                <option value="2027-8">August 2027</option>
+                <option value="2027-11">November 2027</option>
+                <option value="2028-2">February 2028</option>
+              </select>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#e8f5ef] text-[#075442]">
+                <Icon name="chart" size={16} />
+              </span>
+            </div>
           </div>
 
           <div className="p-5">
