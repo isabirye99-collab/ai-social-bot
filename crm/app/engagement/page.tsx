@@ -148,8 +148,17 @@ export default function EngagementPage() {
     const result=await supabase.from("engagement_interactions").insert({...payload,contacted_at:new Date().toISOString(),created_by:user.id}).select("id").single();
     if(result.error)throw result.error;interactionId=result.data.id;
    }
-   const leadUpdate=await supabase.from("leads").update({assigned_to:assignedTo,next_follow_up_at:followUpAt,intake_year:intakeYear,intake_month:intakeMonth}).eq("id",selectedLead.id);
-   if(leadUpdate.error)throw leadUpdate.error;
+   if(createdNewLead){
+    const leadUpdate=await supabase.from("leads").update({next_follow_up_at:followUpAt}).eq("id",selectedLead.id);
+    if(leadUpdate.error)throw leadUpdate.error;
+   }else{
+    const leadUpdate=await supabase.rpc("assign_lead_from_engagement",{p_lead_id:selectedLead.id,p_assigned_to:assignedTo,p_follow_up_at:followUpAt});
+    if(leadUpdate.error)throw leadUpdate.error;
+    if(!selectedLead.intake_year||!selectedLead.intake_month){
+     const intakeUpdate=await supabase.from("leads").update({intake_year:intakeYear,intake_month:intakeMonth}).eq("id",selectedLead.id);
+     if(intakeUpdate.error)throw intakeUpdate.error;
+    }
+   }
    const taskPayload={title:`${form.channel.includes("whatsapp")?"WhatsApp":"Call"} follow-up: ${selectedLead.name||name}`,description:[form.reason,form.notes.trim()].filter(Boolean).join(" — ")||"Follow up from Call Centre & WhatsApp.",task_type:form.channel.includes("whatsapp")?"whatsapp":"call",lead_id:selectedLead.id,assigned_to:assignedTo,due_at:followUpAt,status:"pending",priority:"medium",created_by:user.id,intake_year:intakeYear,intake_month:intakeMonth};
    let taskId=existingTaskId;
    if(taskId){
