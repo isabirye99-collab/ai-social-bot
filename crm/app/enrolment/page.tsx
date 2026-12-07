@@ -157,7 +157,7 @@ export default function StudentEnrolmentPage() {
     return { lead, registered, openTasks, nextTask, lastContact, overdue };
   }), [admitted, tasks, interactions, admissions]);
 
-  const intakeOptions = useMemo(() => [...new Set(rows.map(row => intakeKey(row.lead)))].sort(), [rows]);
+  const intakeOptions = useMemo(() => [...new Set(leads.map(intakeKey))].sort((a, b) => a === "unassigned" ? -1 : b === "unassigned" ? 1 : a.localeCompare(b)), [leads]);
   const intakeRows = useMemo(
     () => rows.filter(row => !selectedIntake || selectedIntake === "all" || intakeKey(row.lead) === selectedIntake),
     [rows, selectedIntake],
@@ -245,7 +245,6 @@ export default function StudentEnrolmentPage() {
       { label: "November 2026", year: 2026, month: 11 },
       { label: "February 2027", year: 2027, month: 2 },
       { label: "April 2027", year: 2027, month: 4 },
-      { label: "August 2027", year: 2027, month: 8 },
       { label: "November 2027", year: 2027, month: 11 },
       { label: "February 2028", year: 2028, month: 2 },
     ];
@@ -284,7 +283,6 @@ export default function StudentEnrolmentPage() {
       { label: "November 2026", year: 2026, month: 11 },
       { label: "February 2027", year: 2027, month: 2 },
       { label: "April 2027", year: 2027, month: 4 },
-      { label: "August 2027", year: 2027, month: 8 },
       { label: "November 2027", year: 2027, month: 11 },
       { label: "February 2028", year: 2028, month: 2 },
     ];
