@@ -157,7 +157,15 @@ export default function StudentEnrolmentPage() {
     return { lead, registered, openTasks, nextTask, lastContact, overdue };
   }), [admitted, tasks, interactions, admissions]);
 
-  const intakeOptions = useMemo(() => [...new Set(rows.map(r => intakeKey(r.lead)))].sort(), [rows]);
+  const intakeTotals = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const lead of leads) {
+      const key = intakeKey(lead);
+      totals.set(key, (totals.get(key) || 0) + 1);
+    }
+    return [...totals.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [leads]);
+  const intakeOptions = useMemo(() => [...new Set(leads.map(intakeKey))].sort(), [leads]);
   const intakeRows = useMemo(
     () => rows.filter(row => !selectedIntake || selectedIntake === "all" || intakeKey(row.lead) === selectedIntake),
     [rows, selectedIntake],
@@ -467,6 +475,21 @@ export default function StudentEnrolmentPage() {
         {key:"registered",label:"Registered",value:counts.registered},
       ].map(item => <button key={item.key} onClick={() => setSection(item.key)} className={`rounded-xl border bg-white p-4 text-left transition hover:border-emerald-400 ${section===item.key ? "border-emerald-600 ring-1 ring-emerald-600" : "border-slate-200"}`}><p className="text-xs font-medium text-slate-500">{item.label}</p><p className="mt-2 text-2xl font-bold text-slate-900">{loading ? "—" : item.value.toLocaleString()}</p></button>)}
     </div>
+    <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4" aria-label="All CRM lead totals by intake">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold text-slate-900">Intake totals</h2>
+        <p className="text-xs text-slate-500">All CRM leads, not only admitted students</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {intakeTotals.map(([key, total]) => {
+          const label = key === "unassigned" ? "Intake not set" : (() => { const [year, month] = key.split("-").map(Number); return `${new Date(year, month - 1, 1).toLocaleString("en", { month: "short" })} ${year}`; })();
+          return <button key={key} type="button" onClick={() => setSelectedIntake(key)} className={`rounded-lg border p-3 text-left transition hover:border-emerald-400 ${selectedIntake === key ? "border-emerald-600 bg-emerald-50" : "border-slate-200 bg-white"}`}>
+            <span className="block text-xs font-medium text-slate-500">{label}</span>
+            <span className="mt-1 block text-xl font-bold text-slate-900">{loading ? "—" : total.toLocaleString()}</span>
+          </button>;
+        })}
+      </div>
+    </section>
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
       <input aria-label="Search student enrolment" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search name, student number, phone, programme…" className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600" />
       <select aria-label="Filter by intake" value={selectedIntake || "all"} onChange={e => setSelectedIntake(e.target.value)} className="min-w-[135px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">All intakes</option>{intakeOptions.map(i => <option key={i} value={i}>{i === "unassigned" ? "Intake not set" : (() => { const [year, month] = i.split("-").map(Number); return `${new Date(year, month - 1, 1).toLocaleString("en", { month: "short" })} ${year}`; })()}</option>)}</select>
