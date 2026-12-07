@@ -131,6 +131,7 @@ export default function SchoolsPage() {
         const [year, month] = (value === "2028-8" ? "2027-8" : value).split("-");
         setTransferIntakeYear(year);
         setTransferIntakeMonth(month);
+        setToolbarIntake(year + "-" + month);
       }
     }
     void loadDefaultIntake();
@@ -366,7 +367,7 @@ export default function SchoolsPage() {
     const rows = studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(q)));
     const escape = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
     const csv = [["School name","Student name","Contact","Email","Program","Date added"], ...rows.map(s => [s.school?.school_name || schools.find(x => x.id === s.school_id)?.school_name || "",s.student_name,s.contact,s.email || "",s.program,dateLabel(s.created_at)])].map(row => row.map(escape).join(",")).join("\r\n");
-    const blob = new Blob(["\\ufeff",csv], {type:"text/csv;charset=utf-8;"});
+    const blob = new Blob(["\ufeff",csv], {type:"text/csv;charset=utf-8;"});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url; anchor.download = "ciu-student-contacts.csv"; anchor.click();
@@ -580,7 +581,7 @@ export default function SchoolsPage() {
             <button type="button" disabled={!selectedStudentIds.length} onClick={() => { setShowTransfer(true); setError(""); }} className="shrink-0 rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50">Bulk update ({selectedStudentIds.length})</button>
             <button type="button" disabled={!selectedStudentIds.length || changingIntake} onClick={() => void changeSelectedIntake()} className="shrink-0 rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50">{changingIntake ? "Changing intake…" : "Change intake"}</button>
             <button type="button" disabled={!selectedStudentIds.length} onClick={() => setSelectedStudentIds([])} className="shrink-0 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50">Clear selection</button>
-            <button type="button" onClick={() => { window.location.href = "/tasks"; }} className="shrink-0 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Open tasks</button>
+            <button type="button" onClick={() => { window.location.href = "/tasks"; }} className="shrink-0 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Open task</button>
             <select aria-label="Select secondary school" className={fieldClass() + " min-w-0 xl:max-w-56"} value={publicFormSchoolId} onChange={e => setPublicFormSchoolId(e.target.value)}><option value="">Select secondary school</option>{schools.filter(s => s.school_type.toLowerCase() === "secondary").map(s => <option key={s.id} value={s.id}>{s.school_name}</option>)}</select>
             <button type="button" onClick={() => void copyStudentFormLink()} className="shrink-0 rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm font-semibold text-emerald-800">Copy link</button>
           </div>
