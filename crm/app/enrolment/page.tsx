@@ -157,7 +157,7 @@ export default function StudentEnrolmentPage() {
     return { lead, registered, openTasks, nextTask, lastContact, overdue };
   }), [admitted, tasks, interactions, admissions]);
 
-  const intakeOptions = useMemo(() => [...new Set(leads.map(intakeKey))].sort(), [leads]);
+  const intakeOptions = useMemo(() => [...new Set(rows.map(row => intakeKey(row.lead)))].sort(), [rows]);
   const intakeRows = useMemo(
     () => rows.filter(row => !selectedIntake || selectedIntake === "all" || intakeKey(row.lead) === selectedIntake),
     [rows, selectedIntake],
