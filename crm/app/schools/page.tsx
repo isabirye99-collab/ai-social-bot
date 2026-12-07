@@ -118,6 +118,23 @@ export default function SchoolsPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    let mounted = true;
+    async function loadDefaultIntake() {
+      const { data, error: settingsError } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
+      if (settingsError || !mounted) return;
+      const preferences = data?.preferences as { defaultIntake?: string } | null;
+      const value = preferences?.defaultIntake;
+      if (typeof value === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(value)) {
+        const [year, month] = value.split("-");
+        setTransferIntakeYear(year);
+        setTransferIntakeMonth(month);
+      }
+    }
+    void loadDefaultIntake();
+    return () => { mounted = false; };
+  }, []);
+
   const visibleSchools = useMemo(() => {
     const q = search.trim().toLowerCase();
     return schools.filter((school) => {
