@@ -186,7 +186,7 @@ export default function LeadsPage() {
   const [programFilter, setProgramFilter] = useState("All");
 
   const [showAddLead, setShowAddLead] = useState(false);
-  const [defaultIntakeValue, setDefaultIntakeValue] = useState("2028-8");
+  const [defaultIntakeValue, setDefaultIntakeValue] = useState("2027-2");
   const [saving, setSaving] = useState(false);
   const [uploadingCsv, setUploadingCsv] = useState(false);
   const [csvSummary, setCsvSummary] = useState("");
@@ -232,8 +232,8 @@ export default function LeadsPage() {
     phone: "",
     email: "",
     product_service: "",
-    intake_year: "2028",
-    intake_month: "8",
+    intake_year: "2027",
+    intake_month: "2",
     status: "new",
   });
 
@@ -293,10 +293,12 @@ export default function LeadsPage() {
 
       // Intake options are centrally managed in Settings and shared across the CRM.
       const { data: crmSettings } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
-      const crmPreferences = crmSettings?.preferences as { intakes?: IntakeOption[]; defaultIntake?: string } | null;
+      const crmPreferences = crmSettings?.preferences as { intakes?: IntakeOption[]; defaultIntake?: string; defaultIntakeModules?: string[] } | null;
       const configuredIntakes = crmPreferences?.intakes;
       const configuredDefaultIntake = crmPreferences?.defaultIntake;
-      if (typeof configuredDefaultIntake === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(configuredDefaultIntake)) {
+      const configuredModules = Array.isArray(crmPreferences?.defaultIntakeModules) ? crmPreferences.defaultIntakeModules : ["leads", "walk_ins", "tasks", "contacts"];
+      const leadsUseDefault = configuredModules.includes("leads") || configuredModules.includes("walk_ins");
+      if (leadsUseDefault && typeof configuredDefaultIntake === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(configuredDefaultIntake)) {
         const [year, month] = configuredDefaultIntake.split("-");
         setDefaultIntakeValue(configuredDefaultIntake);
         setNewLead((current) => ({ ...current, intake_year: current.intake_year || year, intake_month: current.intake_month || month }));
