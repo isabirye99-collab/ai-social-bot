@@ -186,6 +186,7 @@ export default function LeadsPage() {
   const [programFilter, setProgramFilter] = useState("All");
 
   const [showAddLead, setShowAddLead] = useState(false);
+  const [defaultIntakeValue, setDefaultIntakeValue] = useState("2028-8");
   const [saving, setSaving] = useState(false);
   const [uploadingCsv, setUploadingCsv] = useState(false);
   const [csvSummary, setCsvSummary] = useState("");
@@ -231,8 +232,8 @@ export default function LeadsPage() {
     phone: "",
     email: "",
     product_service: "",
-    intake_year: "",
-    intake_month: "",
+    intake_year: "2028",
+    intake_month: "8",
     status: "new",
   });
 
@@ -297,6 +298,8 @@ export default function LeadsPage() {
       const configuredDefaultIntake = crmPreferences?.defaultIntake;
       if (typeof configuredDefaultIntake === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(configuredDefaultIntake)) {
         const [year, month] = configuredDefaultIntake.split("-");
+        setDefaultIntakeValue(configuredDefaultIntake);
+        setNewLead((current) => ({ ...current, intake_year: current.intake_year || year, intake_month: current.intake_month || month }));
         setIntakeDraftYear(year);
         setIntakeDraftMonth(month);
         setBulkIntakeYear(year);
@@ -761,8 +764,8 @@ export default function LeadsPage() {
         phone: "",
         email: "",
         product_service: "",
-        intake_year: "",
-        intake_month: "",
+        intake_year: defaultIntakeValue.split("-")[0],
+        intake_month: defaultIntakeValue.split("-")[1],
         status: "new",
       });
 
