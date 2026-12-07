@@ -505,6 +505,12 @@ const [openActionsTaskId, setOpenActionsTaskId] =
   const [walkInEmail, setWalkInEmail] = useState("");
   const [walkInProgramme, setWalkInProgramme] = useState("");
   const [walkInNotes, setWalkInNotes] = useState("");
+  const [walkInIntakeYear, setWalkInIntakeYear] = useState("2027");
+  const [walkInIntakeMonth, setWalkInIntakeMonth] = useState("2");
+  const [walkInIntakeOptions, setWalkInIntakeOptions] = useState<{ value: string; year: number; month: number; label: string }[]>([
+    { value: "2027-2", year: 2027, month: 2, label: "February 2027" },
+    { value: "2027-8", year: 2027, month: 8, label: "August 2027" },
+  ]);
 
   const [outcomeTask, setOutcomeTask] =
     useState<Task | null>(null);
@@ -539,7 +545,29 @@ useEffect(() => {
   return () => observer.disconnect();
 }, [loading, tasks.length]);
   
-const isSalesperson =
+useEffect(() => {
+    let mounted = true;
+    async function loadWalkInIntakeDefaults() {
+      const { data, error } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
+      if (error || !mounted) return;
+      const preferences = data?.preferences as { defaultIntake?: string; defaultIntakeModules?: string[]; intakes?: { value: string; year: number; month: number; label: string }[] } | null;
+      const modules = Array.isArray(preferences?.defaultIntakeModules) ? preferences.defaultIntakeModules : ["leads", "walk_ins", "tasks", "contacts"];
+      const defaultValue = modules.includes("walk_ins") ? preferences?.defaultIntake : undefined;
+      if (typeof defaultValue === "string" && /^\\d{4}-(?:[1-9]|1[0-2])$/.test(defaultValue)) {
+        const [year, month] = defaultValue.split("-");
+        setWalkInIntakeYear(year);
+        setWalkInIntakeMonth(month);
+      }
+      if (Array.isArray(preferences?.intakes) && preferences.intakes.length) {
+        const valid = preferences.intakes.filter((item) => item && /^\\d{4}-(?:[1-9]|1[0-2])$/.test(item.value) && Number.isInteger(Number(item.year)) && Number.isInteger(Number(item.month)) && Boolean(item.label));
+        if (valid.length) setWalkInIntakeOptions(valid);
+      }
+    }
+    void loadWalkInIntakeDefaults();
+    return () => { mounted = false; };
+  }, []);
+
+  const isSalesperson =
     currentRole === "salesperson";
 
   const isAdmin =
@@ -1699,10 +1727,10 @@ const isSalesperson =
           phone: walkInPhone.trim() || null,
           email: walkInEmail.trim() || null,
           product_service: walkInProgramme.trim() || null,
-          intake_year: selectedIntake === "unassigned" ? null : selectedIntake === "all" ? 2027 : Number(selectedIntake.split("-")[0]),
-          intake_month: selectedIntake === "unassigned" ? null : selectedIntake === "all" ? 2 : Number(selectedIntake.split("-")[1]),
-          original_intake_year: selectedIntake === "unassigned" ? null : selectedIntake === "all" ? 2027 : Number(selectedIntake.split("-")[0]),
-          original_intake_month: selectedIntake === "unassigned" ? null : selectedIntake === "all" ? 2 : Number(selectedIntake.split("-")[1]),
+          intake_year: Number(walkInIntakeYear),
+          intake_month: Number(walkInIntakeMonth),
+          original_intake_year: Number(walkInIntakeYear),
+          original_intake_month: Number(walkInIntakeMonth),
           location: "Walk-in",
           status: "new",
           assigned_to: linkedAssigneeId,
@@ -4646,6 +4674,12 @@ const isSalesperson =
                       <div>
                         <label style={{ display: "block", marginBottom: "5px", fontSize: "12px", fontWeight: 700, color: "#374151" }}>Email</label>
                         <input type="email" value={walkInEmail} onChange={(event) => setWalkInEmail(event.target.value)} required={walkInMode && !walkInPhone.trim()} placeholder="student@example.com" style={{ width: "100%", boxSizing: "border-box", border: "1px solid #d1d5db", borderRadius: "8px", padding: "10px", fontSize: "13px", background: "#ffffff" }} />
+                      </div>
+                      <div>
+                        <label style={{ display: "block", marginBottom: "5px", fontSize: "12px", fontWeight: 700, color: "#374151" }}>Intake *</label>
+                        <select value={walkInIntakeYear + "-" + walkInIntakeMonth} onChange={(event) => { const [year, month] = event.target.value.split("-"); setWalkInIntakeYear(year); setWalkInIntakeMonth(month); }} required style={{ width: "100%", boxSizing: "border-box", border: "1px solid #d1d5db", borderRadius: "8px", padding: "10px", fontSize: "13px", background: "#ffffff" }}>
+                          {walkInIntakeOptions.map((intake) => <option key={intake.value} value={intake.value}>{intake.label}</option>)}
+                        </select>
                       </div>
                       <div style={{ gridColumn: "1 / -1" }}>
                         <label style={{ display: "block", marginBottom: "5px", fontSize: "12px", fontWeight: 700, color: "#374151" }}>Programme of interest</label>
