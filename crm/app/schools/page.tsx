@@ -229,9 +229,51 @@ export default function SchoolsPage() {
       if (userError) throw userError;
       if (!user) throw new Error("Please sign in again before saving.");
       const payload = { school_id: studentForm.school_id, student_name: studentForm.student_name.trim(), contact: studentForm.contact.trim(), email: studentForm.email.trim() || null, program: studentForm.program.trim(), updated_at: new Date().toISOString() };
-      const result = editingStudentId ? await supabase.from("school_student_contacts").update(payload).eq("id", editingStudentId) : await supabase.from("school_student_contacts").insert({ ...payload, created_by: user.id });
-      if (result.error) throw result.error;
-      setSuccess(editingStudentId ? "Student contact updated." : "Student contact added.");
+      let savedStudentId = editingStudentId;
+      if (editingStudentId) {
+        const result = await supabase.from("school_student_contacts").update(payload).eq("id", editingStudentId);
+        if (result.error) throw result.error;
+      } else {
+        const result = await supabase.from("school_student_contacts").insert({ ...payload, created_by: user.id }).select("id").single();
+        if (result.error) throw result.error;
+        savedStudentId = result.data.id;
+      }
+
+      let leadNotice = "";
+      if (!editingStudentId && savedStudentId) {
+        const phoneKey = (value: string | null | undefined) => (value || "").replace(/[^0-9+]/g, "");
+        const normalizedPhone = phoneKey(payload.contact);
+        const normalizedEmail = (payload.email || "").trim().toLowerCase();
+        const { data: existingLeadRows, error: existingLeadError } = await supabase.from("leads").select("id,phone,email").limit(10000);
+        if (existingLeadError) throw new Error("Student was saved, but automatic CRM lead creation failed while checking duplicates: " + existingLeadError.message);
+        const duplicate = (existingLeadRows || []).some((lead: any) => phoneKey(lead.phone) === normalizedPhone || (normalizedEmail && (lead.email || "").trim().toLowerCase() === normalizedEmail));
+        if (duplicate) {
+          leadNotice = " An existing CRM lead matches this phone or email, so no duplicate lead was created.";
+        } else {
+          const salespeople = staff.filter(person => (person.role || "").toLowerCase() === "salesperson");
+          let assignedTo = user.id;
+          if (salespeople.length) {
+            const { data: assignmentRows, error: assignmentError } = await supabase.from("leads").select("assigned_to").limit(10000);
+            if (assignmentError) throw new Error("Student was saved, but automatic salesperson assignment failed: " + assignmentError.message);
+            const counts = new Map(salespeople.map(person => [person.id, 0]));
+            (assignmentRows || []).forEach((row: any) => { if (row.assigned_to && counts.has(row.assigned_to)) counts.set(row.assigned_to, (counts.get(row.assigned_to) || 0) + 1); });
+            assignedTo = [...salespeople].sort((a, b) => (counts.get(a.id) || 0) - (counts.get(b.id) || 0) || (a.full_name || "").localeCompare(b.full_name || ""))[0].id;
+          }
+          const school = schools.find(item => item.id === payload.school_id);
+          const { error: leadInsertError } = await supabase.from("leads").insert({
+            name: payload.student_name, phone: payload.contact, email: payload.email,
+            product_service: payload.program, school_id: payload.school_id,
+            status: "new", score: 0, follow_up_status: "Pending", amount_paid: 0,
+            assigned_to: assignedTo, intake_year: Number(transferIntakeYear || "2027"),
+            intake_month: Number(transferIntakeMonth || "8"),
+            notes: "Automatically created from School Database. School: " + (school?.school_name || "School Database") + ". Student contact ID: " + savedStudentId,
+          });
+          if (leadInsertError) throw new Error("Student was saved, but automatic CRM lead creation failed: " + leadInsertError.message);
+          const assignedName = staff.find(person => person.id === assignedTo)?.full_name || (assignedTo === user.id ? "your account" : "assigned salesperson");
+          leadNotice = " CRM lead created for " + (assignedName || "assigned salesperson") + " under " + new Date(Number(transferIntakeYear || "2027"), Number(transferIntakeMonth || "8") - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) + ".";
+        }
+      }
+      setSuccess((editingStudentId ? "Student contact updated." : "Student contact added.") + leadNotice);
       setShowStudentForm(false); setEditingStudentId(null); setStudentForm(EMPTY_STUDENT_FORM); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to save student contact."); }
     finally { setSaving(false); }
@@ -480,7 +522,7 @@ export default function SchoolsPage() {
       {activeView === "students" && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-bold text-slate-900">Student contact list</h2><p className="mt-1 text-xs text-slate-500">Add contacts manually, import a CSV, or share a phone-friendly registration link with students.</p></div><div className="flex flex-wrap gap-2"><label className="inline-flex cursor-pointer items-center rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">{importingCsv ? "Importing CSV…" : "Upload CSV"}<input type="file" accept=".csv,text/csv" className="sr-only" disabled={importingCsv} onChange={e => { void importStudentCsv(e.target.files?.[0]); e.currentTarget.value = ""; }} /></label><button onClick={() => { setEditingStudentId(null); setStudentForm(EMPTY_STUDENT_FORM); setShowStudentForm(v => !v); }} className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white">+ Add student contact</button></div></div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-emerald-50/40 px-4 py-3">
-          <div><p className="text-sm font-semibold text-slate-800">Follow-up actions</p><p className="text-xs text-slate-600">Select students, then highlight and send them to the CRM, Leads or Tasks. Default intake: August 2028.</p></div>
+          <div><p className="text-sm font-semibold text-slate-800">Follow-up actions</p><p className="text-xs text-slate-600">New students are automatically added to Leads, assigned to the salesperson with the lightest lead load, and given the default intake. Current default: August 2027.</p></div>
           <div className="flex items-center gap-2"><span className="text-xs font-semibold text-slate-600">{selectedStudentIds.length} selected</span><button type="button" disabled={!selectedStudentIds.length} onClick={() => { setShowTransfer(true); setError(""); }} className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50">★ Highlight & transfer</button></div>
         </div>
         <div className="grid grid-cols-1 gap-2 border-b border-slate-100 bg-emerald-50/50 p-4 sm:grid-cols-[1fr_auto] sm:items-center"><div><p className="text-sm font-semibold text-slate-800">Field registration link</p><p className="mt-1 text-xs text-slate-600">Choose a secondary school, then copy a link students can open on their phones. They do not need a CRM account.</p></div><div className="flex gap-2"><select aria-label="School for student registration link" className={fieldClass()} value={publicFormSchoolId} onChange={e => setPublicFormSchoolId(e.target.value)}><option value="">Select secondary school</option>{schools.filter(s => s.school_type.toLowerCase() === "secondary").map(s => <option key={s.id} value={s.id}>{s.school_name}</option>)}</select><button type="button" onClick={() => void copyStudentFormLink()} className="shrink-0 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-800">Copy link</button></div></div><div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">CSV columns: School name, Student name, Contact, Email (optional), Program. School names must match existing records.</div>
@@ -529,7 +571,7 @@ export default function SchoolsPage() {
           <div className="mt-5 space-y-3"><p className="text-sm font-semibold text-slate-800">Send selected contacts to</p>
             {([{key:"crm",label:"General CRM contacts",desc:"Make the student available in the main contacts database."},{key:"leads",label:"Leads",desc:"Create a recruitment lead for programme follow-up."},{key:"tasks",label:"Tasks / follow-up",desc:"Create an assigned call, WhatsApp or email task."}] as const).map(target => <label key={target.key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 hover:bg-slate-50"><input type="checkbox" checked={transferTargets[target.key]} onChange={e => setTransferTargets(current => ({...current,[target.key]:e.target.checked}))} className="mt-1" /><span><span className="block text-sm font-semibold text-slate-800">{target.label}</span><span className="mt-0.5 block text-xs text-slate-500">{target.desc}</span></span></label>)}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="text-sm font-semibold text-slate-700">Intake<select className={fieldClass()+" mt-1"} value={transferIntakeYear+"-"+transferIntakeMonth} onChange={e => {const [year,month]=e.target.value.split("-");setTransferIntakeYear(year);setTransferIntakeMonth(month);}}><option value="2028-8">August 2028 (recommended)</option><option value="2028-2">February 2028</option><option value="2028-11">November 2028</option><option value="2029-2">February 2029</option><option value="2029-8">August 2029</option></select></label>
+              <label className="text-sm font-semibold text-slate-700">Intake<select className={fieldClass()+" mt-1"} value={transferIntakeYear+"-"+transferIntakeMonth} onChange={e => {const [year,month]=e.target.value.split("-");setTransferIntakeYear(year);setTransferIntakeMonth(month);}}><option value="2027-8">August 2027 (default)</option><option value="2027-2">February 2027</option><option value="2027-4">April 2027</option><option value="2027-11">November 2027</option><option value="2028-2">February 2028</option><option value="2028-8">August 2028</option><option value="2028-11">November 2028</option><option value="2029-2">February 2029</option><option value="2029-8">August 2029</option></select></label>
               <label className="text-sm font-semibold text-slate-700">Assign follow-up to<select className={fieldClass()+" mt-1"} value={transferAssignedTo} onChange={e => setTransferAssignedTo(e.target.value)}><option value="">My account</option>{staff.map(person => <option key={person.id} value={person.id}>{person.full_name || "Unnamed staff"}</option>)}</select></label>
               {transferTargets.tasks && <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Follow-up method<select className={fieldClass()+" mt-1"} value={transferTaskType} onChange={e => setTransferTaskType(e.target.value)}><option value="call">Phone call</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="meeting">Meeting</option><option value="other">Other follow-up</option></select></label>}
             </div>
