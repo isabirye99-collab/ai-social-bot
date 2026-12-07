@@ -553,13 +553,13 @@ useEffect(() => {
       const preferences = data?.preferences as { defaultIntake?: string; defaultIntakeModules?: string[]; intakes?: { value: string; year: number; month: number; label: string }[] } | null;
       const modules = Array.isArray(preferences?.defaultIntakeModules) ? preferences.defaultIntakeModules : ["leads", "walk_ins", "tasks", "contacts"];
       const defaultValue = (modules.includes("walk_ins") || modules.includes("tasks")) ? preferences?.defaultIntake : undefined;
-      if (typeof defaultValue === "string" && /^\\d{4}-(?:[1-9]|1[0-2])$/.test(defaultValue)) {
+      if (typeof defaultValue === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(defaultValue)) {
         const [year, month] = defaultValue.split("-");
         setWalkInIntakeYear(year);
         setWalkInIntakeMonth(month);
       }
       if (Array.isArray(preferences?.intakes) && preferences.intakes.length) {
-        const valid = preferences.intakes.filter((item) => item && /^\\d{4}-(?:[1-9]|1[0-2])$/.test(item.value) && Number.isInteger(Number(item.year)) && Number.isInteger(Number(item.month)) && Boolean(item.label));
+        const valid = preferences.intakes.filter((item) => item && /^\d{4}-(?:[1-9]|1[0-2])$/.test(item.value) && Number.isInteger(Number(item.year)) && Number.isInteger(Number(item.month)) && Boolean(item.label));
         if (valid.length) setWalkInIntakeOptions(valid);
       }
     }
@@ -2018,7 +2018,7 @@ useEffect(() => {
       const selectedNumber = window.prompt(`Enter the staff number to assign ${selected.length} task(s) to, or leave blank to unassign.\\n${choiceText}`);
       if (selectedNumber === null) return;
       const normalized = selectedNumber.trim();
-      if (normalized && !/^\\d+$/.test(normalized)) { setError("Enter one of the numbered staff options."); return; }
+      if (normalized && !/^\d+$/.test(normalized)) { setError("Enter one of the numbered staff options."); return; }
       const chosenProfile = normalized ? choices[Number(normalized) - 1] : null;
       if (normalized && !chosenProfile) { setError("Choose a valid staff number from the list."); return; }
       patch = { assigned_to: chosenProfile?.id || null };
