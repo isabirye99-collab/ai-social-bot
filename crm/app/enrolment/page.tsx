@@ -286,11 +286,7 @@ export default function StudentEnrolmentPage() {
     const intakeOptions = [
       { label: "Keep each student's current intake", year: undefined as number | null | undefined, month: undefined as number | null | undefined },
       { label: "Needs intake assignment", year: null as number | null, month: null as number | null },
-      { label: "November 2026", year: 2026, month: 11 },
-      { label: "February 2027", year: 2027, month: 2 },
-      { label: "April 2027", year: 2027, month: 4 },
-      { label: "November 2027", year: 2027, month: 11 },
-      { label: "February 2028", year: 2028, month: 2 },
+      ...configuredIntakes.map((intake) => ({ label: intake.label, year: intake.year, month: intake.month })),
     ];
     const intakeChoice = window.prompt("Choose intake for the same selected students:\n" + intakeOptions.map((value, index) => (index + 1) + ". " + value.label).join("\n"));
     if (intakeChoice === null) return;
