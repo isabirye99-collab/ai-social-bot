@@ -90,7 +90,7 @@ export default function StudentSourcesPage() {
   }
   async function approve(item: Commission) {
     if (item.status !== "verified") { setError("Verify the referral and fee basis before approval."); return; }
-    if (item.source_response?.verification_status !== "verified" || item.source_response?.match_status !== "matched" || !item.admission_id) {
+    if ((Array.isArray(item.source_response) ? item.source_response[0] : item.source_response)?.verification_status !== "verified" || (Array.isArray(item.source_response) ? item.source_response[0] : item.source_response)?.match_status !== "matched" || !item.admission_id) {
       setError("The student response must be verified and matched to an admitted student before commission approval.");
       return;
     }
