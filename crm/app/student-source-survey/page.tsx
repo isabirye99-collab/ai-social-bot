@@ -6,7 +6,8 @@ const sourceOptions = ["Friend or family", "CIU alumnus/alumna", "Current studen
 const referrerTypes = ["Alumni", "Individuals", "Other referral partners", "Staff", "Current students", "Education agents", "Schools or organisations"];
 
 export default function StudentSourceSurveyPage() {
-  type SurveyForm = { ciu_number: string; student_name: string; student_phone: string; student_email: string; programme: string; intake_year: string; intake_month: string; first_source: string; influential_factor: string; referrer_category: string; referrer_name: string; referrer_contact: string; other_source: string; privacy_consent: boolean; website: string };\n  const [form, setForm] = useState<SurveyForm>({ ciu_number: "", student_name: "", student_phone: "", student_email: "", programme: "", intake_year: "", intake_month: "", first_source: "", influential_factor: "", referrer_category: "", referrer_name: "", referrer_contact: "", other_source: "", privacy_consent: false, website: "" });
+  type SurveyForm = { ciu_number: string; student_name: string; student_phone: string; student_email: string; programme: string; intake_year: string; intake_month: string; first_source: string; influential_factor: string; referrer_category: string; referrer_name: string; referrer_contact: string; other_source: string; privacy_consent: boolean; website: string };
+  const [form, setForm] = useState<SurveyForm>({ ciu_number: "", student_name: "", student_phone: "", student_email: "", programme: "", intake_year: "", intake_month: "", first_source: "", influential_factor: "", referrer_category: "", referrer_name: "", referrer_contact: "", other_source: "", privacy_consent: false, website: "" });
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
