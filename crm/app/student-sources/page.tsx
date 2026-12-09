@@ -39,7 +39,7 @@ export default function StudentSourcesPage() {
     setLoading(true); setError("");
     const [a,b] = await Promise.all([
       supabase.from("student_source_responses").select("id,admission_id,ciu_number,student_name,student_phone,student_email,programme,intake_year,intake_month,first_source,influential_factor,referrer_category,referrer_name,referrer_contact,match_status,verification_status,submitted_at").order("submitted_at",{ascending:false}).limit(3000),
-      supabase.from("referral_commissions").select("id,source_response_id,admission_id,referrer_category,referrer_name,referrer_contact,programme,intake_year,intake_month,first_semester_tuition_fee,commission_rate,commission_amount,status,payment_reference,decision_notes,created_at").order("created_at",{ascending:false}).limit(3000)
+      supabase.from("referral_commissions").select("id,source_response_id,admission_id,referrer_category,referrer_name,referrer_contact,programme,intake_year,intake_month,first_semester_tuition_fee,commission_rate,commission_amount,status,payment_reference,decision_notes,created_at,source_response:student_source_responses(verification_status,match_status)").order("created_at",{ascending:false}).limit(3000)
     ]);
     if (a.error || b.error) setError((a.error || b.error)?.message || "Unable to load student source data. Apply the new database migration before using this module.");
     else { setResponses((a.data || []) as SourceResponse[]); setCommissions((b.data || []) as Commission[]); }
