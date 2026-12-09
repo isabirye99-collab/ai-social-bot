@@ -24,6 +24,8 @@ const card: React.CSSProperties = { background: "#fff", border: "1px solid #e4eb
 const field: React.CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", marginTop: 6, height: 40, padding: "0 10px", border: "1px solid #dce5df", borderRadius: 8, background: "#fff", color: "#173d34" };
 const primary: React.CSSProperties = { border: 0, borderRadius: 8, padding: "9px 13px", background: "#106053", color: "#fff", fontWeight: 750, cursor: "pointer" };
 const secondary: React.CSSProperties = { border: "1px solid #d9e4dd", borderRadius: 8, padding: "8px 11px", background: "#fff", color: "#106053", fontWeight: 700, cursor: "pointer" };
+const dateKey = (value: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Kampala", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+const monthKey = (value: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Kampala", year: "numeric", month: "2-digit" }).format(new Date(value));
 
 export default function AlumniReferralsPage() {
   const supabase = createClient();
@@ -32,6 +34,8 @@ export default function AlumniReferralsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [showRegister, setShowRegister] = useState(false);
+  const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState({ alumni_id: "", referred_student_name: "", referred_student_phone: "", referred_student_email: "", program: "", intake: "", notes: "" });
@@ -83,16 +87,16 @@ export default function AlumniReferralsPage() {
   const enrolled = items.filter(x => x.enrollment_status === "enrolled").length;
   const pending = items.filter(x => ["referred", "contacted", "applied", "admitted"].includes(x.enrollment_status)).length;
   const incentives = items.filter(x => x.incentive_status === "pending").length;
+  const today = dateKey(new Date());
+  const thisMonth = monthKey(new Date());
+  const referralsToday = items.filter(x => dateKey(x.created_at) === today).length;
+  const referralsThisMonth = items.filter(x => monthKey(x.created_at) === thisMonth).length;
+  const visibleItems = items.filter(x => !search.trim() || [x.referred_student_name, x.referred_student_phone, x.referred_student_email, x.program, x.intake, x.alumni?.full_name, x.alumni?.alumni_id].some(v => (v || "").toLowerCase().includes(search.trim().toLowerCase())));
 
-  return <main style={{ padding: "28px clamp(16px,3vw,34px) 48px", color: "#173d34" }}>
+  return <main style={{ maxWidth: 1600, margin: "0 auto", padding: "24px clamp(16px,3vw,34px) 48px", color: "#173d34" }}>
     <Link href="/alumni" style={{ color: "#106053", fontSize: 12, fontWeight: 750, textDecoration: "none" }}>← Alumni directory</Link>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap", margin: "14px 0 20px" }}>
-      <div><div style={{ color: "#106053", fontSize: 11, fontWeight: 800, letterSpacing: 1.4 }}>ALUMNI AMBASSADORS</div><h1 style={{ margin: "6px 0", fontSize: 28, fontWeight: 850 }}>Alumni Referrals</h1><p style={{ margin: 0, color: "#718078", fontSize: 13 }}>Track graduate referrals, admissions progress and recruitment incentives.</p></div>
-      <button style={primary} onClick={() => setShowForm(v => !v)}>+ Record referral</button>
-    </div>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12, marginBottom: 16 }}>
-      {[["Total referrals", referred], ["Enrolled", enrolled], ["In progress", pending], ["Incentives pending", incentives]].map(([label, value]) => <div key={String(label)} style={card}><div style={{ fontSize: 12, color: "#718078", fontWeight: 700 }}>{label}</div><div style={{ fontSize: 28, fontWeight: 850, marginTop: 6 }}>{value}</div></div>)}
-    </div>
+    <div style={{ border: "1px solid #d8eee1", borderRadius: 18, padding: "22px clamp(18px,3vw,30px)", background: "linear-gradient(110deg,#ecf8f0 0%,#ffffff 54%,#f4fbe9 100%)", margin: "14px 0 20px" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}><div><div style={{ color: "#106053", fontSize: 11, fontWeight: 800, letterSpacing: 1.6 }}>ALUMNI AMBASSADORS</div><h1 style={{ margin: "7px 0", fontSize: 30, lineHeight: 1.2, fontWeight: 900, letterSpacing: "-.6px", color: "#123b30" }}>Alumni Referrals</h1><p style={{ margin: 0, color: "#62766c", fontSize: 13, lineHeight: 1.7 }}>Track graduate referrals, admissions progress and recruitment incentives.</p></div><div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}><button style={secondary} onClick={() => setShowRegister(v => !v)}>{showRegister ? "Hide register" : "View all referrals"}</button><button style={primary} onClick={() => setShowForm(v => !v)}>{showForm ? "Hide form" : "+ Record referral"}</button></div></div><div style={{ marginTop: 16, display: "inline-flex", flexDirection: "column", gap: 3, border: "1px solid #dcece1", borderRadius: 10, padding: "9px 12px", background: "rgba(255,255,255,.8)" }}><span style={{ fontSize: 10, fontWeight: 700, color: "#718078", textTransform: "uppercase", letterSpacing: 1 }}>Reporting period</span><strong style={{ fontSize: 12, color: "#173d34" }}>{new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Kampala", month: "long", year: "numeric" }).format(new Date())}</strong></div></div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(165px,1fr))", gap: 12, marginBottom: 16 }}>{[["Total referrals", referred, "All recorded referrals", "#f7faf8", "#e1e9e4"], ["Today", referralsToday, "Referrals recorded today", "#eff9f1", "#cce9d5"], ["This month", referralsThisMonth, "Referrals this month", "#f4fbe9", "#deedbc"], ["Enrolled", enrolled, "Successfully enrolled", "#ffffff", "#e1e9e4"], ["In progress", pending, "Not yet fully converted", "#ffffff", "#e1e9e4"], ["Incentives pending", incentives, "Awaiting incentive action", "#ffffff", "#e1e9e4"]].map(([label, value, subtitle, background, borderColor]) => <div key={String(label)} style={{ ...card, background: String(background), borderColor: String(borderColor), borderRadius: 16, padding: 17, boxShadow: "0 5px 18px rgba(20,54,39,.045)" }}><div style={{ fontSize: 12, color: "#5f7469", fontWeight: 750 }}>{label}</div><div style={{ fontSize: 30, lineHeight: 1.2, fontWeight: 900, marginTop: 9, letterSpacing: "-.5px", color: "#123b30" }}>{value}</div><div style={{ fontSize: 11, color: "#78887f", marginTop: 7 }}>{subtitle}</div></div>)}</div>
     {notice && <div style={{ ...card, marginBottom: 12, color: "#17643f", background: "#eff9f1" }}>{notice}</div>}
     {error && <div role="alert" style={{ ...card, marginBottom: 12, color: "#a32828", borderColor: "#f2cccc" }}>{error}</div>}
     {showForm && <form onSubmit={save} style={{ ...card, marginBottom: 14 }}>
@@ -108,11 +112,11 @@ export default function AlumniReferralsPage() {
       </div>
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}><button disabled={saving || alumni.length === 0} style={primary}>{saving ? "Saving…" : "Save referral"}</button></div>
     </form>}
-    <section style={card}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}><div><h2 style={{ margin: 0, fontSize: 17, fontWeight: 850 }}>Referral register</h2><p style={{ margin: "4px 0 0", color: "#819087", fontSize: 12 }}>Update admission progress and incentive status as the referral moves forward.</p></div><button style={secondary} onClick={() => void load()}>Refresh</button></div>
-      <div style={{ overflowX: "auto" }}><table style={{ width: "100%", minWidth: 980, borderCollapse: "collapse", fontSize: 12 }}>
+    <section style={{ ...card, borderRadius: 16, padding: 20, boxShadow: "0 5px 20px rgba(20,54,39,.045)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}><div><h2 style={{ margin: 0, fontSize: 18, fontWeight: 900 }}>Referral register</h2><p style={{ margin: "5px 0 0", color: "#819087", fontSize: 12 }}>{items.length} referrals recorded · Update admission progress and incentive status.</p></div>{showRegister && <button style={secondary} onClick={() => void load()}>Refresh</button>}</div>
+      {showRegister && <><input aria-label="Search referrals" placeholder="Search student, alumni, phone, programme or intake…" value={search} onChange={e => setSearch(e.target.value)} style={{ ...field, margin: "12px 0 16px", maxWidth: 620, height: 42 }} /><div style={{ overflowX: "auto" }}><table style={{ width: "100%", minWidth: 980, borderCollapse: "collapse", fontSize: 12 }}>
         <thead><tr style={{ background: "#f4f8f5", textAlign: "left", color: "#61736a" }}>{["Prospective student", "Referred by", "Programme / intake", "Contact", "Admission progress", "Incentive"].map(x => <th key={x} style={{ padding: 11 }}>{x}</th>)}</tr></thead>
-        <tbody>{loading ? <tr><td colSpan={6} style={{ padding: 24, textAlign: "center" }}>Loading referrals…</td></tr> : items.length === 0 ? <tr><td colSpan={6} style={{ padding: 24, textAlign: "center", color: "#819087" }}>No alumni referrals have been recorded yet.</td></tr> : items.map(item => <tr key={item.id} style={{ borderTop: "1px solid #edf1ee" }}>
+        <tbody>{loading ? <tr><td colSpan={6} style={{ padding: 24, textAlign: "center" }}>Loading referrals…</td></tr> : visibleItems.length === 0 ? <tr><td colSpan={6} style={{ padding: 24, textAlign: "center", color: "#819087" }}>{items.length === 0 ? "No alumni referrals have been recorded yet." : "No referrals match your search."}</td></tr> : visibleItems.map(item => <tr key={item.id} style={{ borderTop: "1px solid #edf1ee" }}>
           <td style={{ padding: 11, fontWeight: 800 }}>{item.referred_student_name}<div style={{ color: "#819087", fontWeight: 400, marginTop: 3 }}>{new Date(item.created_at).toLocaleDateString()}</div></td>
           <td style={{ padding: 11 }}>{item.alumni?.full_name || "Alumni"}<div style={{ color: "#819087" }}>{item.alumni?.alumni_id || ""}</div></td>
           <td style={{ padding: 11 }}>{item.program || "—"}<div style={{ color: "#819087" }}>{item.intake || ""}</div></td>
@@ -120,7 +124,8 @@ export default function AlumniReferralsPage() {
           <td style={{ padding: 11 }}><select aria-label="Admission progress" value={item.enrollment_status} onChange={e => void update(item, "enrollment_status", e.target.value)} style={field}>{["referred","contacted","applied","admitted","enrolled","not_converted"].map(x => <option key={x} value={x}>{x.replaceAll("_", " ")}</option>)}</select></td>
           <td style={{ padding: 11 }}><select aria-label="Incentive status" value={item.incentive_status || "not_eligible"} onChange={e => void update(item, "incentive_status", e.target.value)} style={field}>{["not_eligible","pending","approved","paid","waived"].map(x => <option key={x} value={x}>{x.replaceAll("_", " ")}</option>)}</select></td>
         </tr>)}</tbody>
-      </table></div>
+      </table></div></>}
+      {!showRegister && <div style={{ border: "1px dashed #d8e6dc", borderRadius: 12, padding: "22px 16px", textAlign: "center", color: "#718078", background: "#fbfdfb", fontSize: 13 }}>The referral register is hidden. Select <strong style={{ color: "#106053" }}>View all referrals</strong> to browse and update recorded referrals.</div>}
     </section>
   </main>;
 }
