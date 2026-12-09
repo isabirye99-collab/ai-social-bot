@@ -217,7 +217,7 @@ export default function ReferralListUploadPage() {
         const explicitSource=valueFor(data,/first source|source channel|marketing source|lead source|how did you hear|source of/i);
         const month=row.intake_month;
         const identityPhone=normKey(phone), identityEmail=normKey(email), identityName=normKey(studentName);
-        if(!studentName || !month || !row.intake_year || ![2,4,8,11].includes(month) || (!identityPhone&&!identityEmail)) {
+        if(!studentName || !month || !row.intake_year || ![2,4,8,11].includes(month)) {
           await supabase.from("student_source_import_rows").update({publish_status:"skipped"}).eq("id",row.id);
           skipped++; continue;
         }
@@ -264,7 +264,7 @@ export default function ReferralListUploadPage() {
     setBusy(true); setError("");
     try {
       const XLSX=await ensureXlsx();
-      const exportRows=filteredRows.map(r=>({Intake:r.intake_label,Source_Sheet:r.sheet_name,Source_Row:r.source_row_number,...r.raw_data,Review_Issues:r.row_issues.join("; "),Possible_Duplicate:r.duplicate_key&&rows.filter(x=>x.duplicate_key===r.duplicate_key).length>1?"Review duplicate":"",}));
+      const exportRows=filteredRows.map(r=>({Intake:r.intake_label,Source_Sheet:r.sheet_name,Source_Row:r.source_row_number,...r.raw_data,Review_Issues:r.row_issues.join("; "),Possible_Duplicate:r.duplicate_key&&rows.filter(x=>x.duplicate_key===r.duplicate_key).length>1?"Review duplicate":"",Publish_Status:r.publish_status,Published_Response_ID:r.published_response_id||"",}));
       const wb=XLSX.utils.book_new();
       if(exportRows.length) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(exportRows),"Reviewed Source Data");
       const summary=[...intakeOptions.map(([key,label])=>({Intake:label,Records:rows.filter(r=>key==="unassigned"?(!r.intake_year||!r.intake_month):key===`${r.intake_year}-${r.intake_month}`).length}))];
