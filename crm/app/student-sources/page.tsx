@@ -27,6 +27,7 @@ export default function StudentSourcesPage() {
   const supabase = createClient();
   const [responses, setResponses] = useState<SourceResponse[]>([]);
   const [commissions, setCommissions] = useState<Commission[]>([]);
+  const [importIntakes, setImportIntakes] = useState<Array<{intake_year:number; intake_month:number}>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -39,12 +40,14 @@ export default function StudentSourcesPage() {
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    const [a,b] = await Promise.all([
+    const [a,b,c] = await Promise.all([
       supabase.from("student_source_responses").select("id,admission_id,ciu_number,student_name,student_phone,student_email,programme,intake_year,intake_month,first_source,influential_factor,referrer_category,referrer_name,referrer_contact,match_status,verification_status,submitted_at").order("submitted_at",{ascending:false}).limit(3000),
-      supabase.from("referral_commissions").select("id,source_response_id,admission_id,referrer_category,referrer_name,referrer_contact,programme,intake_year,intake_month,first_semester_tuition_fee,commission_rate,commission_amount,status,payment_reference,decision_notes,created_at,source_response:student_source_responses(verification_status,match_status)").order("created_at",{ascending:false}).limit(3000)
+      supabase.from("referral_commissions").select("id,source_response_id,admission_id,referrer_category,referrer_name,referrer_contact,programme,intake_year,intake_month,first_semester_tuition_fee,commission_rate,commission_amount,status,payment_reference,decision_notes,created_at,source_response:student_source_responses(verification_status,match_status)").order("created_at",{ascending:false}).limit(3000),
+      supabase.from("student_source_import_rows").select("intake_year,intake_month").not("intake_year","is",null).not("intake_month","is",null).limit(10000)
     ]);
     if (a.error || b.error) setError((a.error || b.error)?.message || "Unable to load student source data. Apply the new database migration before using this module.");
     else { setResponses((a.data || []) as SourceResponse[]); setCommissions((b.data || []) as Commission[]); }
+    if (!c.error) setImportIntakes((c.data || []).filter((x): x is {intake_year:number;intake_month:number} => typeof x.intake_year === "number" && typeof x.intake_month === "number"));
     setLoading(false);
   }, [supabase]);
   useEffect(() => { void load(); }, [load]);
@@ -124,7 +127,7 @@ export default function StudentSourcesPage() {
 
   return <main className="mx-auto max-w-[1500px] space-y-5 p-4 pb-24 sm:p-7">
     <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-800">Recruitment intelligence</p><h1 className="mt-1 text-2xl font-extrabold text-slate-900">Student Sources &amp; Referrals</h1><p className="mt-1 max-w-3xl text-sm text-slate-600">Understand where students come from, verify referrals and control the 5% first-semester tuition commission process.</p></div><div className="flex flex-wrap gap-2"><button className={button} onClick={()=>void load()}>Refresh</button><a className={button} href="/student-sources/upload">Upload list for Finance</a><button className={primary} onClick={()=>{void navigator.clipboard.writeText(publicLink);setNotice("Public survey link copied.");}}>Copy public survey link</button></div></header>
-    <section className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4"><div><label className="mb-1 block text-xs font-bold text-slate-600">Intake</label><select className={field} value={intake} onChange={e=>setIntake(e.target.value)}><option value="all">All intakes</option>{Array.from(new Set([...responses,...commissions].filter(x=>x.intake_year&&x.intake_month).map(x=>`${x.intake_year}-${x.intake_month}`))).sort().map(v=><option key={v} value={v}>{intakeLabel(Number(v.split("-")[0]),Number(v.split("-")[1]))}</option>)}</select></div><div className="min-w-[220px] flex-1"><label className="mb-1 block text-xs font-bold text-slate-600">Search students, sources or referrers</label><input className={field+" w-full"} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Name, CIU number, programme..." /></div><button className={button} onClick={downloadCsv}>Export CSV</button><span className="text-xs text-slate-500">Public link: <a className="font-semibold text-emerald-800 underline" href={publicLink} target="_blank" rel="noreferrer">{publicLink}</a></span></section>
+    <section className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4"><div><label className="mb-1 block text-xs font-bold text-slate-600">Intake</label><select className={field} value={intake} onChange={e=>setIntake(e.target.value)}><option value="all">All intakes</option>{Array.from(new Set([...responses,...commissions,...importIntakes].filter(x=>x.intake_year&&x.intake_month).map(x=>`${x.intake_year}-${x.intake_month}`))).sort((a,b)=>{const [ay,am]=a.split("-").map(Number);const [by,bm]=b.split("-").map(Number);return ay-by||am-bm;}).map(v=><option key={v} value={v}>{intakeLabel(Number(v.split("-")[0]),Number(v.split("-")[1]))}</option>)}</select></div><div className="min-w-[220px] flex-1"><label className="mb-1 block text-xs font-bold text-slate-600">Search students, sources or referrers</label><input className={field+" w-full"} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Name, CIU number, programme..." /></div><button className={button} onClick={downloadCsv}>Export CSV</button><span className="text-xs text-slate-500">Public link: <a className="font-semibold text-emerald-800 underline" href={publicLink} target="_blank" rel="noreferrer">{publicLink}</a></span></section>
     {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}{notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</div>}
     <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">{(["overview","responses","commissions"] as const).map(t=><button key={t} onClick={()=>setTab(t)} className={tab===t?primary:button}>{t==="overview"?"Marketing overview":t==="responses"?"Student responses":"Commission register"}</button>)}</nav>
     {loading ? <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Loading student source data…</div> : tab==="overview" ? <>
