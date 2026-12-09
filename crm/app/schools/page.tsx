@@ -101,7 +101,6 @@ export default function SchoolsPage() {
   const [transferIntakeYear, setTransferIntakeYear] = useState("2027");
   const [transferIntakeMonth, setTransferIntakeMonth] = useState("8");
   const [transferTaskType, setTransferTaskType] = useState("call");
-  const [transferAssignedTo, setTransferAssignedTo] = useState("");
   const [transferring, setTransferring] = useState(false);
   const [toolbarIntake, setToolbarIntake] = useState("2027-8");
   const [intakeOptions, setIntakeOptions] = useState<IntakeOption[]>(FALLBACK_INTAKES);
@@ -145,12 +144,6 @@ export default function SchoolsPage() {
     const emails = new Set(matchingLeads.map(lead => normalizeMatch(lead.email)).filter(Boolean));
     return studentContacts.filter(contact => (normalizeMatch(contact.contact) && phones.has(normalizeMatch(contact.contact))) || (normalizeMatch(contact.email) && emails.has(normalizeMatch(contact.email))));
   }, [studentContacts, leadIntakeMatches, viewIntake]);
-
-  useEffect(() => {
-    if (!transferAssignedTo && staff.some(person => person.role === "salesperson")) {
-      setTransferAssignedTo(staff.find(person => person.role === "salesperson")!.id);
-    }
-  }, [staff, transferAssignedTo]);
 
   useEffect(() => {
     let mounted = true;
@@ -483,6 +476,8 @@ export default function SchoolsPage() {
       if (userError) throw userError;
       if (!user) throw new Error("Please sign in again before transferring contacts.");
       const schoolName = (contact: StudentContact) => contact.school?.school_name || schools.find(s => s.id === contact.school_id)?.school_name || "School Database";
+      const salespeople = staff.filter(person => person.role === "salesperson");
+      if (!salespeople.length) throw new Error("No active staff are marked as Salesperson. Update staff roles before transferring contacts.");
       const phoneKey = (value: string | null | undefined) => (value || "").replace(/[^0-9+]/g, "");
       let crmCreated = 0, leadsCreated = 0, tasksCreated = 0, skipped = 0;
       const loadAll = async (table: "contacts" | "leads") => {
@@ -500,7 +495,8 @@ export default function SchoolsPage() {
       };
       const existingContacts: any[] = (transferTargets.crm || transferTargets.tasks) ? await loadAll("contacts") : [];
       const existingLeads: any[] = transferTargets.leads ? await loadAll("leads") : [];
-      for (const student of selected) {
+      for (const [studentIndex, student] of selected.entries()) {
+        const assignedTo = salespeople[studentIndex % salespeople.length].id;
         const phone = student.contact.trim();
         const email = (student.email || "").trim().toLowerCase();
         let contactId = existingContacts.find((item: any) => phoneKey(item.phone) === phoneKey(phone) || (email && (item.email || "").toLowerCase() === email))?.id as string | undefined;
@@ -512,7 +508,7 @@ export default function SchoolsPage() {
             phone, email: email || null,
             source: "School Database — " + schoolName(student),
             notes: "Programme interest: " + student.program + ". Originating student contact ID: " + student.id,
-            assigned_to: transferAssignedTo || user.id,
+            assigned_to: assignedTo,
           }).select("id").single();
           if (createContactError) throw createContactError;
           contactId = createdContact.id; existingContacts.push({ id: contactId, phone, email }); crmCreated++;
@@ -526,7 +522,7 @@ export default function SchoolsPage() {
             const { data: createdLead, error: createLeadError } = await supabase.from("leads").insert({
               name: student.student_name, phone, email: email || null, product_service: student.program,
               school_id: student.school_id, contact_id: contactId || null, status: "new", score: 0,
-              follow_up_status: "Pending", amount_paid: 0, assigned_to: transferAssignedTo || user.id,
+              follow_up_status: "Pending", amount_paid: 0, assigned_to: assignedTo,
               intake_year: Number(transferIntakeYear), intake_month: Number(transferIntakeMonth),
               notes: "Transferred from School Database (" + schoolName(student) + "). Student contact ID: " + student.id,
             }).select("id").single();
@@ -540,7 +536,7 @@ export default function SchoolsPage() {
             title: (transferTaskType === "call" ? "Call " : transferTaskType === "whatsapp" ? "WhatsApp " : transferTaskType === "email" ? "Email " : transferTaskType === "meeting" ? "Meet " : "Follow up with ") + student.student_name,
             description: "School outreach follow-up. School: " + schoolName(student) + ". Programme interest: " + student.program + ". Phone: " + phone + (email ? ". Email: " + email : ""),
             task_type: transferTaskType, lead_id: leadId, contact_id: contactId || null,
-            assigned_to: transferAssignedTo || user.id, due_at: due.toISOString(), status: "pending",
+            assigned_to: assignedTo, due_at: due.toISOString(), status: "pending",
             priority: "medium", created_by: user.id, intake_year: Number(transferIntakeYear), intake_month: Number(transferIntakeMonth),
           });
           if (taskError) throw taskError;
@@ -653,7 +649,7 @@ export default function SchoolsPage() {
           <div className="flex items-end gap-2"><button disabled={saving} className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{saving ? "Saving…" : editingStudentId ? "Save changes" : "Save student"}</button><button type="button" onClick={() => {setShowStudentForm(false); setEditingStudentId(null);}} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm">Cancel</button></div>
         </form>}
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs text-slate-500">{studentContacts.length} student contacts</p><input aria-label="Search student contacts" placeholder="Search student, school, contact, program…" className={fieldClass() + " sm:min-w-80"} value={studentSearch} onChange={e => setStudentSearch(e.target.value)} /></div>
-        {(() => { const q = studentSearch.trim().toLowerCase(); const rows = studentContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(q))); return rows.length ? <div className="overflow-x-auto"><table className="min-w-[850px] w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3"><input type="checkbox" aria-label="Select all student contacts" checked={visibleIntakeContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))).length > 0 && visibleIntakeContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))).every(s => selectedStudentIds.includes(s.id))} onChange={e => { const visible = visibleIntakeContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))); setSelectedStudentIds(current => e.target.checked ? Array.from(new Set([...current, ...visible.map(s => s.id)])) : current.filter(id => !visible.some(s => s.id === id))); }} /></th><th className="px-4 py-3">School name</th><th className="px-4 py-3">Student name</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Program</th><th className="px-4 py-3">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map(student => <tr key={student.id} className={selectedStudentIds.includes(student.id) ? "bg-amber-50 hover:bg-amber-50" : "hover:bg-slate-50/70"}><td className="px-4 py-3"><input type="checkbox" aria-label={"Select " + student.student_name} checked={selectedStudentIds.includes(student.id)} onChange={() => toggleStudentSelection(student.id)} /></td><td className="px-4 py-3 font-medium">{student.school?.school_name || schools.find(s => s.id === student.school_id)?.school_name || "—"}</td><td className="px-4 py-3">{student.student_name}</td><td className="px-4 py-3">{student.contact}</td><td className="px-4 py-3">{student.email || "—"}</td><td className="px-4 py-3">{student.program}</td><td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => editStudentContact(student)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">Edit</button><button onClick={() => void deleteStudentContact(student)} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-red-600">Delete</button></div></td></tr>)}</tbody></table></div> : <div className="p-8 text-center text-sm text-slate-500">No student contacts found. Add a contact to get started.</div>; })()}
+        {(() => { const q = studentSearch.trim().toLowerCase(); const rows = visibleIntakeContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(q))); return rows.length ? <div className="overflow-x-auto"><table className="min-w-[850px] w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3"><input type="checkbox" aria-label="Select all student contacts" checked={visibleIntakeContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))).length > 0 && visibleIntakeContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))).every(s => selectedStudentIds.includes(s.id))} onChange={e => { const visible = visibleIntakeContacts.filter(s => [s.student_name,s.contact,s.email,s.program,s.school?.school_name].some(v => (v || "").toLowerCase().includes(studentSearch.trim().toLowerCase()))); setSelectedStudentIds(current => e.target.checked ? Array.from(new Set([...current, ...visible.map(s => s.id)])) : current.filter(id => !visible.some(s => s.id === id))); }} /></th><th className="px-4 py-3">School name</th><th className="px-4 py-3">Student name</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">Email</th><th className="px-4 py-3">Program</th><th className="px-4 py-3">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{rows.map(student => <tr key={student.id} className={selectedStudentIds.includes(student.id) ? "bg-amber-50 hover:bg-amber-50" : "hover:bg-slate-50/70"}><td className="px-4 py-3"><input type="checkbox" aria-label={"Select " + student.student_name} checked={selectedStudentIds.includes(student.id)} onChange={() => toggleStudentSelection(student.id)} /></td><td className="px-4 py-3 font-medium">{student.school?.school_name || schools.find(s => s.id === student.school_id)?.school_name || "—"}</td><td className="px-4 py-3">{student.student_name}</td><td className="px-4 py-3">{student.contact}</td><td className="px-4 py-3">{student.email || "—"}</td><td className="px-4 py-3">{student.program}</td><td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => editStudentContact(student)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">Edit</button><button onClick={() => void deleteStudentContact(student)} className="rounded-lg px-2 py-1.5 text-xs font-semibold text-red-600">Delete</button></div></td></tr>)}</tbody></table></div> : <div className="p-8 text-center text-sm text-slate-500">No student contacts found. Add a contact to get started.</div>; })()}
       </section>}
 
       {activeView === "schools" && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -697,7 +693,7 @@ export default function SchoolsPage() {
             {([{key:"crm",label:"General CRM contacts",desc:"Make the student available in the main contacts database."},{key:"leads",label:"Leads",desc:"Create a recruitment lead for programme follow-up."},{key:"tasks",label:"Tasks / follow-up",desc:"Create an assigned call, WhatsApp or email task."}] as const).map(target => <label key={target.key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 hover:bg-slate-50"><input type="checkbox" checked={transferTargets[target.key]} onChange={e => setTransferTargets(current => ({...current,[target.key]:e.target.checked}))} className="mt-1" /><span><span className="block text-sm font-semibold text-slate-800">{target.label}</span><span className="mt-0.5 block text-xs text-slate-500">{target.desc}</span></span></label>)}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="text-sm font-semibold text-slate-700">Intake<select className={fieldClass()+" mt-1"} value={transferIntakeYear+"-"+transferIntakeMonth} onChange={e => {const [year,month]=e.target.value.split("-");setTransferIntakeYear(year);setTransferIntakeMonth(month);setToolbarIntake(e.target.value);}}>{intakeOptions.map(item => <option key={item.value} value={item.value}>{item.label}{item.value === "2027-8" ? " (default)" : ""}</option>)}</select></label>
-              <label className="text-sm font-semibold text-slate-700">Assign follow-up to<select className={fieldClass()+" mt-1"} value={transferAssignedTo} onChange={e => setTransferAssignedTo(e.target.value)}>{staff.filter(person => person.role === "salesperson").map(person => <option key={person.id} value={person.id}>{person.full_name || "Unnamed salesperson"}</option>)}</select></label>
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 text-sm text-slate-700 sm:col-span-2"><p className="font-semibold text-emerald-900">Automatic salesperson assignment</p><p className="mt-1 text-xs text-slate-600">Selected students and their follow-up tasks will be distributed evenly across active salespeople. Existing records are retained and duplicates are skipped.</p></div>
               {transferTargets.tasks && <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Follow-up method<select className={fieldClass()+" mt-1"} value={transferTaskType} onChange={e => setTransferTaskType(e.target.value)}><option value="call">Phone call</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="meeting">Meeting</option><option value="other">Other follow-up</option></select></label>}
             </div>
           </div>
