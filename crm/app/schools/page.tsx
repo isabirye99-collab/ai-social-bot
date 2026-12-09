@@ -641,8 +641,6 @@ export default function SchoolsPage() {
             <button type="button" disabled={!selectedStudentIds.length} onClick={() => { setShowTransfer(true); setError(""); }} className="shrink-0 rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50">Bulk update ({selectedStudentIds.length})</button>
             <button type="button" disabled={!selectedStudentIds.length || changingIntake} onClick={() => void changeSelectedIntake()} className="shrink-0 rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50">{changingIntake ? "Changing intake…" : "Change intake"}</button>
             <button type="button" disabled={!selectedStudentIds.length} onClick={() => setSelectedStudentIds([])} className="shrink-0 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50">Clear selection</button>
-            <select aria-label="Select secondary school" className={fieldClass() + " min-w-0 xl:max-w-56"} value={publicFormSchoolId} onChange={e => setPublicFormSchoolId(e.target.value)}><option value="">Select secondary school</option>{schools.filter(s => s.school_type.toLowerCase() === "secondary").map(s => <option key={s.id} value={s.id}>{s.school_name}</option>)}</select>
-            <button type="button" onClick={() => void copyStudentFormLink()} className="shrink-0 rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm font-semibold text-emerald-800">Copy link</button>
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-500">{visibleIntakeContacts.length} contacts in selected view</p><p className="text-xs text-slate-500">Intake filter shows only contacts matched to CRM leads in that intake. Transfer intake is selected separately.</p></div>
         </div>
@@ -659,6 +657,13 @@ export default function SchoolsPage() {
       </section>}
 
       {activeView === "schools" && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div><h2 className="font-bold text-slate-900">Student registration link</h2><p className="mt-1 text-xs text-slate-500">Choose a secondary school and copy its student registration link.</p></div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <select aria-label="Select secondary school" className={fieldClass() + " min-w-0 sm:min-w-56"} value={publicFormSchoolId} onChange={e => setPublicFormSchoolId(e.target.value)}><option value="">Select secondary school</option>{schools.filter(s => s.school_type.toLowerCase() === "secondary").map(s => <option key={s.id} value={s.id}>{s.school_name}</option>)}</select>
+            <button type="button" onClick={() => void copyStudentFormLink()} className="shrink-0 rounded-xl border border-emerald-200 bg-white px-3 py-2.5 text-sm font-semibold text-emerald-800">Copy link</button>
+          </div>
+        </div>
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div><h2 className="font-bold text-slate-900">Schools and outreach contacts</h2><p className="mt-1 text-xs text-slate-500">{visibleSchools.length} of {schools.length} records</p></div>
           <div className="flex flex-col gap-2 sm:flex-row">
