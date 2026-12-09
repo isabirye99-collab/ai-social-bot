@@ -36,6 +36,7 @@ export default function AlumniReferralsPage() {
   const [showForm, setShowForm] = useState(false);
   const [showRegister, setShowRegister] = useState(false);
   const [search, setSearch] = useState("");
+  const [intakeFilter, setIntakeFilter] = useState("all");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState({ alumni_id: "", referred_student_name: "", referred_student_phone: "", referred_student_email: "", program: "", intake: "", notes: "" });
@@ -83,20 +84,23 @@ export default function AlumniReferralsPage() {
     else { setNotice("Referral updated."); await load(); }
   }
 
-  const referred = items.length;
-  const enrolled = items.filter(x => x.enrollment_status === "enrolled").length;
-  const pending = items.filter(x => ["referred", "contacted", "applied", "admitted"].includes(x.enrollment_status)).length;
-  const incentives = items.filter(x => x.incentive_status === "pending").length;
+  const intakeOptions = Array.from(new Set(items.map(x => (x.intake || "").trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b));
+  const scopedItems = items.filter(x => intakeFilter === "all" || (x.intake || "").trim() === intakeFilter);
+  const referred = scopedItems.length;
+  const enrolled = scopedItems.filter(x => x.enrollment_status === "enrolled").length;
+  const pending = scopedItems.filter(x => ["referred", "contacted", "applied", "admitted"].includes(x.enrollment_status)).length;
+  const incentives = scopedItems.filter(x => x.incentive_status === "pending").length;
   const today = dateKey(new Date());
   const thisMonth = monthKey(new Date());
-  const referralsToday = items.filter(x => dateKey(x.created_at) === today).length;
-  const referralsThisMonth = items.filter(x => monthKey(x.created_at) === thisMonth).length;
-  const visibleItems = items.filter(x => !search.trim() || [x.referred_student_name, x.referred_student_phone, x.referred_student_email, x.program, x.intake, x.alumni?.full_name, x.alumni?.alumni_id].some(v => (v || "").toLowerCase().includes(search.trim().toLowerCase())));
+  const referralsToday = scopedItems.filter(x => dateKey(x.created_at) === today).length;
+  const referralsThisMonth = scopedItems.filter(x => monthKey(x.created_at) === thisMonth).length;
+  const visibleItems = scopedItems.filter(x => !search.trim() || [x.referred_student_name, x.referred_student_phone, x.referred_student_email, x.program, x.intake, x.alumni?.full_name, x.alumni?.alumni_id].some(v => (v || "").toLowerCase().includes(search.trim().toLowerCase())));
 
   return <main style={{ maxWidth: 1600, margin: "0 auto", padding: "24px clamp(16px,3vw,34px) 48px", color: "#173d34" }}>
     <Link href="/alumni" style={{ color: "#106053", fontSize: 12, fontWeight: 750, textDecoration: "none" }}>← Alumni directory</Link>
     <div style={{ border: "1px solid #d8eee1", borderRadius: 18, padding: "22px clamp(18px,3vw,30px)", background: "linear-gradient(110deg,#ecf8f0 0%,#ffffff 54%,#f4fbe9 100%)", margin: "14px 0 20px" }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}><div><div style={{ color: "#106053", fontSize: 11, fontWeight: 800, letterSpacing: 1.6 }}>ALUMNI AMBASSADORS</div><h1 style={{ margin: "7px 0", fontSize: 30, lineHeight: 1.2, fontWeight: 900, letterSpacing: "-.6px", color: "#123b30" }}>Alumni Referrals</h1><p style={{ margin: 0, color: "#62766c", fontSize: 13, lineHeight: 1.7 }}>Track graduate referrals, admissions progress and recruitment incentives.</p></div><div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}><button style={secondary} onClick={() => setShowRegister(v => !v)}>{showRegister ? "Hide register" : "View all referrals"}</button><button style={primary} onClick={() => setShowForm(v => !v)}>{showForm ? "Hide form" : "+ Record referral"}</button></div></div><div style={{ marginTop: 16, display: "inline-flex", flexDirection: "column", gap: 3, border: "1px solid #dcece1", borderRadius: 10, padding: "9px 12px", background: "rgba(255,255,255,.8)" }}><span style={{ fontSize: 10, fontWeight: 700, color: "#718078", textTransform: "uppercase", letterSpacing: 1 }}>Reporting period</span><strong style={{ fontSize: 12, color: "#173d34" }}>{new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Kampala", month: "long", year: "numeric" }).format(new Date())}</strong></div></div>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(165px,1fr))", gap: 12, marginBottom: 16 }}>{[["Total referrals", referred, "All recorded referrals", "#f7faf8", "#e1e9e4"], ["Today", referralsToday, "Referrals recorded today", "#eff9f1", "#cce9d5"], ["This month", referralsThisMonth, "Referrals this month", "#f4fbe9", "#deedbc"], ["Enrolled", enrolled, "Successfully enrolled", "#ffffff", "#e1e9e4"], ["In progress", pending, "Not yet fully converted", "#ffffff", "#e1e9e4"], ["Incentives pending", incentives, "Awaiting incentive action", "#ffffff", "#e1e9e4"]].map(([label, value, subtitle, background, borderColor]) => <div key={String(label)} style={{ ...card, background: String(background), borderColor: String(borderColor), borderRadius: 16, padding: 17, boxShadow: "0 5px 18px rgba(20,54,39,.045)" }}><div style={{ fontSize: 12, color: "#5f7469", fontWeight: 750 }}>{label}</div><div style={{ fontSize: 30, lineHeight: 1.2, fontWeight: 900, marginTop: 9, letterSpacing: "-.5px", color: "#123b30" }}>{value}</div><div style={{ fontSize: 11, color: "#78887f", marginTop: 7 }}>{subtitle}</div></div>)}</div>
+    <section style={{ ...card, display: "flex", alignItems: "end", gap: 12, flexWrap: "wrap", marginBottom: 14 }}><div style={{ minWidth: 230 }}><label htmlFor="referral-intake-filter" style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#61736a" }}>Filter by intake</label><select id="referral-intake-filter" value={intakeFilter} onChange={e => setIntakeFilter(e.target.value)} style={{ ...field, minWidth: 230 }}><option value="all">All intakes</option>{intakeOptions.map(value => <option key={value} value={value}>{value}</option>)}</select></div><div style={{ fontSize: 12, color: "#718078", paddingBottom: 10 }}>Summary cards and the register follow the selected intake.</div></section>
     {notice && <div style={{ ...card, marginBottom: 12, color: "#17643f", background: "#eff9f1" }}>{notice}</div>}
     {error && <div role="alert" style={{ ...card, marginBottom: 12, color: "#a32828", borderColor: "#f2cccc" }}>{error}</div>}
     {showForm && <form onSubmit={save} style={{ ...card, marginBottom: 14 }}>
