@@ -1,0 +1,118 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+type SourceResponse = {
+  id: string; admission_id: string | null; ciu_number: string | null; student_name: string; student_phone: string | null;
+  student_email: string | null; programme: string | null; intake_year: number | null; intake_month: number | null;
+  first_source: string; influential_factor: string | null; referrer_category: string | null; referrer_name: string | null;
+  referrer_contact: string | null; match_status: string; verification_status: string; submitted_at: string;
+};
+type Commission = {
+  id: string; source_response_id: string; admission_id: string | null; referrer_category: string; referrer_name: string;
+  referrer_contact: string | null; programme: string | null; intake_year: number | null; intake_month: number | null;
+  first_semester_tuition_fee: number; commission_rate: number; commission_amount: number; status: string;
+  payment_reference: string | null; decision_notes: string | null; created_at: string;
+};
+const sources = ["Friend or family","CIU alumnus/alumna","Current student","Staff member","School or education agent","Social media","CIU website or online search","Radio or television","Education fair or school visit","Employer or colleague","Other"];
+const intakeLabel = (year: number | null, month: number | null) => year && month ? new Date(year, month - 1, 1).toLocaleDateString("en-GB", { month:"long", year:"numeric" }) : "Unassigned";
+const field = "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800";
+const button = "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-50";
+const primary = "rounded-lg bg-emerald-800 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50";
+
+export default function StudentSourcesPage() {
+  const supabase = createClient();
+  const [responses, setResponses] = useState<SourceResponse[]>([]);
+  const [commissions, setCommissions] = useState<Commission[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [tab, setTab] = useState<"overview"|"responses"|"commissions">("overview");
+  const [intake, setIntake] = useState("all");
+  const [query, setQuery] = useState("");
+  const [feeDrafts, setFeeDrafts] = useState<Record<string,string>>({});
+  const [noteDrafts, setNoteDrafts] = useState<Record<string,string>>({});
+  const [busy, setBusy] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    const [a,b] = await Promise.all([
+      supabase.from("student_source_responses").select("id,admission_id,ciu_number,student_name,student_phone,student_email,programme,intake_year,intake_month,first_source,influential_factor,referrer_category,referrer_name,referrer_contact,match_status,verification_status,submitted_at").order("submitted_at",{ascending:false}).limit(3000),
+      supabase.from("referral_commissions").select("id,source_response_id,admission_id,referrer_category,referrer_name,referrer_contact,programme,intake_year,intake_month,first_semester_tuition_fee,commission_rate,commission_amount,status,payment_reference,decision_notes,created_at").order("created_at",{ascending:false}).limit(3000)
+    ]);
+    if (a.error || b.error) setError((a.error || b.error)?.message || "Unable to load student source data. Apply the new database migration before using this module.");
+    else { setResponses((a.data || []) as SourceResponse[]); setCommissions((b.data || []) as Commission[]); }
+    setLoading(false);
+  }, [supabase]);
+  useEffect(() => { void load(); }, [load]);
+
+  const filteredResponses = useMemo(() => responses.filter(x => (intake === "all" || intake === `${x.intake_year || ""}-${x.intake_month || ""}`) && [x.student_name,x.ciu_number,x.referrer_name,x.first_source,x.programme].some(v => (v || "").toLowerCase().includes(query.toLowerCase()))), [responses,intake,query]);
+  const filteredCommissions = useMemo(() => commissions.filter(x => (intake === "all" || intake === `${x.intake_year || ""}-${x.intake_month || ""}`) && [x.referrer_name,x.programme,x.status,x.referrer_category].some(v => (v || "").toLowerCase().includes(query.toLowerCase()))), [commissions,intake,query]);
+  const sourceCounts = useMemo(() => sources.map(source => ({source,count:filteredResponses.filter(r=>r.first_source===source).length})).filter(x=>x.count).sort((a,b)=>b.count-a.count),[filteredResponses]);
+  const pending = filteredCommissions.filter(x=>["pending_verification","verified","pending_approval"].includes(x.status)).length;
+  const approved = filteredCommissions.filter(x=>["approved","payable"].includes(x.status)).reduce((s,x)=>s+Number(x.commission_amount||0),0);
+  const paid = filteredCommissions.filter(x=>x.status==="paid").reduce((s,x)=>s+Number(x.commission_amount||0),0);
+  const publicLink = typeof window !== "undefined" ? `${window.location.origin}/student-source-survey` : "/student-source-survey";
+
+  async function verifyResponse(item: SourceResponse) {
+    setBusy(item.id); setError(""); setNotice("");
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error: e } = await supabase.from("student_source_responses").update({verification_status:"verified",reviewed_by:user?.id || null,reviewed_at:new Date().toISOString(),review_notes:"Verified by authorised CRM reviewer."}).eq("id",item.id);
+    if (e) setError(e.message); else { setNotice("Student source response verified."); await load(); }
+    setBusy("");
+  }
+  async function rejectResponse(item: SourceResponse) {
+    setBusy(item.id); setError(""); setNotice("");
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error: e } = await supabase.from("student_source_responses").update({verification_status:"rejected",reviewed_by:user?.id || null,reviewed_at:new Date().toISOString(),review_notes:"Rejected by authorised CRM reviewer."}).eq("id",item.id);
+    if (e) setError(e.message); else { setNotice("Response marked rejected; the original submission has been retained."); await load(); }
+    setBusy("");
+  }
+  async function saveFee(item: Commission) {
+    const fee = Number(feeDrafts[item.id] ?? item.first_semester_tuition_fee);
+    if (!Number.isFinite(fee) || fee < 0) { setError("Enter a valid non-negative first-semester tuition fee."); return; }
+    setBusy(item.id); setError(""); setNotice("");
+    const amount = Math.round(fee * 0.05 * 100) / 100;
+    const { error: e } = await supabase.from("referral_commissions").update({first_semester_tuition_fee:fee,commission_rate:5,commission_amount:amount,status:item.status==="pending_verification" ? "verified" : item.status}).eq("id",item.id);
+    if (e) setError(e.message); else { setNotice("Tuition base and 5% commission calculation saved."); await load(); }
+    setBusy("");
+  }
+  async function approve(item: Commission) {
+    if (item.status !== "verified" && item.status !== "pending_approval") { setError("Verify the referral and fee basis before approval."); return; }
+    if (Number(item.first_semester_tuition_fee) <= 0) { setError("Enter the verified first-semester tuition fee before approval."); return; }
+    setBusy(item.id); setError(""); setNotice("");
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error: e } = await supabase.from("referral_commissions").update({status:"approved",approved_by:user?.id || null,approved_at:new Date().toISOString(),commission_rate:5,commission_amount:Math.round(Number(item.first_semester_tuition_fee)*0.05*100)/100,decision_notes:noteDrafts[item.id] || item.decision_notes || null}).eq("id",item.id);
+    if (e) setError(e.message); else { setNotice("Commission approved and recorded in the audit fields."); await load(); }
+    setBusy("");
+  }
+  async function markPaid(item: Commission) {
+    const reference = (noteDrafts[item.id] || "").trim();
+    if (!reference) { setError("Enter the payment reference in the notes field before marking paid."); return; }
+    setBusy(item.id); setError(""); setNotice("");
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error: e } = await supabase.from("referral_commissions").update({status:"paid",paid_by:user?.id || null,paid_at:new Date().toISOString(),payment_reference:reference,decision_notes:item.decision_notes || null}).eq("id",item.id);
+    if (e) setError(e.message); else { setNotice("Payment recorded."); await load(); }
+    setBusy("");
+  }
+  function downloadCsv() {
+    const rows = tab === "commissions" ? filteredCommissions.map(x=>[x.referrer_name,x.referrer_category,x.programme,intakeLabel(x.intake_year,x.intake_month),x.first_semester_tuition_fee,x.commission_rate,x.commission_amount,x.status,x.payment_reference]) : filteredResponses.map(x=>[x.ciu_number,x.student_name,x.student_phone,x.student_email,x.programme,intakeLabel(x.intake_year,x.intake_month),x.first_source,x.influential_factor,x.referrer_category,x.referrer_name,x.match_status,x.verification_status]);
+    const csv = rows.map(row=>row.map(v=>`"${String(v ?? "").replaceAll('"','""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"})); const a=document.createElement("a"); a.href=url; a.download=tab==="commissions"?"ciu-referral-commissions.csv":"ciu-student-sources.csv"; a.click(); URL.revokeObjectURL(url);
+  }
+
+  return <main className="mx-auto max-w-[1500px] space-y-5 p-4 pb-24 sm:p-7">
+    <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-emerald-800">Recruitment intelligence</p><h1 className="mt-1 text-2xl font-extrabold text-slate-900">Student Sources &amp; Referrals</h1><p className="mt-1 max-w-3xl text-sm text-slate-600">Understand where students come from, verify referrals and control the 5% first-semester tuition commission process.</p></div><div className="flex flex-wrap gap-2"><button className={button} onClick={()=>void load()}>Refresh</button><button className={primary} onClick={()=>{void navigator.clipboard.writeText(publicLink);setNotice("Public survey link copied.");}}>Copy public survey link</button></div></header>
+    <section className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4"><div><label className="mb-1 block text-xs font-bold text-slate-600">Intake</label><select className={field} value={intake} onChange={e=>setIntake(e.target.value)}><option value="all">All intakes</option>{Array.from(new Set([...responses,...commissions].filter(x=>x.intake_year&&x.intake_month).map(x=>`${x.intake_year}-${x.intake_month}`))).sort().map(v=><option key={v} value={v}>{intakeLabel(Number(v.split("-")[0]),Number(v.split("-")[1]))}</option>)}</select></div><div className="min-w-[220px] flex-1"><label className="mb-1 block text-xs font-bold text-slate-600">Search students, sources or referrers</label><input className={field+" w-full"} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Name, CIU number, programme..." /></div><button className={button} onClick={downloadCsv}>Export CSV</button><span className="text-xs text-slate-500">Public link: <a className="font-semibold text-emerald-800 underline" href={publicLink} target="_blank" rel="noreferrer">{publicLink}</a></span></section>
+    {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}{notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</div>}
+    <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">{(["overview","responses","commissions"] as const).map(t=><button key={t} onClick={()=>setTab(t)} className={tab===t?primary:button}>{t==="overview"?"Marketing overview":t==="responses"?"Student responses":"Commission register"}</button>)}</nav>
+    {loading ? <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Loading student source data…</div> : tab==="overview" ? <>
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:"Survey responses",value:filteredResponses.length},{label:"Referral claims",value:filteredCommissions.length},{label:"Awaiting verification",value:pending},{label:"Approved / payable",value:new Intl.NumberFormat("en-UG",{style:"currency",currency:"UGX",maximumFractionDigits:0}).format(approved)}].map(x=><div key={x.label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold text-slate-500">{x.label}</p><p className="mt-2 text-2xl font-extrabold text-slate-900">{x.value}</p></div>)}</section>
+      <section className="grid gap-4 xl:grid-cols-2"><div className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold text-slate-900">First source reported</h2><p className="mb-4 mt-1 text-xs text-slate-500">Counts are based on submitted surveys and the selected intake.</p>{sourceCounts.length===0?<p className="py-6 text-sm text-slate-500">No source responses for this selection yet.</p>:sourceCounts.map(x=><div key={x.source} className="mb-3"><div className="mb-1 flex justify-between gap-3 text-sm"><span>{x.source}</span><strong>{x.count}</strong></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-700" style={{width:`${Math.max(2,x.count/Math.max(...sourceCounts.map(y=>y.count))*100)}%`}} /></div></div>)}</div>
+      <div className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold text-slate-900">Commission summary</h2><p className="mb-4 mt-1 text-xs text-slate-500">Amounts are not payable until the referral and tuition basis are verified and approved.</p><div className="space-y-3 text-sm"><div className="flex justify-between border-b border-slate-100 pb-3"><span>Pending review</span><strong>{filteredCommissions.filter(x=>["pending_verification","verified","pending_approval"].includes(x.status)).length}</strong></div><div className="flex justify-between border-b border-slate-100 pb-3"><span>Approved / payable</span><strong>{new Intl.NumberFormat("en-UG",{style:"currency",currency:"UGX",maximumFractionDigits:0}).format(approved)}</strong></div><div className="flex justify-between border-b border-slate-100 pb-3"><span>Paid and recorded</span><strong>{new Intl.NumberFormat("en-UG",{style:"currency",currency:"UGX",maximumFractionDigits:0}).format(paid)}</strong></div><div className="rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600">Commission formula: verified first-semester tuition fee × 5%. The system does not infer the first-semester amount from the total tuition field.</div></div></div></section>
+      <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold text-slate-900">Latest student source responses</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm"><thead><tr className="border-b bg-slate-50 text-xs text-slate-500">{["Student","Programme / intake","First source","Referrer","Verification"].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{filteredResponses.slice(0,10).map(x=><tr key={x.id} className="border-b border-slate-100"><td className="p-3 font-semibold">{x.student_name}<div className="text-xs font-normal text-slate-500">{x.ciu_number || "No CIU number"}</div></td><td className="p-3">{x.programme || "—"}<div className="text-xs text-slate-500">{intakeLabel(x.intake_year,x.intake_month)}</div></td><td className="p-3">{x.first_source}</td><td className="p-3">{x.referrer_name || "—"}</td><td className="p-3">{x.verification_status.replaceAll("_"," ")}</td></tr>)}</tbody></table></div><button className={button+" mt-3"} onClick={()=>setTab("responses")}>Review all responses</button></section>
+    </> : tab==="responses" ? <section className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="border-b p-4"><h2 className="font-bold">Student source response register</h2><p className="mt-1 text-xs text-slate-500">Matched records are linked to admissions only after CIU number and contact details match. Unmatched claims remain available for review.</p></div><div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr>{["Student / CIU number","Programme / intake","First source","Referrer","Record match","Verification","Actions"].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{filteredResponses.map(x=><tr key={x.id} className="border-t border-slate-100"><td className="p-3 font-semibold">{x.student_name}<div className="font-normal text-slate-500">{x.ciu_number || "—"}</div><div className="font-normal text-slate-500">{x.student_phone || ""}</div></td><td className="p-3">{x.programme || "—"}<div className="text-slate-500">{intakeLabel(x.intake_year,x.intake_month)}</div></td><td className="p-3">{x.first_source}<div className="text-slate-500">{x.influential_factor || ""}</div></td><td className="p-3">{x.referrer_name || "—"}<div className="text-slate-500">{x.referrer_category || ""}</div></td><td className="p-3">{x.match_status.replaceAll("_"," ")}</td><td className="p-3">{x.verification_status}</td><td className="p-3"><div className="flex gap-2">{x.verification_status==="pending"&&<><button disabled={busy===x.id} className={primary} onClick={()=>void verifyResponse(x)}>Verify</button><button disabled={busy===x.id} className={button} onClick={()=>void rejectResponse(x)}>Reject</button></>}</div></td></tr>)}{filteredResponses.length===0&&<tr><td colSpan={7} className="p-8 text-center text-slate-500">No responses found.</td></tr>}</tbody></table></div></section> : <section className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="border-b p-4"><h2 className="font-bold">5% referral commission register</h2><p className="mt-1 text-xs text-slate-500">Enter the verified first-semester tuition fee, save the calculation, then approve. Finance/admin/manager permissions are enforced by the database.</p></div><div className="overflow-x-auto"><table className="w-full min-w-[1250px] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr>{["Referrer / category","Student programme / intake","First semester tuition (UGX)","Commission 5% (UGX)","Status","Payment reference / notes","Actions"].map(x=><th key={x} className="p-3">{x}</th>)}</tr></thead><tbody>{filteredCommissions.map(x=><tr key={x.id} className="border-t border-slate-100"><td className="p-3 font-semibold">{x.referrer_name}<div className="font-normal text-slate-500">{x.referrer_category}</div><div className="font-normal text-slate-500">{x.referrer_contact || ""}</div></td><td className="p-3">{x.programme || "—"}<div className="text-slate-500">{intakeLabel(x.intake_year,x.intake_month)}</div></td><td className="p-3"><input className={field+" w-36"} type="number" min="0" step="1000" value={feeDrafts[x.id] ?? String(x.first_semester_tuition_fee)} onChange={e=>setFeeDrafts(old=>({...old,[x.id]:e.target.value}))} /></td><td className="p-3 font-bold">{new Intl.NumberFormat("en-UG",{maximumFractionDigits:0}).format(Number(feeDrafts[x.id] ?? x.first_semester_tuition_fee)*.05)}</td><td className="p-3"><span className="rounded-full bg-slate-100 px-2 py-1">{x.status.replaceAll("_"," ")}</span></td><td className="p-3"><input className={field+" w-48"} placeholder="Approval note / payment ref" value={noteDrafts[x.id] ?? x.decision_notes ?? x.payment_reference ?? ""} onChange={e=>setNoteDrafts(old=>({...old,[x.id]:e.target.value}))} /></td><td className="p-3"><div className="flex flex-wrap gap-2"><button className={button} disabled={busy===x.id} onClick={()=>void saveFee(x)}>Save fee</button>{["verified","pending_approval"].includes(x.status)&&<button className={primary} disabled={busy===x.id} onClick={()=>void approve(x)}>Approve</button>}{x.status==="approved"&&<button className={primary} disabled={busy===x.id} onClick={()=>void markPaid(x)}>Record paid</button>}</div></td></tr>)}{filteredCommissions.length===0&&<tr><td colSpan={7} className="p-8 text-center text-slate-500">No referral commission claims found.</td></tr>}</tbody></table></div></section>}
+    <p className="text-xs leading-5 text-slate-500">The public survey is a single reusable link. Submission does not guarantee commission. CIU must verify the referral, confirm the first-semester tuition base and approve the commission before payment. All rejected submissions remain in the register for audit.</p>
+  </main>;
+}
