@@ -13,7 +13,7 @@ type Commission = {
   id: string; source_response_id: string; admission_id: string | null; referrer_category: string; referrer_name: string;
   referrer_contact: string | null; programme: string | null; intake_year: number | null; intake_month: number | null;
   first_semester_tuition_fee: number; commission_rate: number; commission_amount: number; status: string;
-  payment_reference: string | null; decision_notes: string | null; created_at: string; source_response?: { verification_status: string; match_status: string } | null;
+  payment_reference: string | null; decision_notes: string | null; created_at: string; source_response?: { verification_status: string; match_status: string } | { verification_status: string; match_status: string }[] | null;
 };
 const sources = ["Friend or family","CIU alumnus/alumna","Current student","Staff member","School or education agent","Social media","CIU website or online search","Radio or television","Education fair or school visit","Employer or colleague","Other"];
 const intakeLabel = (year: number | null, month: number | null) => year && month ? new Date(year, month - 1, 1).toLocaleDateString("en-GB", { month:"long", year:"numeric" }) : "Unassigned";
@@ -79,7 +79,7 @@ export default function StudentSourcesPage() {
     setBusy("");
   }
   async function verifyCommission(item: Commission) {
-    if (item.source_response?.verification_status !== "verified" || item.source_response?.match_status !== "matched" || !item.admission_id) {
+    if ((Array.isArray(item.source_response) ? item.source_response[0] : item.source_response)?.verification_status !== "verified" || (Array.isArray(item.source_response) ? item.source_response[0] : item.source_response)?.match_status !== "matched" || !item.admission_id) {
       setError("Verify the student source response and match it to an admitted student before verifying commission eligibility.");
       return;
     }
