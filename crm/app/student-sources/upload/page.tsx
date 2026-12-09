@@ -148,7 +148,7 @@ export default function ReferralListUploadPage() {
           if(!intake.year || !intake.month) issues.push("Intake could not be identified");
           const key=intake.year&&intake.month ? `${intake.year}-${intake.month}` : "unassigned";
           counts[key]=(counts[key]||0)+1;
-          staged.push({sheet_name:sheetName,source_row_number:i+2,intake_year:intake.year,intake_month:intake.month,intake_label:intake.label,raw_data:data,row_issues:issues,duplicate_key:identity});
+          staged.push({sheet_name:sheetName,source_row_number:i+2,intake_year:intake.year,intake_month:intake.month,intake_label:intake.label,raw_data:data,row_issues:issues,duplicate_key:identity,publish_status:"pending",published_response_id:null,published_at:null});
         }
       }
       if(!staged.length) throw new Error("No data rows were found in the workbook. Check that each sheet has a header row and data.");
