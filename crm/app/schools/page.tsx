@@ -41,6 +41,15 @@ type SchoolForm = {
 };
 
 type Staff = { id: string; full_name: string | null; role: string | null };
+type IntakeOption = { value: string; year: number; month: number; label: string };
+const FALLBACK_INTAKES: IntakeOption[] = [
+  { value: "2027-2", year: 2027, month: 2, label: "February 2027" },
+  { value: "2027-4", year: 2027, month: 4, label: "April 2027" },
+  { value: "2027-8", year: 2027, month: 8, label: "August 2027" },
+  { value: "2027-11", year: 2027, month: 11, label: "November 2027" },
+  { value: "2028-2", year: 2028, month: 2, label: "February 2028" },
+  { value: "2028-8", year: 2028, month: 8, label: "August 2028" },
+];
 type StudentContact = { id: string; school_id: string; student_name: string; contact: string; email: string | null; program: string; created_at: string; school?: { school_name: string } | null };
 type StudentContactForm = { school_id: string; student_name: string; contact: string; email: string; program: string };
 const EMPTY_STUDENT_FORM: StudentContactForm = { school_id: "", student_name: "", contact: "", email: "", program: "" };
@@ -94,6 +103,7 @@ export default function SchoolsPage() {
   const [transferAssignedTo, setTransferAssignedTo] = useState("");
   const [transferring, setTransferring] = useState(false);
   const [toolbarIntake, setToolbarIntake] = useState("2027-8");
+  const [intakeOptions, setIntakeOptions] = useState<IntakeOption[]>(FALLBACK_INTAKES);
   const [changingIntake, setChangingIntake] = useState(false);
 
   const load = useCallback(async () => {
@@ -125,14 +135,16 @@ export default function SchoolsPage() {
     async function loadDefaultIntake() {
       const { data, error: settingsError } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
       if (settingsError || !mounted) return;
-      const preferences = data?.preferences as { schoolDatabaseDefaultIntake?: string } | null;
-      const value = preferences?.schoolDatabaseDefaultIntake;
-      if (typeof value === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(value)) {
-        const [year, month] = (value === "2028-8" ? "2027-8" : value).split("-");
-        setTransferIntakeYear(year);
-        setTransferIntakeMonth(month);
-        setToolbarIntake(year + "-" + month);
-      }
+      const preferences = data?.preferences as { schoolDatabaseDefaultIntake?: string; intakes?: IntakeOption[] } | null;
+      const configured = Array.isArray(preferences?.intakes) ? preferences.intakes.filter((item) => item && typeof item.value === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(item.value) && Number.isInteger(Number(item.year)) && Number.isInteger(Number(item.month)) && Number(item.month) >= 1 && Number(item.month) <= 12 && typeof item.label === "string" && !!item.label.trim()) : [];
+      const options = (configured.length ? configured : FALLBACK_INTAKES).slice().sort((a, b) => a.year - b.year || a.month - b.month);
+      setIntakeOptions(options);
+      const savedDefault = preferences?.schoolDatabaseDefaultIntake;
+      const value = typeof savedDefault === "string" && options.some((item) => item.value === savedDefault) ? savedDefault : "2027-8";
+      const [year, month] = value.split("-");
+      setTransferIntakeYear(year);
+      setTransferIntakeMonth(month);
+      setToolbarIntake(value);
     }
     void loadDefaultIntake();
     return () => { mounted = false; };
@@ -602,7 +614,7 @@ export default function SchoolsPage() {
             <label className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">{importingCsv ? "Uploading CSV…" : "Upload CSV"}<input type="file" accept=".csv,text/csv" className="sr-only" disabled={importingCsv} onChange={e => { void importStudentCsv(e.target.files?.[0]); e.currentTarget.value = ""; }} /></label>
             <button type="button" onClick={downloadStudentContactsCsv} className="shrink-0 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Download CSV</button>
             <button type="button" onClick={() => { setEditingStudentId(null); setStudentForm(EMPTY_STUDENT_FORM); setShowStudentForm(v => !v); }} className="shrink-0 rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white">+ Add contact</button>
-            <select aria-label="Intake for selected contacts" className={fieldClass() + " min-w-0 xl:max-w-48"} value={toolbarIntake} onChange={e => { setToolbarIntake(e.target.value); const parts=e.target.value.split("-"); setTransferIntakeYear(parts[0]); setTransferIntakeMonth(parts[1]); }}><option value="2027-2">February 2027</option><option value="2027-4">April 2027</option><option value="2027-8">August 2027</option><option value="2027-11">November 2027</option><option value="2028-2">February 2028</option><option value="2028-8">August 2028</option></select>
+            <select aria-label="Intake for selected contacts" title="Choose the intake to assign to selected contacts" className={fieldClass() + " min-w-0 xl:max-w-48"} value={toolbarIntake} onChange={e => { setToolbarIntake(e.target.value); const parts=e.target.value.split("-"); setTransferIntakeYear(parts[0]); setTransferIntakeMonth(parts[1]); }}>{intakeOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
             <button type="button" disabled={!selectedStudentIds.length} onClick={() => { setShowTransfer(true); setError(""); }} className="shrink-0 rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50">Bulk update ({selectedStudentIds.length})</button>
             <button type="button" disabled={!selectedStudentIds.length || changingIntake} onClick={() => void changeSelectedIntake()} className="shrink-0 rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50">{changingIntake ? "Changing intake…" : "Change intake"}</button>
             <button type="button" disabled={!selectedStudentIds.length} onClick={() => setSelectedStudentIds([])} className="shrink-0 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50">Clear selection</button>
@@ -656,7 +668,7 @@ export default function SchoolsPage() {
           <div className="mt-5 space-y-3"><p className="text-sm font-semibold text-slate-800">Send selected contacts to</p>
             {([{key:"crm",label:"General CRM contacts",desc:"Make the student available in the main contacts database."},{key:"leads",label:"Leads",desc:"Create a recruitment lead for programme follow-up."},{key:"tasks",label:"Tasks / follow-up",desc:"Create an assigned call, WhatsApp or email task."}] as const).map(target => <label key={target.key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 hover:bg-slate-50"><input type="checkbox" checked={transferTargets[target.key]} onChange={e => setTransferTargets(current => ({...current,[target.key]:e.target.checked}))} className="mt-1" /><span><span className="block text-sm font-semibold text-slate-800">{target.label}</span><span className="mt-0.5 block text-xs text-slate-500">{target.desc}</span></span></label>)}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="text-sm font-semibold text-slate-700">Intake<select className={fieldClass()+" mt-1"} value={transferIntakeYear+"-"+transferIntakeMonth} onChange={e => {const [year,month]=e.target.value.split("-");setTransferIntakeYear(year);setTransferIntakeMonth(month);}}><option value="2027-8">August 2027 (default)</option><option value="2027-2">February 2027</option><option value="2027-4">April 2027</option><option value="2027-11">November 2027</option><option value="2028-2">February 2028</option><option value="2028-8">August 2028</option><option value="2028-11">November 2028</option><option value="2029-2">February 2029</option><option value="2029-8">August 2029</option></select></label>
+              <label className="text-sm font-semibold text-slate-700">Intake<select className={fieldClass()+" mt-1"} value={transferIntakeYear+"-"+transferIntakeMonth} onChange={e => {const [year,month]=e.target.value.split("-");setTransferIntakeYear(year);setTransferIntakeMonth(month);setToolbarIntake(e.target.value);}}>{intakeOptions.map(item => <option key={item.value} value={item.value}>{item.label}{item.value === "2027-8" ? " (default)" : ""}</option>)}</select></label>
               <label className="text-sm font-semibold text-slate-700">Assign follow-up to<select className={fieldClass()+" mt-1"} value={transferAssignedTo} onChange={e => setTransferAssignedTo(e.target.value)}><option value="">My account</option>{staff.map(person => <option key={person.id} value={person.id}>{person.full_name || "Unnamed staff"}</option>)}</select></label>
               {transferTargets.tasks && <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Follow-up method<select className={fieldClass()+" mt-1"} value={transferTaskType} onChange={e => setTransferTaskType(e.target.value)}><option value="call">Phone call</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="meeting">Meeting</option><option value="other">Other follow-up</option></select></label>}
             </div>
