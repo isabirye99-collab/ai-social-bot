@@ -57,6 +57,48 @@ export default function StudentSourcesPage() {
   const filteredResponses = useMemo(() => responses.filter(x => (intake === "all" || intake === `${x.intake_year || ""}-${x.intake_month || ""}`) && [x.student_name,x.ciu_number,x.referrer_name,x.first_source,x.programme].some(v => (v || "").toLowerCase().includes(query.toLowerCase()))), [responses,intake,query]);
   const filteredCommissions = useMemo(() => commissions.filter(x => (intake === "all" || intake === `${x.intake_year || ""}-${x.intake_month || ""}`) && [x.referrer_name,x.programme,x.status,x.referrer_category].some(v => (v || "").toLowerCase().includes(query.toLowerCase()))), [commissions,intake,query]);
   const filteredImportRows = useMemo(() => importRows.filter(r => (intake === "all" || (String(r.intake_year || "") + "-" + String(r.intake_month || "")) === intake) && Object.values(r.raw_data || {}).some(v => String(v ?? "").toLowerCase().includes(query.toLowerCase()))), [importRows,intake,query]);
+  const classifyImportedSource = (r: ImportedSourceRow) => {
+    const d = r.raw_data || {};
+    const text = [
+      d["ADVERTISEMENT"], d["Recommended by a Friend"], d["Most Influencial"], d["Which of these would you say was the most influential in your choice of CIU"],
+      d["Have you seen CIU Advertised through any of the following  [Row 1]"], d["Have you seen CIU Advertised through any of the following  [Row 2]"],
+      d["Have you seen CIU Advertised through any of the following  [Row 3]"], d["Have you seen CIU Advertised through any of the following  [Row 4]"],
+      d["Have you seen CIU Advertised through any of the following  [Row 5]"], d["Recomended by"], d["Recommender's name"]
+    ].map(v => String(v ?? "").trim()).filter(Boolean);
+    const primary = text.slice(0, 4).join(" | ").toLowerCase();
+    const all = text.join(" | ").toLowerCase();
+    if (!all) return "Not recorded";
+    if (/recommended by a friend|friend|family|recommender|recomended by|referr/.test(primary)) return "Friend / referral";
+    if (/social media|facebook|whatsapp|instagram|tiktok|twitter|linkedin|youtube/.test(primary)) return "Social media";
+    if (/internet|website|online|search engine|google/.test(primary)) return "Website / internet search";
+    if (/former school|school/.test(primary)) return "Former school";
+    if (/radio|television|tv advert/.test(primary)) return "Radio / television";
+    if (/poster|flier|flyer|newspaper|news paper|print/.test(primary)) return "Posters / newspaper";
+    if (/promotional stall|education fair|exhibition|open day/.test(primary)) return "Promotional event / stall";
+    if (/other/.test(primary)) return "Other";
+    if (/friend|family|recommender|recomended by|referr/.test(all)) return "Friend / referral";
+    if (/social media|facebook|whatsapp|instagram|tiktok|twitter|linkedin|youtube/.test(all)) return "Social media";
+    if (/internet|website|online|search engine|google/.test(all)) return "Website / internet search";
+    return "Other recorded source";
+  };
+  const importedSourceAnalysis = useMemo(() => {
+    const selected = importRows.filter(r => intake === "all" || (String(r.intake_year || "") + "-" + String(r.intake_month || "")) === intake);
+    const groups = new Map<string, {label:string; total:number; categories:Record<string,number>}>();
+    for (const r of selected) {
+      const label = r.intake_label || "Unassigned";
+      const group = groups.get(label) || {label,total:0,categories:{}};
+      group.total += 1;
+      const category = classifyImportedSource(r);
+      group.categories[category] = (group.categories[category] || 0) + 1;
+      groups.set(label,group);
+    }
+    return Array.from(groups.values()).sort((a,b)=>a.label.localeCompare(b.label)).map(g=>({...g,topSource:Object.entries(g.categories).filter(([k])=>k!=="Not recorded").sort((a,b)=>b[1]-a[1])[0]?.[0] || "Not recorded"}));
+  }, [importRows,intake]);
+  const importedCategoryTotals = useMemo(() => {
+    const totals:Record<string,number> = {};
+    importedSourceAnalysis.forEach(g=>Object.entries(g.categories).forEach(([k,v])=>{totals[k]=(totals[k]||0)+v;}));
+    return Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+  }, [importedSourceAnalysis]);
   const sourceCounts = useMemo(() => sources.map(source => ({source,count:filteredResponses.filter(r=>r.first_source===source).length})).filter(x=>x.count).sort((a,b)=>b.count-a.count),[filteredResponses]);
   const todayKey = kampalaDateKey(new Date());
   const monthKey = kampalaMonthKey(new Date());
@@ -137,6 +179,12 @@ export default function StudentSourcesPage() {
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">{[{label:"Survey responses",value:filteredResponses.length},{label:"Today",value:responsesToday},{label:"This month",value:responsesThisMonth},{label:"Referral claims",value:filteredCommissions.length},{label:"Awaiting verification",value:pending},{label:"Approved / payable",value:new Intl.NumberFormat("en-UG",{style:"currency",currency:"UGX",maximumFractionDigits:0}).format(approved)}].map(x=><div key={x.label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold text-slate-500">{x.label}</p><p className="mt-2 text-2xl font-extrabold text-slate-900">{x.value}</p></div>)}</section>
       <section className="grid gap-4 xl:grid-cols-2"><div className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold text-slate-900">First source reported</h2><p className="mb-4 mt-1 text-xs text-slate-500">Counts are based on submitted surveys and the selected intake.</p>{sourceCounts.length===0?<p className="py-6 text-sm text-slate-500">No source responses for this selection yet.</p>:sourceCounts.map(x=><div key={x.source} className="mb-3"><div className="mb-1 flex justify-between gap-3 text-sm"><span>{x.source}</span><strong>{x.count}</strong></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-700" style={{width:`${Math.max(2,x.count/Math.max(...sourceCounts.map(y=>y.count))*100)}%`}} /></div></div>)}</div>
       <div className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold text-slate-900">Commission summary</h2><p className="mb-4 mt-1 text-xs text-slate-500">Amounts are not payable until the referral and tuition basis are verified and approved.</p><div className="space-y-3 text-sm"><div className="flex justify-between border-b border-slate-100 pb-3"><span>Pending review</span><strong>{filteredCommissions.filter(x=>["pending_verification","verified","pending_approval"].includes(x.status)).length}</strong></div><div className="flex justify-between border-b border-slate-100 pb-3"><span>Approved / payable</span><strong>{new Intl.NumberFormat("en-UG",{style:"currency",currency:"UGX",maximumFractionDigits:0}).format(approved)}</strong></div><div className="flex justify-between border-b border-slate-100 pb-3"><span>Paid and recorded</span><strong>{new Intl.NumberFormat("en-UG",{style:"currency",currency:"UGX",maximumFractionDigits:0}).format(paid)}</strong></div><div className="rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600">Commission formula: verified first-semester tuition fee × 5%. The system does not infer the first-semester amount from the total tuition field.</div></div></div></section>
+      <section className="space-y-4 rounded-xl border border-emerald-200 bg-white p-4">
+        <div><h2 className="text-lg font-extrabold text-slate-900">Source performance by intake</h2><p className="mt-1 text-sm text-slate-600">Classifies the source information preserved in the imported workbook. The selected intake filter applies here. Source labels are normalised from the different column names used across sheets; records with no usable source are shown as not recorded.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{importedCategoryTotals.slice(0,4).map(([name,count])=><div key={name} className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">{name}</p><p className="mt-1 text-2xl font-extrabold">{count.toLocaleString()}</p></div>)}</div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[950px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="p-3">Intake</th><th className="p-3">Total rows</th><th className="p-3">Friend / referral</th><th className="p-3">Social media</th><th className="p-3">Website / internet</th><th className="p-3">Former school</th><th className="p-3">Radio / TV</th><th className="p-3">Posters / newspaper</th><th className="p-3">Events / stalls</th><th className="p-3">Other recorded</th><th className="p-3">Not recorded</th><th className="p-3">Top source</th></tr></thead><tbody>{importedSourceAnalysis.map(g=><tr key={g.label} className="border-t border-slate-100"><td className="p-3 font-semibold">{g.label}</td><td className="p-3 font-bold">{g.total}</td>{["Friend / referral","Social media","Website / internet search","Former school","Radio / television","Posters / newspaper","Promotional event / stall","Other","Other recorded source","Not recorded"].slice(0,0).map(x=><td key={x}>{g.categories[x]||0}</td>)}<td className="p-3">{g.categories["Friend / referral"]||0}</td><td className="p-3">{g.categories["Social media"]||0}</td><td className="p-3">{g.categories["Website / internet search"]||0}</td><td className="p-3">{g.categories["Former school"]||0}</td><td className="p-3">{g.categories["Radio / television"]||0}</td><td className="p-3">{g.categories["Posters / newspaper"]||0}</td><td className="p-3">{g.categories["Promotional event / stall"]||0}</td><td className="p-3">{(g.categories["Other"]||0)+(g.categories["Other recorded source"]||0)}</td><td className="p-3">{g.categories["Not recorded"]||0}</td><td className="p-3 font-semibold">{g.topSource}</td></tr>)}{importedSourceAnalysis.length===0&&<tr><td colSpan={12} className="p-6 text-center text-slate-500">No imported rows for this intake.</td></tr>}</tbody></table></div>
+        <p className="text-xs text-slate-500">These are source-category counts from the imported list, not the live survey response count or commission register. Because older sheets use inconsistent source fields, review the raw source details in Manage imports when a category looks unexpected.</p>
+      </section>
       <section className="space-y-4 rounded-xl border border-emerald-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">Imported Student Referral List</h2><p className="mt-1 text-sm text-slate-600">Imported workbook records are separate from survey responses and are not commission claims.</p></div><a className={button} href="/student-sources/upload">Manage imports / publish records</a></div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Rows in selected intake</p><p className="text-2xl font-extrabold">{filteredImportRows.length.toLocaleString()}</p></div><div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Published</p><p className="text-2xl font-extrabold">{filteredImportRows.filter(r=>r.publish_status==="published").length.toLocaleString()}</p></div><div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Awaiting publication</p><p className="text-2xl font-extrabold">{filteredImportRows.filter(r=>!r.publish_status||r.publish_status==="pending").length.toLocaleString()}</p></div></div>
