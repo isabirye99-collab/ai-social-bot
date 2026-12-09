@@ -253,15 +253,8 @@ export default function SchoolsPage() {
         if (duplicate) {
           leadNotice = " An existing CRM lead matches this phone or email, so no duplicate lead was created.";
         } else {
-          const salespeople = staff.filter(person => (person.role || "").toLowerCase() === "salesperson");
-          let assignedTo = user.id;
-          if (salespeople.length) {
-            const { data: assignmentRows, error: assignmentError } = await supabase.from("leads").select("assigned_to").limit(10000);
-            if (assignmentError) throw new Error("Student was saved, but automatic salesperson assignment failed: " + assignmentError.message);
-            const counts = new Map(salespeople.map(person => [person.id, 0]));
-            (assignmentRows || []).forEach((row: any) => { if (row.assigned_to && counts.has(row.assigned_to)) counts.set(row.assigned_to, (counts.get(row.assigned_to) || 0) + 1); });
-            assignedTo = [...salespeople].sort((a, b) => (counts.get(a.id) || 0) - (counts.get(b.id) || 0) || (a.full_name || "").localeCompare(b.full_name || ""))[0].id;
-          }
+          // Keep accountability with the staff member who entered this student.
+          const assignedTo = user.id;
           const school = schools.find(item => item.id === payload.school_id);
           const { error: leadInsertError } = await supabase.from("leads").insert({
             name: payload.student_name, phone: payload.contact, email: payload.email,
@@ -339,7 +332,39 @@ export default function SchoolsPage() {
         const { error: insertError } = await supabase.from("school_student_contacts").insert(payload.slice(i, i + 100).map(row => ({ ...row, created_by: user.id })));
         if (insertError) throw insertError;
       }
-      setSuccess("Imported " + payload.length + " student contacts successfully.");
+
+      // CSV imports should follow the same CRM lead path as manually entered contacts.
+      const existingLeadRows: any[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error: leadsError } = await supabase.from("leads").select("id,phone,email").range(offset, offset + 999);
+        if (leadsError) throw new Error("Student contacts were imported, but the CRM lead duplicate check failed: " + leadsError.message);
+        const batch = data || [];
+        existingLeadRows.push(...batch);
+        if (batch.length < 1000) break;
+      }
+      const phoneKey = (value: string | null | undefined) => (value || "").replace(/[^0-9+]/g, "");
+      let leadsCreated = 0, leadsSkipped = 0;
+      for (const row of payload) {
+        const normalizedPhone = phoneKey(row.contact);
+        const normalizedEmail = (row.email || "").trim().toLowerCase();
+        const duplicate = existingLeadRows.some((lead: any) =>
+          phoneKey(lead.phone) === normalizedPhone ||
+          (!!normalizedEmail && (lead.email || "").trim().toLowerCase() === normalizedEmail)
+        );
+        if (duplicate) { leadsSkipped++; continue; }
+        const { error: leadInsertError } = await supabase.from("leads").insert({
+          name: row.student_name, phone: row.contact, email: row.email,
+          product_service: row.program, school_id: row.school_id,
+          status: "new", score: 0, follow_up_status: "Pending", amount_paid: 0,
+          assigned_to: user.id, intake_year: Number(transferIntakeYear || "2027"),
+          intake_month: Number(transferIntakeMonth || "8"),
+          notes: "Imported from School Database CSV. School: " + (schoolLookup.get(row.school_id)?.school_name || "School Database") + ". Assigned to the importing staff member.",
+        });
+        if (leadInsertError) throw new Error("Student contacts were imported, but CRM lead creation failed: " + leadInsertError.message);
+        existingLeadRows.push({ phone: row.contact, email: row.email });
+        leadsCreated++;
+      }
+      setSuccess("Imported " + payload.length + " student contacts; created " + leadsCreated + " CRM leads assigned to you under " + new Date(Number(transferIntakeYear || "2027"), Number(transferIntakeMonth || "8") - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) + "." + (leadsSkipped ? " " + leadsSkipped + " existing lead matches were not duplicated." : ""));
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to import the CSV.");
