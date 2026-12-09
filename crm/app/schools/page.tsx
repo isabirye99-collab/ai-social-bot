@@ -358,7 +358,7 @@ export default function SchoolsPage() {
           status: "new", score: 0, follow_up_status: "Pending", amount_paid: 0,
           assigned_to: user.id, intake_year: Number(transferIntakeYear || "2027"),
           intake_month: Number(transferIntakeMonth || "8"),
-          notes: "Imported from School Database CSV. School: " + (schoolLookup.get(row.school_id)?.school_name || "School Database") + ". Assigned to the importing staff member.",
+          notes: "Imported from School Database CSV. School: " + (schools.find(school => school.id === row.school_id)?.school_name || "School Database") + ". Assigned to the importing staff member.",
         });
         if (leadInsertError) throw new Error("Student contacts were imported, but CRM lead creation failed: " + leadInsertError.message);
         existingLeadRows.push({ phone: row.contact, email: row.email });
