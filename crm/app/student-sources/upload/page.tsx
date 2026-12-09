@@ -230,7 +230,7 @@ export default function ReferralListUploadPage() {
         const payload={
           student_name:studentName, student_phone:phone||null, student_email:email||null,
           programme:programme||null, intake_year:row.intake_year, intake_month:month,
-          first_source:explicitSource||"Referral List Import", influential_factor:null,
+          first_source:explicitSource||"Other", influential_factor:explicitSource?null:"Imported from referral source list; original first-source category requires review",
           referrer_category:category, referrer_name:referrer||null, referrer_contact:null,
           privacy_consent:false, match_status:"review_required", verification_status:"pending",
           review_notes:"Imported from "+(active?.original_file_name||"source workbook")+" — sheet "+row.sheet_name+", row "+row.source_row_number+". Requires verification before any commission assessment."
