@@ -30,6 +30,7 @@ const nav: NavItem[] = [
   { label: "Student Enrolment", href: "/enrolment", module: "pipeline" },
   { label: "Tasks", href: "/tasks", module: "tasks" },
   { label: "Call Centre & WhatsApp", href: "/engagement", module: "engagement" },
+  { label: "Student Sources & Referrals", href: "/student-sources", module: "student_sources" },
   { label: "Strategy & Planning", href: "/strategy", module: "strategy" },
   { label: "Partnerships", href: "/partnerships", module: "partnerships" },
   { label: "Reports", href: "/reports", module: "reports" },
@@ -213,7 +214,7 @@ export default function CRMLayout({
     };
   }, []);
 
-  if (pathname === "/login" || pathname.startsWith("/short-courses/apply")) return <>{children}</>;
+  if (pathname === "/login" || pathname === "/student-source-survey" || pathname.startsWith("/short-courses/apply")) return <>{children}</>;
 
   const horizontal = branding.navigationOrientation === "horizontal";
   const allowedModules = getEffectiveModules(role, modulePermissions);
