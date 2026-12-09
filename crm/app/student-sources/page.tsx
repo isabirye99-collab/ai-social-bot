@@ -59,27 +59,29 @@ export default function StudentSourcesPage() {
   const filteredImportRows = useMemo(() => importRows.filter(r => (intake === "all" || (String(r.intake_year || "") + "-" + String(r.intake_month || "")) === intake) && Object.values(r.raw_data || {}).some(v => String(v ?? "").toLowerCase().includes(query.toLowerCase()))), [importRows,intake,query]);
   const classifyImportedSource = (r: ImportedSourceRow) => {
     const d = r.raw_data || {};
-    const text = [
-      d["ADVERTISEMENT"], d["Recommended by a Friend"], d["Most Influencial"], d["Which of these would you say was the most influential in your choice of CIU"],
+    const explicit = [
+      d["ADVERTISEMENT"], d["Recommended by a Friend"], d["Most Influencial"],
+      d["Which of these would you say was the most influential in your choice of CIU"]
+    ].map(v => String(v ?? "").trim()).find(Boolean) || "";
+    const lower = explicit.toLowerCase();
+    const otherChannels = [
       d["Have you seen CIU Advertised through any of the following  [Row 1]"], d["Have you seen CIU Advertised through any of the following  [Row 2]"],
       d["Have you seen CIU Advertised through any of the following  [Row 3]"], d["Have you seen CIU Advertised through any of the following  [Row 4]"],
-      d["Have you seen CIU Advertised through any of the following  [Row 5]"], d["Recomended by"], d["Recommender's name"]
-    ].map(v => String(v ?? "").trim()).filter(Boolean);
-    const primary = text.slice(0, 4).join(" | ").toLowerCase();
-    const all = text.join(" | ").toLowerCase();
-    if (!all) return "Not recorded";
-    if (/recommended by a friend|friend|family|recommender|recomended by|referr/.test(primary)) return "Friend / referral";
-    if (/social media|facebook|whatsapp|instagram|tiktok|twitter|linkedin|youtube/.test(primary)) return "Social media";
-    if (/internet|website|online|search engine|google/.test(primary)) return "Website / internet search";
-    if (/former school|school/.test(primary)) return "Former school";
-    if (/radio|television|tv advert/.test(primary)) return "Radio / television";
-    if (/poster|flier|flyer|newspaper|news paper|print/.test(primary)) return "Posters / newspaper";
-    if (/promotional stall|education fair|exhibition|open day/.test(primary)) return "Promotional event / stall";
-    if (/other/.test(primary)) return "Other";
-    if (/friend|family|recommender|recomended by|referr/.test(all)) return "Friend / referral";
+      d["Have you seen CIU Advertised through any of the following  [Row 5]"]
+    ].map(v => String(v ?? "").trim()).filter(Boolean).join(" | ").toLowerCase();
+    if (/recommended by a friend|friend|family|recommender|referr/.test(lower)) return "Friend / referral";
+    if (/social media|facebook|whatsapp|instagram|tiktok|twitter|linkedin|youtube/.test(lower)) return "Social media";
+    if (/internet|website|online|search engine|google/.test(lower)) return "Website / internet search";
+    if (/former school|school/.test(lower)) return "Former school";
+    if (/radio|television|tv advert/.test(lower)) return "Radio / television";
+    if (/poster|flier|flyer|newspaper|news paper|print/.test(lower)) return "Posters / newspaper";
+    if (/promotional stall|education fair|exhibition|open day/.test(lower)) return "Promotional event / stall";
+    if (/other/.test(lower)) return "Other";
     if (String(d["Recomended by"] ?? "").trim() || String(d["Recommender's name"] ?? "").trim() || String(d["Please Specify the name (Both Names) of the person"] ?? "").trim()) return "Friend / referral";
-    if (/social media|facebook|whatsapp|instagram|tiktok|twitter|linkedin|youtube/.test(all)) return "Social media";
-    if (/internet|website|online|search engine|google/.test(all)) return "Website / internet search";
+    if (/friend|family|recommender|referr/.test(otherChannels)) return "Friend / referral";
+    if (/social media|facebook|whatsapp|instagram|tiktok|twitter|linkedin|youtube/.test(otherChannels)) return "Social media";
+    if (/internet|website|online|search engine|google/.test(otherChannels)) return "Website / internet search";
+    if (!explicit && !otherChannels) return "Not recorded";
     return "Other recorded source";
   };
   const importedSourceAnalysis = useMemo(() => {
