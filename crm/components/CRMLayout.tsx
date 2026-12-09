@@ -26,6 +26,7 @@ type NavItem = {
 const nav: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", module: "dashboard" },
   { label: "Leads", href: "/leads", module: "leads" },
+  { label: "Walk-ins & Front Desk", href: "/walk-ins", module: "walk_ins" },
   { label: "School Database", href: "/schools", module: "schools" },
   { label: "Student Enrolment", href: "/enrolment", module: "pipeline" },
   { label: "Tasks", href: "/tasks", module: "tasks" },
@@ -214,7 +215,7 @@ export default function CRMLayout({
     };
   }, []);
 
-  if (pathname === "/login" || pathname === "/student-source-survey" || pathname.startsWith("/short-courses/apply")) return <>{children}</>;
+  if (pathname === "/login" || pathname === "/student-source-survey" || pathname === "/walk-in-inquiry" || pathname.startsWith("/short-courses/apply")) return <>{children}</>;
 
   const horizontal = branding.navigationOrientation === "horizontal";
   const allowedModules = getEffectiveModules(role, modulePermissions);
