@@ -1,63 +1,215 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-type StoredFile = { name: string; id: string; created_at: string; metadata?: { size?: number } | null };
+type ImportBatch = { id: string; original_file_name: string; status: string; total_rows: number; intake_summary: Record<string, number>; created_at: string };
+type ImportRow = { id: string; sheet_name: string; source_row_number: number; intake_year: number | null; intake_month: number | null; intake_label: string; raw_data: Record<string, unknown>; row_issues: string[]; duplicate_key: string | null };
+type SheetJs = {
+  read: (data: ArrayBuffer, opts: Record<string, unknown>) => { SheetNames: string[]; Sheets: Record<string, unknown> };
+  utils: { sheet_to_json: (sheet: unknown, opts: Record<string, unknown>) => Record<string, unknown>[]; book_new: () => unknown; json_to_sheet: (rows: Record<string, unknown>[]) => unknown; book_append_sheet: (wb: unknown, ws: unknown, name: string) => void };
+  writeFile: (wb: unknown, name: string) => void;
+};
+declare global { interface Window { XLSX?: SheetJs } }
 const bucket = "referral-source-lists";
-const field = "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800";
+const field = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800";
 const button = "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-50";
 const primary = "rounded-lg bg-emerald-800 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50";
+const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+function inferIntake(sheetName: string, rows: Record<string, unknown>[]) {
+  const text = sheetName.toLowerCase();
+  const monthIndex = monthNames.findIndex(m => text.includes(m.toLowerCase()));
+  const shortMonth = /\bfeb\b/i.test(text) ? 2 : /\baug\b/i.test(text) ? 8 : /\bjan\b/i.test(text) ? 1 : /\bmar\b/i.test(text) ? 3 : /\bapr\b/i.test(text) ? 4 : /\bmay\b/i.test(text) ? 5 : /\bjun\b/i.test(text) ? 6 : /\bjul\b/i.test(text) ? 7 : /\bsep\b/i.test(text) ? 9 : /\boct\b/i.test(text) ? 10 : /\bnov\b/i.test(text) ? 11 : /\bdec\b/i.test(text) ? 12 : 0;
+  const month = monthIndex >= 0 ? monthIndex + 1 : shortMonth;
+  const yearMatch = text.match(/20\d{2}/);
+  let year = yearMatch ? Number(yearMatch[0]) : null;
+  let detectedMonth = month || null;
+  if ((!year || !detectedMonth) && rows.length) {
+    const keys = Object.keys(rows[0]);
+    const intakeKey = keys.find(k => /intake|cohort|semester/i.test(k));
+    if (intakeKey) {
+      const value = String(rows[0][intakeKey] ?? "");
+      const vm = value.match(/(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[^0-9]*(20\d{2})/i);
+      if (vm) {
+        const token = vm[1].toLowerCase();
+        detectedMonth = monthNames.findIndex(m => m.toLowerCase().startsWith(token.slice(0,3))) + 1;
+        year = Number(vm[2]);
+      }
+    }
+  }
+  return { year, month: detectedMonth, label: year && detectedMonth ? new Date(year, detectedMonth - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "Unassigned" };
+}
+function normal(v: unknown) { return String(v ?? "").trim().toLowerCase().replace(/\s+/g, " "); }
+function duplicateIdentity(row: Record<string, unknown>) {
+  const entries = Object.entries(row);
+  const find = (pattern: RegExp) => entries.find(([k,v]) => pattern.test(k) && normal(v));
+  const phone = find(/phone|mobile|whatsapp|contact number|telephone/i)?.[1];
+  const email = find(/e.?mail/i)?.[1];
+  const name = find(/student.?name|full.?name|^name$/i)?.[1];
+  if (phone) return "phone:" + normal(phone).replace(/[^\d+]/g, "");
+  if (email) return "email:" + normal(email);
+  if (name) return "name:" + normal(name);
+  return null;
+}
+function rowIssues(row: Record<string, unknown>) {
+  const entries = Object.entries(row);
+  const issues: string[] = [];
+  const nonEmpty = entries.filter(([,v]) => String(v ?? "").trim() !== "");
+  if (!nonEmpty.length) issues.push("Empty row");
+  const hasName = entries.some(([k,v]) => /student.?name|full.?name|^name$/i.test(k) && normal(v));
+  if (nonEmpty.length && !hasName) issues.push("Student name not identified");
+  const hasSource = entries.some(([k,v]) => /source|referrer|agent|school|referral/i.test(k) && normal(v));
+  if (nonEmpty.length && !hasSource) issues.push("Source/referrer field not identified");
+  return issues;
+}
 
 export default function ReferralListUploadPage() {
   const supabase = createClient();
-  const [files, setFiles] = useState<StoredFile[]>([]);
+  const [files, setFiles] = useState<{name:string;id:string;created_at:string}[]>([]);
+  const [batches, setBatches] = useState<ImportBatch[]>([]);
+  const [activeBatch, setActiveBatch] = useState("");
+  const [rows, setRows] = useState<ImportRow[]>([]);
   const [selected, setSelected] = useState<File | null>(null);
+  const [intakeFilter, setIntakeFilter] = useState("all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
 
-  const load = useCallback(async () => {
+  const loadFiles = useCallback(async () => {
     const { data, error: e } = await supabase.storage.from(bucket).list("", { limit: 100, sortBy: { column: "created_at", order: "desc" } });
-    if (e) setError(e.message);
-    else setFiles((data || []) as StoredFile[]);
+    if (e) setError(e.message); else setFiles((data || []).filter(x=>x.name && !x.name.endsWith("/")) as {name:string;id:string;created_at:string}[]);
   }, [supabase]);
+  const loadBatches = useCallback(async () => {
+    const { data, error: e } = await supabase.from("student_source_import_batches").select("id,original_file_name,status,total_rows,intake_summary,created_at").order("created_at",{ascending:false}).limit(50);
+    if (e) { setError(e.message); return; }
+    const found = (data || []) as ImportBatch[];
+    setBatches(found);
+    setActiveBatch(current => current && found.some(x=>x.id===current) ? current : found[0]?.id || "");
+  }, [supabase]);
+  const loadRows = useCallback(async (batchId: string) => {
+    if (!batchId) { setRows([]); return; }
+    setError("");
+    const { data, error: e } = await supabase.from("student_source_import_rows").select("id,sheet_name,source_row_number,intake_year,intake_month,intake_label,raw_data,row_issues,duplicate_key").eq("batch_id",batchId).order("sheet_name").order("source_row_number").limit(5000);
+    if (e) setError(e.message); else setRows((data || []) as ImportRow[]);
+  }, [supabase]);
+  useEffect(() => { void loadFiles(); void loadBatches(); }, [loadFiles,loadBatches]);
+  useEffect(() => { void loadRows(activeBatch); }, [activeBatch,loadRows]);
 
-  useEffect(() => { void load(); }, [load]);
+  const active = batches.find(x=>x.id===activeBatch);
+  const intakeOptions = useMemo(() => {
+    const found = new Map<string,string>();
+    rows.forEach(r=>found.set(r.intake_year && r.intake_month ? `${r.intake_year}-${r.intake_month}` : "unassigned",r.intake_label));
+    return [...found.entries()].sort((a,b)=>a[0]==="unassigned"?1:b[0]==="unassigned"?-1:a[0].localeCompare(b[0]));
+  },[rows]);
+  const filteredRows = useMemo(() => rows.filter(r => {
+    const intakeOk = intakeFilter==="all" || (intakeFilter==="unassigned" ? !r.intake_year || !r.intake_month : intakeFilter===`${r.intake_year}-${r.intake_month}`);
+    const q=search.toLowerCase().trim();
+    return intakeOk && (!q || r.sheet_name.toLowerCase().includes(q) || Object.values(r.raw_data).some(v=>String(v??"").toLowerCase().includes(q)));
+  }),[rows,intakeFilter,search]);
+  const duplicateCount = useMemo(()=>filteredRows.filter(r=>r.duplicate_key && rows.filter(x=>x.duplicate_key===r.duplicate_key).length>1).length,[filteredRows,rows]);
+  const issueCount = filteredRows.filter(r=>r.row_issues.length>0).length;
+  const intakeCount = intakeFilter==="all" ? rows.length : filteredRows.length;
 
-  async function upload() {
+  async function ensureXlsx(): Promise<SheetJs> {
+    if (window.XLSX) return window.XLSX;
+    await new Promise<void>((resolve,reject)=>{
+      const existing=document.querySelector<HTMLScriptElement>('script[data-sheetjs="true"]');
+      if(existing){ existing.addEventListener("load",()=>resolve(),{once:true}); existing.addEventListener("error",()=>reject(new Error("Could not load Excel workbook reader.")),{once:true}); return; }
+      const script=document.createElement("script"); script.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; script.async=true; script.dataset.sheetjs="true";
+      script.onload=()=>resolve(); script.onerror=()=>reject(new Error("Could not load Excel workbook reader. Check your internet connection and retry.")); document.head.appendChild(script);
+    });
+    if(!window.XLSX) throw new Error("Excel workbook reader did not initialise.");
+    return window.XLSX;
+  }
+
+  async function uploadAndAnalyse() {
     if (!selected) { setError("Choose the original Excel workbook first."); return; }
-    if (!/\.(xlsx|xls|csv)$/i.test(selected.name)) { setError("Upload an Excel workbook (.xlsx or .xls) or CSV file."); return; }
-    if (selected.size > 20 * 1024 * 1024) { setError("The file must be 20 MB or smaller."); return; }
+    if (!/\.(xlsx|xls|csv)$/i.test(selected.name)) { setError("Choose an Excel workbook (.xlsx or .xls) or CSV file."); return; }
+    if (selected.size > 20*1024*1024) { setError("The file must be 20 MB or smaller."); return; }
     setBusy(true); setError(""); setNotice("");
-    const safeName = selected.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const path = `${new Date().toISOString().replace(/[:.]/g, "-")}_${safeName}`;
-    const { error: e } = await supabase.storage.from(bucket).upload(path, selected, { upsert: false, contentType: selected.type || "application/octet-stream" });
-    if (e) setError(e.message);
-    else { setNotice("Workbook uploaded securely. Finance-authorised staff can download the original file below."); setSelected(null); const input = document.getElementById("referral-workbook") as HTMLInputElement | null; if (input) input.value = ""; await load(); }
+    try {
+      const XLSX=await ensureXlsx();
+      const workbook=XLSX.read(await selected.arrayBuffer(),{type:"array",cellDates:true});
+      const staged: Omit<ImportRow,"id">[]=[];
+      const counts: Record<string,number>={};
+      for (const sheetName of workbook.SheetNames) {
+        const sheet=workbook.Sheets[sheetName];
+        const raw=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
+        const intake=inferIntake(sheetName,raw);
+        for (let i=0;i<raw.length;i++) {
+          const data=raw[i];
+          if (!Object.values(data).some(v=>String(v??"").trim())) continue;
+          const identity=duplicateIdentity(data);
+          const issues=rowIssues(data);
+          if(!intake.year || !intake.month) issues.push("Intake could not be identified");
+          const key=intake.year&&intake.month ? `${intake.year}-${intake.month}` : "unassigned";
+          counts[key]=(counts[key]||0)+1;
+          staged.push({batch_id:"",sheet_name:sheetName,source_row_number:i+2,intake_year:intake.year,intake_month:intake.month,intake_label:intake.label,raw_data:data,row_issues:issues,duplicate_key:identity});
+        }
+      }
+      if(!staged.length) throw new Error("No data rows were found in the workbook. Check that each sheet has a header row and data.");
+      const {data:{user}}=await supabase.auth.getUser();
+      const safeName=selected.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+      const storagePath=`${new Date().toISOString().replace(/[:.]/g,"-")}_${safeName}`;
+      const {error:storageError}=await supabase.storage.from(bucket).upload(storagePath,selected,{upsert:false,contentType:selected.type||"application/octet-stream"});
+      if(storageError) throw new Error("Analysis was not saved because the original workbook could not be stored: "+storageError.message);
+      const summary:Record<string,number>={};
+      staged.forEach(r=>{const k=r.intake_year&&r.intake_month?r.intake_label:"Unassigned";summary[k]=(summary[k]||0)+1;});
+      const {data:batch,error:batchError}=await supabase.from("student_source_import_batches").insert({original_file_name:selected.name,uploaded_by:user?.id||null,status:"review",total_rows:staged.length,intake_summary:summary}).select("id").single();
+      if(batchError||!batch) throw new Error(batchError?.message||"Could not create import review batch.");
+      for(let i=0;i<staged.length;i+=100) {
+        const chunk=staged.slice(i,i+100).map(r=>({...r,batch_id:batch.id}));
+        const {error:insertError}=await supabase.from("student_source_import_rows").insert(chunk);
+        if(insertError) throw new Error(`Import batch created, but row upload stopped at ${i} of ${staged.length}: ${insertError.message}. Refresh and check the batch before retrying.`);
+      }
+      setNotice(`Workbook analysed and staged: ${staged.length.toLocaleString()} rows across ${workbook.SheetNames.length} sheets. Original file retained. No CRM student records were changed.`);
+      setSelected(null); const input=document.getElementById("referral-workbook") as HTMLInputElement|null; if(input) input.value="";
+      await loadFiles(); await loadBatches(); setActiveBatch(batch.id); setIntakeFilter("all");
+    } catch(e) { setError(e instanceof Error?e.message:"Workbook upload failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function setBatchStatus(status:"approved"|"review") {
+    if(!activeBatch) return;
+    setBusy(true); setError(""); setNotice("");
+    const {error:e}=await supabase.from("student_source_import_batches").update({status,updated_at:new Date().toISOString()}).eq("id",activeBatch);
+    if(e) setError(e.message); else {setNotice(status==="approved"?"Import marked reviewed and approved for Finance export.":"Import returned to review."); await loadBatches();}
     setBusy(false);
   }
-
-  async function download(file: StoredFile) {
-    setError(""); setNotice("");
-    const { data, error: e } = await supabase.storage.from(bucket).createSignedUrl(file.name, 60);
-    if (e || !data?.signedUrl) { setError(e?.message || "Could not create a download link."); return; }
-    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  async function exportWorkbook() {
+    if(!activeBatch||!active) return;
+    setBusy(true); setError("");
+    try {
+      const XLSX=await ensureXlsx();
+      const exportRows=filteredRows.map(r=>({Intake:r.intake_label,Source_Sheet:r.sheet_name,Source_Row:r.source_row_number,...r.raw_data,Review_Issues:r.row_issues.join("; "),Possible_Duplicate:r.duplicate_key&&rows.filter(x=>x.duplicate_key===r.duplicate_key).length>1?"Review duplicate":"",}));
+      const wb=XLSX.utils.book_new();
+      if(exportRows.length) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(exportRows),"Reviewed Source Data");
+      const summary=[...intakeOptions.map(([key,label])=>({Intake:label,Records:rows.filter(r=>key==="unassigned"?(!r.intake_year||!r.intake_month):key===`${r.intake_year}-${r.intake_month}`).length}))];
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(summary),"Intake Summary");
+      XLSX.writeFile(wb,`CIU_Student_Sources_${active.original_file_name.replace(/\.(xlsx|xls|csv)$/i,"")}.xlsx`);
+      await supabase.from("student_source_import_batches").update({status:"exported",updated_at:new Date().toISOString()}).eq("id",activeBatch);
+      await loadBatches(); setNotice(`Finance workbook generated with ${exportRows.length.toLocaleString()} records for the selected view.`);
+    } catch(e) {setError(e instanceof Error?e.message:"Could not generate Finance workbook.");}
+    finally {setBusy(false);}
+  }
+  async function downloadOriginal(file:{name:string}) {
+    const {data,error:e}=await supabase.storage.from(bucket).createSignedUrl(file.name,60);
+    if(e||!data?.signedUrl){setError(e?.message||"Could not create download link.");return;}
+    window.open(data.signedUrl,"_blank","noopener,noreferrer");
   }
 
-  return <main className="mx-auto max-w-4xl space-y-5 p-4 pb-24 sm:p-7">
-    <header><a href="/student-sources" className="text-sm font-semibold text-emerald-800 underline">← Back to Student Sources & Referrals</a><p className="mt-4 text-xs font-bold uppercase tracking-[.16em] text-emerald-800">Finance handover</p><h1 className="mt-1 text-2xl font-extrabold text-slate-900">Upload referral source list</h1><p className="mt-2 text-sm text-slate-600">Upload the original workbook for secure storage and Finance handover. This stores the file as-is; it does not import rows into the CRM or calculate tuition/commission amounts.</p></header>
-    {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
-    {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</div>}
-    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-      <label htmlFor="referral-workbook" className="block text-sm font-bold text-slate-800">Choose the workbook or CSV</label>
-      <input id="referral-workbook" type="file" accept=".xlsx,.xls,.csv" className={field+" block w-full"} onChange={e=>setSelected(e.target.files?.[0] || null)} />
-      {selected && <p className="text-sm text-slate-600">{selected.name} · {(selected.size / 1024).toFixed(0)} KB</p>}
-      <button className={primary} disabled={busy || !selected} onClick={()=>void upload()}>{busy ? "Uploading…" : "Upload list securely"}</button>
-      <p className="text-xs text-slate-500">Private storage · Maximum 20 MB · Accessible only to signed-in active staff in Finance, Marketing, Management or CRM administration.</p>
+  return <main className="mx-auto max-w-[1500px] space-y-5 p-4 pb-24 sm:p-7">
+    <header><a href="/student-sources" className="text-sm font-semibold text-emerald-800 underline">← Back to Student Sources &amp; Referrals</a><p className="mt-4 text-xs font-bold uppercase tracking-[.16em] text-emerald-800">Intake-aware data review</p><h1 className="mt-1 text-2xl font-extrabold text-slate-900">Upload &amp; Analyse Student Source Lists</h1><p className="mt-2 max-w-4xl text-sm text-slate-600">Upload the workbook to stage its rows for analysis before creating the Finance workbook. Each sheet’s intake is retained, source rows are preserved, and this workflow does not modify CRM student records or calculate commissions.</p></header>
+    {error&&<div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
+    {notice&&<div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</div>}
+    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5"><h2 className="text-lg font-bold text-slate-900">1. Upload workbook for analysis</h2><input id="referral-workbook" type="file" accept=".xlsx,.xls,.csv" className={field+" block w-full"} onChange={e=>setSelected(e.target.files?.[0]||null)}/>{selected&&<p className="text-sm text-slate-600">{selected.name} · {(selected.size/1024).toFixed(0)} KB</p>}<button className={primary} disabled={busy||!selected} onClick={()=>void uploadAndAnalyse()}>{busy?"Processing workbook…":"Upload & Analyse Workbook"}</button><p className="text-xs text-slate-500">Private original-file storage · Maximum 20 MB · Analysis data is held separately from the CRM student database.</p></section>
+    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold text-slate-900">2. Review imported data</h2><button className={button} onClick={()=>{void loadBatches();void loadFiles();}}>Refresh</button></div>
+      <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-semibold text-slate-700">Imported workbook<select className={field+" mt-1 block w-full"} value={activeBatch} onChange={e=>{setActiveBatch(e.target.value);setIntakeFilter("all");}}><option value="">Select an import</option>{batches.map(b=><option key={b.id} value={b.id}>{b.original_file_name} · {new Date(b.created_at).toLocaleString()}</option>)}</select></label><label className="text-sm font-semibold text-slate-700">Intake selector<select className={field+" mt-1 block w-full"} value={intakeFilter} onChange={e=>setIntakeFilter(e.target.value)}><option value="all">All Intakes</option>{intakeOptions.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></div>
+      {active&&<div className="flex flex-wrap items-center gap-2 text-sm"><span className="rounded-full bg-slate-100 px-3 py-1">Status: {active.status}</span><span className="rounded-full bg-slate-100 px-3 py-1">Workbook rows: {active.total_rows.toLocaleString()}</span><span className="rounded-full bg-slate-100 px-3 py-1">Selected view: {intakeCount.toLocaleString()}</span><span className="rounded-full bg-amber-50 px-3 py-1 text-amber-900">Rows with review flags: {issueCount}</span><span className="rounded-full bg-amber-50 px-3 py-1 text-amber-900">Possible duplicate rows: {duplicateCount}</span></div>}
+      <div className="flex flex-wrap gap-2"><input className={field+" min-w-[220px] flex-1"} placeholder="Search student, referrer, source or sheet…" value={search} onChange={e=>setSearch(e.target.value)}/><button className={button} disabled={!activeBatch||busy} onClick={()=>void setBatchStatus("review")}>Return to review</button><button className={button} disabled={!activeBatch||busy||issueCount>0||duplicateCount>0} title={issueCount||duplicateCount?"Resolve review flags before approval":"Approve reviewed data"} onClick={()=>void setBatchStatus("approved")}>Mark reviewed &amp; approved</button><button className={primary} disabled={!activeBatch||busy||!rows.length} onClick={()=>void exportWorkbook()}>Generate Finance Workbook (.xlsx)</button></div>
+      {!activeBatch?<p className="text-sm text-slate-500">Upload a workbook to begin. Imported batches will appear here.</p>:filteredRows.length===0?<p className="text-sm text-slate-500">No rows match this intake/search selection.</p>:<div className="overflow-x-auto rounded-lg border border-slate-200"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-600"><tr><th className="p-3">Intake</th><th className="p-3">Sheet / row</th><th className="p-3">Student / first fields</th><th className="p-3">Review flags</th><th className="p-3">Duplicate check</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredRows.slice(0,250).map(r=><tr key={r.id} className="align-top"><td className="whitespace-nowrap p-3">{r.intake_label}</td><td className="p-3">{r.sheet_name}<div className="text-xs text-slate-500">Row {r.source_row_number}</div></td><td className="max-w-md p-3">{Object.entries(r.raw_data).slice(0,4).map(([k,v])=><div key={k} className="break-words"><span className="text-slate-500">{k}: </span>{String(v??"")||"—"}</div>)}</td><td className="p-3">{r.row_issues.length?r.row_issues.join("; "):<span className="text-emerald-800">No basic flags</span>}</td><td className="p-3">{r.duplicate_key&&rows.filter(x=>x.duplicate_key===r.duplicate_key).length>1?<span className="font-semibold text-amber-800">Possible duplicate</span>:<span className="text-slate-500">No match detected</span>}</td></tr>)}</tbody></table>{filteredRows.length>250&&<p className="p-3 text-xs text-slate-500">Showing first 250 of {filteredRows.length.toLocaleString()} matching rows. Export includes all matching rows.</p>}</div>}
     </section>
-    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-slate-900">Available Finance handover files</h2><button className={button} onClick={()=>void load()}>Refresh list</button></div>
-      {files.length===0 ? <p className="text-sm text-slate-500">No files uploaded yet.</p> : <div className="divide-y divide-slate-100">{files.filter(f=>f.name && !f.name.endsWith("/")).map(f=><div key={f.name} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="break-all text-sm font-semibold text-slate-800">{f.name.replace(/^\d{4}-\d{2}-\d{2}T[^_]+_/, "")}</p><p className="text-xs text-slate-500">{f.created_at ? new Date(f.created_at).toLocaleString() : "Stored in CRM"}</p></div><button className={button} onClick={()=>void download(f)}>Download for Finance</button></div>)}</div>}
-    </section>
+    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5"><h2 className="text-lg font-bold text-slate-900">Original files</h2><p className="text-sm text-slate-600">Original uploaded workbooks are retained unchanged for audit and Finance reference.</p>{files.length===0?<p className="text-sm text-slate-500">No original files stored yet.</p>:<div className="divide-y divide-slate-100">{files.map(f=><div key={f.name} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="break-all text-sm font-semibold">{f.name.replace(/^\d{4}-\d{2}-\d{2}T[^_]+_/,"")}<div className="text-xs font-normal text-slate-500">{f.created_at?new Date(f.created_at).toLocaleString():"Stored securely"}</div></div><button className={button} onClick={()=>void downloadOriginal(f)}>Download original</button></div>)}</div>}</section>
   </main>;
 }
