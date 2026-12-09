@@ -78,12 +78,26 @@ export default function StudentSourcesPage() {
     if (e) setError(e.message); else { setNotice("Tuition base and 5% commission calculation saved."); await load(); }
     setBusy("");
   }
+  async function verifyCommission(item: Commission) {
+    if (item.source_response?.verification_status !== "verified" || item.source_response?.match_status !== "matched" || !item.admission_id) {
+      setError("Verify the student source response and match it to an admitted student before verifying commission eligibility.");
+      return;
+    }
+    setBusy(item.id); setError(""); setNotice("");
+    const { error: e } = await supabase.from("referral_commissions").update({ status: "verified" }).eq("id", item.id);
+    if (e) setError(e.message); else { setNotice("Referral eligibility verified. The commission can now be considered for approval."); await load(); }
+    setBusy("");
+  }
   async function approve(item: Commission) {
-    if (item.status !== "verified" && item.status !== "pending_approval") { setError("Verify the referral and fee basis before approval."); return; }
+    if (item.status !== "verified") { setError("Verify the referral and fee basis before approval."); return; }
+    if (item.source_response?.verification_status !== "verified" || item.source_response?.match_status !== "matched" || !item.admission_id) {
+      setError("The student response must be verified and matched to an admitted student before commission approval.");
+      return;
+    }
     if (Number(item.first_semester_tuition_fee) <= 0) { setError("Enter the verified first-semester tuition fee before approval."); return; }
     setBusy(item.id); setError(""); setNotice("");
     const { data: { user } } = await supabase.auth.getUser();
-    const { error: e } = await supabase.from("referral_commissions").update({status:"approved",approved_by:user?.id || null,approved_at:new Date().toISOString(),commission_rate:5,commission_amount:Math.round(Number(item.first_semester_tuition_fee)*0.05*100)/100,decision_notes:noteDrafts[item.id] || item.decision_notes || null}).eq("id",item.id);
+    const { error: e } = await supabase.from("referral_commissions").update({ status: "approved", approved_by: user?.id || null, approved_at: new Date().toISOString(), commission_rate: 5, commission_amount: Math.round(Number(item.first_semester_tuition_fee) * 0.05 * 100) / 100, decision_notes: noteDrafts[item.id] || item.decision_notes || null }).eq("id", item.id);
     if (e) setError(e.message); else { setNotice("Commission approved and recorded in the audit fields."); await load(); }
     setBusy("");
   }
