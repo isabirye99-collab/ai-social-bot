@@ -18,6 +18,7 @@ export type CrmModule =
   | "tasks"
   | "engagement"
   | "marketing"
+  | "student_sources"
   | "strategy"
   | "partnerships"
   | "alumni"
@@ -36,6 +37,7 @@ export const ALL_CRM_MODULES: CrmModule[] = [
   "tasks",
   "engagement",
   "marketing",
+  "student_sources",
   "strategy",
   "partnerships",
   "alumni",
@@ -55,6 +57,7 @@ export const MODULE_LABELS: Record<CrmModule, string> = {
   tasks: "Tasks",
   engagement: "Call Centre & WhatsApp",
   marketing: "Marketing",
+  student_sources: "Student Sources & Referrals",
   strategy: "Strategy & Planning",
   partnerships: "Partnerships",
   alumni: "Alumni",
@@ -76,6 +79,7 @@ export const ROLE_MODULES: Record<CrmRole, CrmModule[]> = {
     "tasks",
     "engagement",
     "marketing",
+    "student_sources",
     "strategy",
     "partnerships",
     "alumni",
@@ -92,6 +96,7 @@ export const ROLE_MODULES: Record<CrmRole, CrmModule[]> = {
     "pipeline",
     "tasks",
     "engagement",
+    "student_sources",
     "strategy",
     "partnerships",
     "shortcourses",
@@ -109,8 +114,8 @@ export const ROLE_MODULES: Record<CrmRole, CrmModule[]> = {
     "advanced",
   ],
   short_courses_coordinator: ["dashboard", "shortcourses", "tasks"],
-  marketing: ["dashboard", "leads", "schools", "engagement", "marketing", "strategy", "partnerships", "alumni", "reports", "advanced"],
-  finance: ["dashboard", "customers", "pipeline", "reports", "advanced"],
+  marketing: ["dashboard", "leads", "schools", "engagement", "marketing", "student_sources", "strategy", "partnerships", "alumni", "reports", "advanced"],
+  finance: ["dashboard", "customers", "pipeline", "student_sources", "reports", "advanced"],
   viewer: ["dashboard", "leads", "schools", "customers", "pipeline", "reports"],
 };
 
