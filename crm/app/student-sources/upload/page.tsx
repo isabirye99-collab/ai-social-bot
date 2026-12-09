@@ -160,7 +160,7 @@ export default function ReferralListUploadPage() {
       if(batchError||!batch) throw new Error(batchError?.message||"Could not create import review batch.");
       for(let i=0;i<staged.length;i+=100) {
         const chunk=staged.slice(i,i+100).map(r=>({...r,batch_id:batch.id}));
-        const {error:insertError}=await supabase.from("student_source_import_rows").insert(chunk);
+        const {error:insertError}=await supabase.from("student_source_import_rows").insert(chunk as never[]);
         if(insertError) throw new Error(`Import batch created, but row upload stopped at ${i} of ${staged.length}: ${insertError.message}. Refresh and check the batch before retrying.`);
       }
       setNotice(`Workbook analysed and staged: ${staged.length.toLocaleString()} rows across ${workbook.SheetNames.length} sheets. Original file retained. No CRM student records were changed.`);
