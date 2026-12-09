@@ -77,6 +77,7 @@ export default function StudentSourcesPage() {
     if (/promotional stall|education fair|exhibition|open day/.test(primary)) return "Promotional event / stall";
     if (/other/.test(primary)) return "Other";
     if (/friend|family|recommender|recomended by|referr/.test(all)) return "Friend / referral";
+    if (String(d["Recomended by"] ?? "").trim() || String(d["Recommender's name"] ?? "").trim() || String(d["Please Specify the name (Both Names) of the person"] ?? "").trim()) return "Friend / referral";
     if (/social media|facebook|whatsapp|instagram|tiktok|twitter|linkedin|youtube/.test(all)) return "Social media";
     if (/internet|website|online|search engine|google/.test(all)) return "Website / internet search";
     return "Other recorded source";
