@@ -71,6 +71,19 @@ type IntakeTarget = {
   plan_status: string;
 };
 
+type ConfiguredIntake = { value: string; year: number; month: number; label: string };
+
+const FALLBACK_INTAKES: ConfiguredIntake[] = [
+  { value: "2026-8", year: 2026, month: 8, label: "August 2026" },
+  { value: "2026-11", year: 2026, month: 11, label: "November 2026" },
+  { value: "2027-2", year: 2027, month: 2, label: "February 2027" },
+  { value: "2027-4", year: 2027, month: 4, label: "April 2027" },
+  { value: "2027-8", year: 2027, month: 8, label: "August 2027" },
+  { value: "2027-11", year: 2027, month: 11, label: "November 2027" },
+  { value: "2028-2", year: 2028, month: 2, label: "February 2028" },
+  { value: "2028-8", year: 2028, month: 8, label: "August 2028" },
+];
+
 function sameDay(
   dateValue: string | null | undefined,
   reference = new Date(),
@@ -283,6 +296,7 @@ export default function DashboardPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [selectedIntake, setSelectedIntake] = useIntakeSelection();
+  const [configuredIntakes, setConfiguredIntakes] = useState<ConfiguredIntake[]>(FALLBACK_INTAKES);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [pipelineStages, setPipelineStages] = useState<
     PipelineStage[]
@@ -332,6 +346,18 @@ export default function DashboardPage() {
       const currentProfile = profileData as Profile | null;
 
       setProfile(currentProfile);
+
+      // Use the central intake list configured in Settings, with a safe fallback.
+      const { data: settingsRow } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
+      const savedIntakes = (settingsRow?.preferences as { intakes?: ConfiguredIntake[] } | null)?.intakes;
+      if (Array.isArray(savedIntakes)) {
+        const validIntakes = savedIntakes.filter((item) =>
+          item && typeof item.value === "string" && /^\d{4}-(?:[1-9]|1[0-2])$/.test(item.value) &&
+          Number.isInteger(Number(item.year)) && Number.isInteger(Number(item.month)) &&
+          Number(item.month) >= 1 && Number(item.month) <= 12 && typeof item.label === "string" && !!item.label.trim()
+        );
+        if (validIntakes.length) setConfiguredIntakes(validIntakes.sort((a, b) => a.year - b.year || a.month - b.month));
+      }
 
       const salesperson =
         currentProfile?.role === "salesperson";
@@ -1121,12 +1147,7 @@ export default function DashboardPage() {
                 <select value={selectedIntake} onChange={(event) => setSelectedIntake(event.target.value)} aria-label="Select recruitment intake" className="min-w-[170px] rounded-lg border border-[#cfded4] bg-white px-3 py-2 text-xs font-semibold text-[#173b2b]">
                   <option value="all">All Intakes</option>
                   <option value="unassigned">Needs intake assignment</option>
-                  <option value="2026-11">November 2026</option>
-                  <option value="2027-2">February 2027</option>
-                  <option value="2027-4">April 2027</option>
-                  <option value="2027-8">August 2027</option>
-                  <option value="2027-11">November 2027</option>
-                  <option value="2028-2">February 2028</option>
+                  {configuredIntakes.map((intake) => <option key={intake.value} value={intake.value}>{intake.label}</option>)}
                 </select>
               </label>
               <Link
