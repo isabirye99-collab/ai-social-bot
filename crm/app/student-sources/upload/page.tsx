@@ -180,6 +180,85 @@ export default function ReferralListUploadPage() {
     if(e) setError(e.message); else {setNotice(status==="approved"?"Import marked reviewed and approved for Finance export.":"Import returned to review."); await loadBatches();}
     setBusy(false);
   }
+  const valueFor = (data:Record<string,unknown>, pattern:RegExp) => {
+    const hit=Object.entries(data).find(([key,value])=>pattern.test(key)&&String(value??"").trim()!=="");
+    return hit ? String(hit[1]).trim() : "";
+  };
+  const normKey = (value:string) => value.trim().toLowerCase().replace(/[^a-z0-9@+]/g,"");
+  async function publishSelected() {
+    if(!activeBatch || !selectedRows.length) {setError("Select one or more pending rows to publish.");return;}
+    const chosen=rows.filter(r=>selectedRows.includes(r.id)&&r.publish_status==="pending");
+    if(!chosen.length) {setError("The selected rows have already been processed. Refresh the batch and select pending rows.");return;}
+    if(!window.confirm("Publish "+chosen.length+" selected source/referral rows to Student Sources & Referrals? Records will remain pending verification and no commission claims or payments will be created.")) return;
+    setBusy(true);setError("");setNotice("");
+    let published=0,duplicates=0,skipped=0;
+    try {
+      const existing: {student_name:string;student_phone:string|null;student_email:string|null;intake_year:number|null;intake_month:number|null}[]=[];
+      let from=0;
+      while(true) {
+        const {data,error:e}=await supabase.from("student_source_responses").select("student_name,student_phone,student_email,intake_year,intake_month").range(from,from+999);
+        if(e) throw new Error("Could not check existing source records for duplicates: "+e.message);
+        const page=(data||[]) as typeof existing;
+        existing.push(...page);
+        if(page.length<1000) break;
+        from+=1000;
+      }
+      const knownPhones=new Set(existing.map(x=>normKey(x.student_phone||"")).filter(Boolean));
+      const knownEmails=new Set(existing.map(x=>normKey(x.student_email||"")).filter(Boolean));
+      const knownNames=new Set(existing.map(x=>normKey(x.student_name||"")).filter(Boolean));
+      const categoryOptions=["Alumni","Individuals","Other referral partners","Staff","Current students","Education agents","Schools or organisations"];
+      for(const row of chosen) {
+        const data=row.raw_data;
+        const studentName=valueFor(data,/student.?name|full.?name|^name$/i);
+        const phone=valueFor(data,/phone|mobile|whatsapp|contact number|telephone/i);
+        const email=valueFor(data,/e.?mail/i);
+        const programme=valueFor(data,/programme|program|course/i);
+        const referrer=valueFor(data,/referrer|referred by|specify.*name|person.*name|agent name/i);
+        const explicitSource=valueFor(data,/first source|source channel|marketing source|lead source|how did you hear|source of/i);
+        const month=row.intake_month;
+        const identityPhone=normKey(phone), identityEmail=normKey(email), identityName=normKey(studentName);
+        if(!studentName || !month || !row.intake_year || ![2,4,8,11].includes(month) || (!identityPhone&&!identityEmail)) {
+          await supabase.from("student_source_import_rows").update({publish_status:"skipped"}).eq("id",row.id);
+          skipped++; continue;
+        }
+        if((identityPhone&&knownPhones.has(identityPhone))||(identityEmail&&knownEmails.has(identityEmail))||(!identityPhone&&!identityEmail&&identityName&&knownNames.has(identityName))) {
+          await supabase.from("student_source_import_rows").update({publish_status:"duplicate"}).eq("id",row.id);
+          duplicates++; continue;
+        }
+        const rawCategory=valueFor(data,/referrer category|referral category|partner category/i);
+        const category=categoryOptions.find(c=>c.toLowerCase()===rawCategory.toLowerCase())||null;
+        const payload={
+          student_name:studentName, student_phone:phone||null, student_email:email||null,
+          programme:programme||null, intake_year:row.intake_year, intake_month:month,
+          first_source:explicitSource||"Referral List Import", influential_factor:null,
+          referrer_category:category, referrer_name:referrer||null, referrer_contact:null,
+          privacy_consent:false, match_status:"review_required", verification_status:"pending",
+          review_notes:"Imported from "+(active?.original_file_name||"source workbook")+" — sheet "+row.sheet_name+", row "+row.source_row_number+". Requires verification before any commission assessment."
+        };
+        const {data:inserted,error:e}=await supabase.from("student_source_responses").insert(payload).select("id").single();
+        if(e) {
+          if(/duplicate|unique/i.test(e.message)) {
+            await supabase.from("student_source_import_rows").update({publish_status:"duplicate"}).eq("id",row.id);
+            duplicates++; continue;
+          }
+          throw new Error("Published "+published+" rows before an insert failed at source row "+row.source_row_number+": "+e.message);
+        }
+        const {error:trackingError}=await supabase.from("student_source_import_rows").update({publish_status:"published",published_response_id:inserted.id,published_at:new Date().toISOString()}).eq("id",row.id);
+        if(trackingError) throw new Error("The source record was published, but import tracking failed for source row "+row.source_row_number+": "+trackingError.message+". Refresh before retrying; duplicate checks will protect against re-insertion.");
+        if(identityPhone) knownPhones.add(identityPhone);
+        if(identityEmail) knownEmails.add(identityEmail);
+        if(identityName) knownNames.add(identityName);
+        published++;
+      }
+      const {error:batchError}=await supabase.from("student_source_import_batches").update({status:"approved",updated_at:new Date().toISOString()}).eq("id",activeBatch);
+      if(batchError) throw new Error("Rows were processed, but batch status update failed: "+batchError.message);
+      setSelectedRows([]);
+      await loadRows(activeBatch);await loadBatches();
+      setNotice("Publish complete: "+published+" added to Student Sources & Referrals; "+duplicates+" flagged as duplicates; "+skipped+" skipped because required student/contact/intake details were missing or unsupported. All published records remain pending verification; no commission claims were created.");
+    } catch(e) {setError(e instanceof Error?e.message:"Could not publish the selected source rows.");}
+    finally {setBusy(false);}
+  }
+
   async function exportWorkbook() {
     if(!activeBatch||!active) return;
     setBusy(true); setError("");
