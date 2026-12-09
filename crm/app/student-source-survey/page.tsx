@@ -6,11 +6,11 @@ const sourceOptions = ["Friend or family", "CIU alumnus/alumna", "Current studen
 const referrerTypes = ["Alumni", "Individuals", "Other referral partners", "Staff", "Current students", "Education agents", "Schools or organisations"];
 
 export default function StudentSourceSurveyPage() {
-  const [form, setForm] = useState({ ciu_number: "", student_name: "", student_phone: "", student_email: "", programme: "", intake_year: "", intake_month: "", first_source: "", influential_factor: "", referrer_category: "", referrer_name: "", referrer_contact: "", other_source: "", privacy_consent: false, website: "" });
+  type SurveyForm = { ciu_number: string; student_name: string; student_phone: string; student_email: string; programme: string; intake_year: string; intake_month: string; first_source: string; influential_factor: string; referrer_category: string; referrer_name: string; referrer_contact: string; other_source: string; privacy_consent: boolean; website: string };\n  const [form, setForm] = useState<SurveyForm>({ ciu_number: "", student_name: "", student_phone: "", student_email: "", programme: "", intake_year: "", intake_month: "", first_source: "", influential_factor: "", referrer_category: "", referrer_name: "", referrer_contact: "", other_source: "", privacy_consent: false, website: "" });
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
-  const set = (key: keyof typeof form, value: string | boolean) => setForm(old => ({ ...old, [key]: value }));
+  const set = <K extends keyof SurveyForm>(key: K, value: SurveyForm[K]) => setForm(old => ({ ...old, [key]: value }));
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setSaving(true); setError("");
