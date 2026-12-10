@@ -19,6 +19,7 @@ type Commission = {
 };
 
 const feedbackChannelKeys = [1,2,3,4,5].map(i => "Have you seen CIU Advertised through any of the following  [Row "+i+"]");
+const feedbackQuestionFields = ["Timestamp","Email","Full Names","Gender:","Phone Number","Secondary School/ High School","Program",...feedbackChannelKeys,"Which of these would you say was the most influential in your choice of CIU","Please Specify the name (Both Names) of the person","Tick a number indicating how likely you would be to recommend CIU to a friend","Please tell  the reason for the above answer"];
 function parseCsvText(text: string): Record<string,string>[] {
   const rows:string[][]=[]; let row:string[]=[]; let cell=""; let quoted=false;
   for(let i=0;i<text.length;i++){ const ch=text[i]; if(ch==='"'){ if(quoted && text[i+1]==='"'){cell+='"';i++;} else quoted=!quoted; } else if(ch===','&&!quoted){row.push(cell);cell="";} else if((ch==='\n'||ch==='\r')&&!quoted){ if(ch==='\r'&&text[i+1]==='\n')i++; row.push(cell); if(row.some(v=>v.trim()!==''))rows.push(row); row=[];cell="";} else cell+=ch; }
@@ -102,6 +103,11 @@ export default function StudentSourcesPage() {
       await load();
     } catch(e) { setError(e instanceof Error?e.message:"Unable to import feedback CSV."); } finally { setFeedbackUploadBusy(false); }
   };
+  function downloadFeedbackCsv() {
+    const csvCell=(v:unknown)=>'"'+String(v??"").replaceAll('"','""')+'"';
+    const csv=[feedbackQuestionFields.map(csvCell).join(","),...feedbackRows.map(r=>feedbackQuestionFields.map(k=>csvCell(r.raw_data?.[k])).join(","))].join("\\r\\n");
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));const a=document.createElement("a");a.href=url;a.download="ciu-feedback-form-all-fields.csv";a.click();URL.revokeObjectURL(url);
+  }
   const filteredResponses = useMemo(() => responses.filter(x => (intake === "all" || intake === `${x.intake_year || ""}-${x.intake_month || ""}`) && [x.student_name,x.ciu_number,x.referrer_name,x.first_source,x.programme].some(v => (v || "").toLowerCase().includes(query.toLowerCase()))), [responses,intake,query]);
   const filteredCommissions = useMemo(() => commissions.filter(x => (intake === "all" || intake === `${x.intake_year || ""}-${x.intake_month || ""}`) && [x.referrer_name,x.programme,x.status,x.referrer_category].some(v => (v || "").toLowerCase().includes(query.toLowerCase()))), [commissions,intake,query]);
   const filteredImportRows = useMemo(() => importRows.filter(r => (intake === "all" || (String(r.intake_year || "") + "-" + String(r.intake_month || "")) === intake) && Object.values(r.raw_data || {}).some(v => String(v ?? "").toLowerCase().includes(query.toLowerCase()))), [importRows,intake,query]);
@@ -163,6 +169,19 @@ export default function StudentSourcesPage() {
       averageRecommendation:scores.length?(scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1):"—"
     };
   }, [feedbackRows]);
+  const feedbackSourceByIntake = useMemo(() => {
+    const groups = new Map<string,{label:string;total:number;categories:Record<string,number>}>();
+    for (const r of feedbackRows) {
+      const label = r.intake_year && r.intake_month ? intakeLabel(r.intake_year,r.intake_month) : "Unassigned / needs review";
+      const g = groups.get(label) || {label,total:0,categories:{}};
+      g.total++;
+      const source=String(r.raw_data?.["Which of these would you say was the most influential in your choice of CIU"]??"").trim();
+      const s=source.toLowerCase();
+      const category=!source?"Not recorded":/friend|family|recommended by/.test(s)?"Friend / referral":/social media|whatsapp|facebook|instagram|tiktok|youtube|linkedin/.test(s)?"Social media":/internet|search|website|google|online/.test(s)?"Website / internet search":/school visit|school/.test(s)?"School visit":/brochure|poster|flyer|newspaper|print/.test(s)?"Brochures / print":/radio|television|tv/.test(s)?"Radio / television":/other/.test(s)?"Other":"Other recorded";
+      g.categories[category]=(g.categories[category]||0)+1; groups.set(label,g);
+    }
+    return Array.from(groups.values()).sort((a,b)=>a.label.localeCompare(b.label));
+  },[feedbackRows]);
   const importedCategoryTotals = useMemo(() => {
     const totals:Record<string,number> = {};
     importedSourceAnalysis.forEach(g=>Object.entries(g.categories).forEach(([k,v])=>{totals[k]=(totals[k]||0)+v;}));
@@ -255,9 +274,10 @@ export default function StudentSourcesPage() {
         <p className="text-xs text-slate-500">These are source-category counts from the imported list, not the live survey response count or commission register. Because older sheets use inconsistent source fields, review the raw source details in Manage imports when a category looks unexpected.</p>
       </section>
             <section className="space-y-4 rounded-xl border border-sky-200 bg-white p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">Google Form feedback — full-field analysis</h2><p className="mt-1 text-sm text-slate-600">Imports the actual Google Forms CSV into a separate feedback table, preserving every original column. This does not create commission claims or alter student source records.</p></div><label className={primary+" cursor-pointer"}>{feedbackUploadBusy?"Importing CSV…":"Import feedback CSV"}<input type="file" accept=".csv,text/csv" className="hidden" disabled={feedbackUploadBusy} onChange={e=>{const file=e.target.files?.[0];if(file)void importFeedbackCsv(file);e.currentTarget.value="";}} /></label></div>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">Google Form feedback — full-field analysis</h2><p className="mt-1 text-sm text-slate-600">Imports the actual Google Forms CSV into a separate feedback table, preserving every original column. This does not create commission claims or alter student source records.</p></div><label className={primary+" cursor-pointer"}>{feedbackUploadBusy?"Importing CSV…":"Import feedback CSV"}<input type="file" accept=".csv,text/csv" className="hidden" disabled={feedbackUploadBusy} onChange={e=>{const file=e.target.files?.[0];if(file)void importFeedbackCsv(file);e.currentTarget.value="";}} /></label><button className={button} onClick={downloadFeedbackCsv} disabled={feedbackRows.length===0}>Export all 16 fields</button></div>
         <div className="text-sm text-slate-600">Imported feedback responses: <strong>{feedbackRecords.length.toLocaleString()}</strong>. The CSV has no intake column. Import tries exact email/phone matches to admissions; ambiguous or unmatched records remain unassigned for review.</div>
-        <div><h2 className="text-lg font-extrabold text-slate-900">Feedback analysis</h2><p className="mt-1 text-sm text-slate-600">The original question columns are preserved. Advertising channels, most influential source, school, programme, gender, recommendation scores, named referrers and written feedback are analysed separately.</p></div>
+        <div className="rounded-lg border border-slate-100 p-3"><h3 className="font-bold text-slate-900">Most influential source by intake</h3><p className="mb-2 text-xs text-slate-500">Counts use the one primary-influence answer. Advertising-channel rows are reported separately because a student may have selected several.</p><div className="overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr>{["Intake","Responses","Friend / referral","Social media","Website / internet","School visit","Brochures / print","Radio / TV","Other","Not recorded"].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{feedbackSourceByIntake.map(g=><tr key={g.label} className="border-t border-slate-100"><td className="p-2 font-semibold">{g.label}</td><td className="p-2">{g.total}</td>{["Friend / referral","Social media","Website / internet search","School visit","Brochures / print","Radio / television","Other","Not recorded"].map(k=><td key={k} className="p-2">{g.categories[k]||0}</td>)}</tr>)}{feedbackSourceByIntake.length===0&&<tr><td colSpan={10} className="p-4 text-center text-slate-500">No feedback rows to analyse yet.</td></tr>}</tbody></table></div></div>
+          <div><h2 className="text-lg font-extrabold text-slate-900">Feedback analysis</h2><p className="mt-1 text-sm text-slate-600">The original question columns are preserved. Advertising channels, most influential source, school, programme, gender, recommendation scores, named referrers and written feedback are analysed separately.</p></div>
         {feedbackRows.length===0 ? <div className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No feedback responses match this intake and search. Upload the CSV above if the feedback register is empty. The source CSV has no intake column, so intake-by-intake figures require a reliable match to CRM student records.</div> : <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:"Feedback responses",value:feedbackFieldSummary.responseCount},{label:"Named referrers",value:feedbackFieldSummary.namedReferrers},{label:"Written reasons",value:feedbackFieldSummary.completedReasons},{label:"Average recommendation",value:feedbackFieldSummary.averageRecommendation+" / 10"}].map(x=><div key={x.label} className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">{x.label}</p><p className="mt-1 text-2xl font-extrabold text-slate-900">{x.value}</p></div>)}</div>
           <div className="grid gap-4 xl:grid-cols-2">
