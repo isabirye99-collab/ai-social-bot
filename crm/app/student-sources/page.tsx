@@ -10,12 +10,22 @@ type SourceResponse = {
   referrer_contact: string | null; match_status: string; verification_status: string; submitted_at: string;
 };
 type ImportedSourceRow = { id:string; sheet_name:string; source_row_number:number; intake_year:number|null; intake_month:number|null; intake_label:string; raw_data:Record<string,unknown>; row_issues:string[]|null; publish_status:string|null };
+type FeedbackRecord = { id:string; raw_data:Record<string,unknown>; intake_year:number|null; intake_month:number|null; response_timestamp:string|null; response_fingerprint:string; match_status:string };
 type Commission = {
   id: string; source_response_id: string; admission_id: string | null; referrer_category: string; referrer_name: string;
   referrer_contact: string | null; programme: string | null; intake_year: number | null; intake_month: number | null;
   first_semester_tuition_fee: number; commission_rate: number; commission_amount: number; status: string;
   payment_reference: string | null; decision_notes: string | null; created_at: string; source_response?: { verification_status: string; match_status: string } | { verification_status: string; match_status: string }[] | null;
 };
+
+const feedbackChannelKeys = [1,2,3,4,5].map(i => "Have you seen CIU Advertised through any of the following  [Row "+i+"]");
+function parseCsvText(text: string): Record<string,string>[] {
+  const rows:string[][]=[]; let row:string[]=[]; let cell=""; let quoted=false;
+  for(let i=0;i<text.length;i++){ const ch=text[i]; if(ch==='"'){ if(quoted && text[i+1]==='"'){cell+='"';i++;} else quoted=!quoted; } else if(ch===','&&!quoted){row.push(cell);cell="";} else if((ch==='\n'||ch==='\r')&&!quoted){ if(ch==='\r'&&text[i+1]==='\n')i++; row.push(cell); if(row.some(v=>v.trim()!==''))rows.push(row); row=[];cell="";} else cell+=ch; }
+  row.push(cell); if(row.some(v=>v.trim()!==''))rows.push(row); if(!rows.length)return [];
+  const headers=rows[0].map(v=>v.replace(/^\uFEFF/,"").trim());
+  return rows.slice(1).map(values=>Object.fromEntries(headers.map((h,i)=>[h,values[i]??""])));
+}
 const sources = ["Friend or family","CIU alumnus/alumna","Current student","Staff member","School or education agent","Social media","CIU website or online search","Radio or television","Education fair or school visit","Employer or colleague","Other"];
 const intakeLabel = (year: number | null, month: number | null) => year && month ? new Date(year, month - 1, 1).toLocaleDateString("en-GB", { month:"long", year:"numeric" }) : "Unassigned";
 const kampalaDateKey = (value: string | Date) => { const parts = new Intl.DateTimeFormat("en-GB", { timeZone:"Africa/Kampala", year:"numeric", month:"2-digit", day:"2-digit" }).formatToParts(new Date(value)); const p = Object.fromEntries(parts.map(x=>[x.type,x.value])); return `${p.year}-${p.month}-${p.day}`; };
@@ -29,6 +39,8 @@ export default function StudentSourcesPage() {
   const [responses, setResponses] = useState<SourceResponse[]>([]);
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [importRows, setImportRows] = useState<ImportedSourceRow[]>([]);
+  const [feedbackRecords, setFeedbackRecords] = useState<FeedbackRecord[]>([]);
+  const [feedbackUploadBusy, setFeedbackUploadBusy] = useState(false);
   const [importIntakes, setImportIntakes] = useState<Array<{intake_year:number; intake_month:number}>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -42,18 +54,45 @@ export default function StudentSourcesPage() {
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    const [a,b,c] = await Promise.all([
+    const [a,b,c,d] = await Promise.all([
       supabase.from("student_source_responses").select("id,admission_id,ciu_number,student_name,student_phone,student_email,programme,intake_year,intake_month,first_source,influential_factor,referrer_category,referrer_name,referrer_contact,match_status,verification_status,submitted_at").order("submitted_at",{ascending:false}).limit(3000),
       supabase.from("referral_commissions").select("id,source_response_id,admission_id,referrer_category,referrer_name,referrer_contact,programme,intake_year,intake_month,first_semester_tuition_fee,commission_rate,commission_amount,status,payment_reference,decision_notes,created_at,source_response:student_source_responses(verification_status,match_status)").order("created_at",{ascending:false}).limit(3000),
-      supabase.from("student_source_import_rows").select("id,sheet_name,source_row_number,intake_year,intake_month,intake_label,raw_data,row_issues,publish_status").order("source_row_number",{ascending:true}).limit(5000)
+      supabase.from("student_source_import_rows").select("id,sheet_name,source_row_number,intake_year,intake_month,intake_label,raw_data,row_issues,publish_status").order("source_row_number",{ascending:true}).limit(5000),
+      supabase.from("student_source_feedback_responses").select("id,raw_data,intake_year,intake_month,response_timestamp,response_fingerprint,match_status").order("response_timestamp",{ascending:false}).limit(5000)
     ]);
     if (a.error || b.error) setError((a.error || b.error)?.message || "Unable to load student source data. Apply the new database migration before using this module.");
     else { setResponses((a.data || []) as SourceResponse[]); setCommissions((b.data || []) as Commission[]); }
     if (!c.error) { const rows=(c.data || []) as ImportedSourceRow[]; setImportRows(rows); setImportIntakes(rows.filter(x=>typeof x.intake_year==="number"&&typeof x.intake_month==="number").map(x=>({intake_year:x.intake_year as number,intake_month:x.intake_month as number}))); }
+    if (!d.error) setFeedbackRecords((d.data || []) as FeedbackRecord[]);
     setLoading(false);
   }, [supabase]);
   useEffect(() => { void load(); }, [load]);
 
+
+  const importFeedbackCsv = async (file: File) => {
+    setFeedbackUploadBusy(true); setError(""); setNotice("");
+    try {
+      if (!file.name.toLowerCase().endsWith(".csv")) throw new Error("Please select the Google Forms CSV export (.csv).");
+      const records=parseCsvText(await file.text());
+      if (!records.length) throw new Error("The CSV contains no response rows.");
+      const required=["Timestamp","Email","Full Names","Program"];
+      const headers=Object.keys(records[0]);
+      const missing=required.filter(k=>!headers.includes(k));
+      if(missing.length) throw new Error("This file does not match the expected CIU feedback form. Missing columns: "+missing.join(", "));
+      const rows=records.map(raw=>{
+        const email=String(raw["Email"]??"").trim().toLowerCase(), stamp=String(raw["Timestamp"]??"").trim(), phone=String(raw["Phone Number"]??"").trim();
+        const scoreText=String(raw["Tick a number indicating how likely you would be to recommend CIU to a friend"]??"").trim();
+        const parsedDate=new Date(stamp), response_timestamp=Number.isNaN(parsedDate.getTime())?null:parsedDate.toISOString();
+        const response_fingerprint=[email,stamp,phone].join("|").toLowerCase();
+        const channels=Object.fromEntries(feedbackChannelKeys.map(k=>[k,String(raw[k]??"").trim()]));
+        return {form_name:file.name.replace(/\.csv$/i,""),response_timestamp,email:email||null,full_name:String(raw["Full Names"]??"").trim()||null,gender:String(raw["Gender:"]??"").trim()||null,phone:phone||null,secondary_school:String(raw["Secondary School/ High School"]??"").trim()||null,programme:String(raw["Program"]??"").trim()||null,advertising_channels:channels,most_influential_source:String(raw["Which of these would you say was the most influential in your choice of CIU"]??"").trim()||null,referrer_name:String(raw["Please Specify the name (Both Names) of the person"]??"").trim()||null,recommendation_score:scoreText&&Number.isFinite(Number(scoreText))?Number(scoreText):null,recommendation_reason:String(raw["Please tell  the reason for the above answer"]??"").trim()||null,raw_data:raw,response_fingerprint};
+      }).filter(r=>r.response_fingerprint!=="||");
+      let inserted=0;
+      for(let i=0;i<rows.length;i+=50){const {data,error:e}=await supabase.from("student_source_feedback_responses").upsert(rows.slice(i,i+50),{onConflict:"response_fingerprint",ignoreDuplicates:true}).select("id");if(e)throw e;inserted+=(data||[]).length;}
+      setNotice("Processed "+rows.length+" responses. "+inserted+" new rows were imported; matching existing responses were left unchanged.");
+      await load();
+    } catch(e) { setError(e instanceof Error?e.message:"Unable to import feedback CSV."); } finally { setFeedbackUploadBusy(false); }
+  };
   const filteredResponses = useMemo(() => responses.filter(x => (intake === "all" || intake === `${x.intake_year || ""}-${x.intake_month || ""}`) && [x.student_name,x.ciu_number,x.referrer_name,x.first_source,x.programme].some(v => (v || "").toLowerCase().includes(query.toLowerCase()))), [responses,intake,query]);
   const filteredCommissions = useMemo(() => commissions.filter(x => (intake === "all" || intake === `${x.intake_year || ""}-${x.intake_month || ""}`) && [x.referrer_name,x.programme,x.status,x.referrer_category].some(v => (v || "").toLowerCase().includes(query.toLowerCase()))), [commissions,intake,query]);
   const filteredImportRows = useMemo(() => importRows.filter(r => (intake === "all" || (String(r.intake_year || "") + "-" + String(r.intake_month || "")) === intake) && Object.values(r.raw_data || {}).some(v => String(v ?? "").toLowerCase().includes(query.toLowerCase()))), [importRows,intake,query]);
@@ -97,11 +136,7 @@ export default function StudentSourcesPage() {
     }
     return Array.from(groups.values()).sort((a,b)=>a.label.localeCompare(b.label)).map(g=>({...g,topSource:Object.entries(g.categories).filter(([k])=>k!=="Not recorded").sort((a,b)=>b[1]-a[1])[0]?.[0] || "Not recorded"}));
   }, [importRows,intake]);
-  const feedbackRows = useMemo(() => filteredImportRows.filter(r => {
-    const d = r.raw_data || {};
-    return Object.prototype.hasOwnProperty.call(d, "Which of these would you say was the most influential in your choice of CIU")
-      || Object.prototype.hasOwnProperty.call(d, "Tick a number indicating how likely you would be to recommend CIU to a friend");
-  }), [filteredImportRows]);
+  const feedbackRows = useMemo(() => feedbackRecords.filter(r => (intake === "all" || (String(r.intake_year || "") + "-" + String(r.intake_month || "")) === intake) && Object.values(r.raw_data || {}).some(v => String(v ?? "").toLowerCase().includes(query.toLowerCase()))), [feedbackRecords,intake,query]);
   const feedbackFieldSummary = useMemo(() => {
     const countValues = (key: string) => {
       const counts = new Map<string, number>();
@@ -211,6 +246,10 @@ export default function StudentSourcesPage() {
         <p className="text-xs text-slate-500">These are source-category counts from the imported list, not the live survey response count or commission register. Because older sheets use inconsistent source fields, review the raw source details in Manage imports when a category looks unexpected.</p>
       </section>
             <section className="space-y-4 rounded-xl border border-sky-200 bg-white p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">Google Form feedback — full-field analysis</h2><p className="mt-1 text-sm text-slate-600">Imports the actual Google Forms CSV into a separate feedback table, preserving every original column. This does not create commission claims or alter student source records.</p></div><label className={primary+" cursor-pointer"}>{feedbackUploadBusy?"Importing CSV…":"Import feedback CSV"}<input type="file" accept=".csv,text/csv" className="hidden" disabled={feedbackUploadBusy} onChange={e=>{const file=e.target.files?.[0];if(file)void importFeedbackCsv(file);e.currentTarget.value="";}} /></label></div>
+        <div className="text-sm text-slate-600">Imported feedback responses: <strong>{feedbackRecords.length.toLocaleString()}</strong>. The CSV has no intake column; intake breakdowns stay unassigned until matched to student records.</div>
+        {feedbackRows.length===0 ? <div className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Choose <strong>Import feedback CSV</strong> and select “CIU Feedback Form August 2026.csv”. Re-imports are deduplicated and do not overwrite existing records.</div> : <>
+
         <div><h2 className="text-lg font-extrabold text-slate-900">Google Form feedback — full-field analysis</h2><p className="mt-1 text-sm text-slate-600">Preserves all 16 question columns from the August 2026 feedback CSV. Advertising channels are analysed separately from the most influential source; school, programme, gender, recommendation scores, referrer names and written feedback are included.</p></div>
         {feedbackRows.length===0 ? <div className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">The Google Form feedback CSV is not in the CRM import list yet. Upload <strong>CIU Feedback Form August 2026.csv</strong> through Manage imports to populate this report. The file supplied in this chat has not been written into the CRM database. The CSV has no intake column, so intake-by-intake figures require a reliable match to CRM student records or manual intake assignment.</div> : <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:"Feedback responses",value:feedbackFieldSummary.responseCount},{label:"Named referrers",value:feedbackFieldSummary.namedReferrers},{label:"Written reasons",value:feedbackFieldSummary.completedReasons},{label:"Average recommendation",value:feedbackFieldSummary.averageRecommendation+" / 10"}].map(x=><div key={x.label} className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">{x.label}</p><p className="mt-1 text-2xl font-extrabold text-slate-900">{x.value}</p></div>)}</div>
