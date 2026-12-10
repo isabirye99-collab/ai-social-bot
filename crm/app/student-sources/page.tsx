@@ -105,7 +105,7 @@ export default function StudentSourcesPage() {
   };
   function downloadFeedbackCsv() {
     const csvCell=(v:unknown)=>'"'+String(v??"").replaceAll('"','""')+'"';
-    const csv=[feedbackQuestionFields.map(csvCell).join(","),...feedbackRows.map(r=>feedbackQuestionFields.map(k=>csvCell(r.raw_data?.[k])).join(","))].join("\\r\\n");
+    const csv=[feedbackQuestionFields.map(csvCell).join(","),...feedbackRows.map(r=>feedbackQuestionFields.map(k=>csvCell(r.raw_data?.[k])).join(","))].join("\r\n");
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));const a=document.createElement("a");a.href=url;a.download="ciu-feedback-form-all-fields.csv";a.click();URL.revokeObjectURL(url);
   }
   const filteredResponses = useMemo(() => responses.filter(x => (intake === "all" || intake === `${x.intake_year || ""}-${x.intake_month || ""}`) && [x.student_name,x.ciu_number,x.referrer_name,x.first_source,x.programme].some(v => (v || "").toLowerCase().includes(query.toLowerCase()))), [responses,intake,query]);
