@@ -78,7 +78,7 @@ export default function AlumniPage() {
         supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).neq("status", "completed").neq("status", "cancelled").eq("due_date", todayKey),
         supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).in("status", ["open", "in_progress"]),
         supabase.from("alumni_profile_updates").select("id", { count: "exact", head: true }).eq("review_status", "pending"),
-        supabase.from("alumni").select("id", { count: "exact", head: true }).eq("duplicate_review_status", "unreviewed"),
+        supabase.from("alumni_duplicate_candidates").select("id", { count: "exact", head: true }).eq("duplicate_review_status", "unreviewed"),
       ]);
       const queryError = [all, review, good, work, overdueTasks, dueTodayTasks, activeTasks, pendingUpdates, duplicateFlags].find((result) => result.error)?.error;
       if (queryError) throw queryError;
@@ -220,7 +220,7 @@ export default function AlumniPage() {
         <button type="button" onClick={() => void load()} style={{ border: "1px solid #d9e4dd", background: "#fff", color: brand, borderRadius: 8, padding: "9px 13px", fontWeight: 750, cursor: "pointer" }}>Refresh priorities</button>
       </div>
       <div role="status" style={{ margin: "15px 0", borderRadius: 10, padding: "12px 14px", background: priorityCounts.overdueTasks ? "#fff5e8" : "#eff8f1", border: "1px solid " + (priorityCounts.overdueTasks ? "#f1d6a8" : "#d7eadc"), color: priorityCounts.overdueTasks ? "#8a4b08" : "#17643f", fontSize: 13, fontWeight: 800 }}>
-        {loading ? "Checking saved alumni work records…" : priorityCounts.overdueTasks ? priorityCounts.overdueTasks.toLocaleString() + " overdue follow-up task(s) need attention" : "No overdue items identified"}
+        {loading ? "Checking saved alumni work records…" : priorityCounts.overdueTasks ? priorityCounts.overdueTasks.toLocaleString() + " overdue follow-up task(s) need attention" : priorityCounts.activeTasks === 0 ? "No follow-up tasks have been created yet. Start by creating the first alumni follow-up." : priorityCounts.dueTodayTasks ? priorityCounts.dueTodayTasks.toLocaleString() + " follow-up task(s) are due today" : "No overdue items identified"}
       </div>
       <p style={{ margin: "0 0 12px", color: "#718078", fontSize: 12 }}>Start with overdue work, then handle today&apos;s follow-ups and pending profile actions.</p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 12, marginBottom: 20 }}>
@@ -239,7 +239,7 @@ export default function AlumniPage() {
         <section style={{ border: "1px solid #e4ebe6", borderRadius: 11, padding: 16 }}>
           <h3 style={{ margin: 0, fontSize: 15, fontWeight: 850 }}>Follow-ups needing attention</h3>
           <p style={{ margin: "5px 0 12px", fontSize: 12, color: "#718078" }}>Overdue and due-today tasks saved in the alumni work register.</p>
-          <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 10 }}>{loading ? "Checking tasks…" : priorityCounts.overdueTasks + priorityCounts.dueTodayTasks === 0 ? "No overdue or due-today tasks identified" : (priorityCounts.overdueTasks + priorityCounts.dueTodayTasks).toLocaleString() + " task(s) to work through"}</div>
+          <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 10 }}>{loading ? "Checking tasks…" : priorityCounts.activeTasks === 0 ? "The alumni task register is empty. Create follow-up tasks to start building your daily work queue." : priorityCounts.overdueTasks + priorityCounts.dueTodayTasks === 0 ? priorityCounts.activeTasks.toLocaleString() + " open task(s), with none overdue or due today" : (priorityCounts.overdueTasks + priorityCounts.dueTodayTasks).toLocaleString() + " task(s) to work through"}</div>
           <Link href="/alumni/tasks" style={{ color: brand, fontSize: 12, fontWeight: 850, textDecoration: "none" }}>Open follow-ups →</Link>
         </section>
         <section style={{ border: "1px solid #e4ebe6", borderRadius: 11, padding: 16 }}>
@@ -250,8 +250,8 @@ export default function AlumniPage() {
         </section>
         <section style={{ border: "1px solid #e4ebe6", borderRadius: 11, padding: 16 }}>
           <h3 style={{ margin: 0, fontSize: 15, fontWeight: 850 }}>Alumni records needing attention</h3>
-          <p style={{ margin: "5px 0 12px", fontSize: 12, color: "#718078" }}>Check possible duplicate records and incomplete profile information.</p>
-          <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 10 }}>{loading ? "Checking records…" : priorityCounts.duplicateFlags === 0 && needsReview === 0 ? "No record-review flags identified" : priorityCounts.duplicateFlags.toLocaleString() + " duplicate flag(s) · " + needsReview.toLocaleString() + " profiles needing verification"}</div>
+          <p style={{ margin: "5px 0 12px", fontSize: 12, color: "#718078" }}>Review possible matches, compare records and decide which are genuine duplicates. Flags are candidate matches, not confirmed duplicates.</p>
+          <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 10 }}>{loading ? "Checking records…" : priorityCounts.duplicateFlags === 0 && needsReview === 0 ? "No record-review flags identified" : priorityCounts.duplicateFlags.toLocaleString() + " possible-match candidate(s) awaiting review · " + needsReview.toLocaleString() + " profiles needing verification"}</div>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}><Link href="/alumni/duplicates" style={{ color: brand, fontSize: 12, fontWeight: 850, textDecoration: "none" }}>Review duplicates →</Link><button type="button" onClick={() => setActiveTab("directory")} style={{ border: 0, padding: 0, background: "transparent", color: brand, fontSize: 12, fontWeight: 850, cursor: "pointer" }}>Open directory →</button></div>
         </section>
       </div>
