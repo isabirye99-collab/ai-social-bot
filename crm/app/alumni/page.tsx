@@ -214,7 +214,7 @@ export default function AlumniPage() {
 
   return <div className="ciu-page ciu-alumni-page" style={{ padding: "28px clamp(16px,3vw,34px) 44px", color: "#173d34", fontFamily: 'Inter, "Segoe UI", Roboto, Arial, sans-serif', fontSize: 14, lineHeight: 1.5, WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale" }}>
     <div className="ciu-hero ciu-alumni-hero" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
-      <div><div style={{ color: brand, fontSize: 13, fontWeight: 800, letterSpacing: 1.5 }}>RELATIONSHIP MANAGEMENT</div><h1 style={{ margin: "7px 0 5px", fontSize: 28, fontWeight: 800 }}>Alumni</h1><p style={{ margin: 0, color: "#718078", fontSize: 13 }}>Daily alumni engagement, profile follow-ups and graduate records.</p></div>
+      <div><div style={{ color: "#59685f", fontSize: 11, fontWeight: 800, letterSpacing: 1.1 }}>CLARKE INTERNATIONAL UNIVERSITY</div><h1 style={{ margin: "1px 0 0", fontSize: 25, fontWeight: 850, lineHeight: 1.2 }}>Alumni Relations</h1><div style={{ width: 48, height: 3, borderRadius: 3, background: brand, marginTop: 7 }} /></div>
       <label style={{ display: "inline-flex", alignItems: "center", gap: 9, padding: "11px 15px", borderRadius: 9, background: brand, color: "#fff", fontSize: 13, fontWeight: 700, cursor: importing ? "wait" : "pointer", opacity: importing ? .65 : 1 }}>
         {importing ? "Importing…" : "Import alumni CSV"}
         <input type="file" accept=".csv,text/csv" onChange={importCsv} disabled={importing} style={{ display: "none" }} />
@@ -222,23 +222,12 @@ export default function AlumniPage() {
     </div>
 {activeTab === "work" && (
     <section aria-label="Alumni daily work centre" style={{ ...card, marginBottom: 16, padding: 22 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.6fr) minmax(260px, 1fr)", gap: 14, margin: "16px 0 20px", alignItems: "start" }}>
-        <section aria-label="Daily tasks" style={{ border: "1px solid #e0e9e2", borderRadius: 12, padding: 16, background: "#fff", minWidth: 0 }}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}><h3 style={{margin:0,fontSize:16,fontWeight:850}}>Daily tasks</h3><Link href="/alumni/tasks" style={{color:brand,fontSize:12,fontWeight:800,textDecoration:"none"}}>Manage tasks →</Link></div>
-          {loading ? <p style={{color:"#718078",fontSize:13}}>Loading assigned tasks…</p> : dailyTasks.length === 0 ? <div style={{padding:"16px 12px",background:"#f5f9f6",borderRadius:9}}><p style={{margin:"0 0 8px",fontWeight:750,fontSize:13}}>No active tasks assigned to {officerName}.</p><p style={{margin:"0 0 12px",color:"#718078",fontSize:12}}>Create a task and assign it to the Alumni Relations Officer to show it here.</p><Link href="/alumni/tasks" style={{display:"inline-block",background:brand,color:"#fff",borderRadius:7,padding:"8px 11px",fontSize:12,fontWeight:800,textDecoration:"none"}}>Create task</Link></div> : <div style={{display:"grid",gap:8}}>
-            {[...dailyTasks].sort((a,b)=>{const rank=(t:typeof a)=>t.due_date && t.due_date < dashboardTodayKey ? 0 : t.due_date===dashboardTodayKey ? 1 : 2; return rank(a)-rank(b) || (a.due_date||"9999").localeCompare(b.due_date||"9999");}).map(task=><Link key={task.id} href="/alumni/tasks" style={{display:"block",padding:"11px 12px",border:"1px solid #e4ebe6",borderRadius:9,textDecoration:"none",color:"#173d34"}}>
-              <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}}><span style={{fontSize:13,fontWeight:800}}>{task.title}</span><span style={{fontSize:10,fontWeight:800,whiteSpace:"nowrap",color:task.due_date && task.due_date<dashboardTodayKey?"#a34a08":task.due_date===dashboardTodayKey?"#17643f":"#65756c"}}>{task.due_date && task.due_date<dashboardTodayKey?"OVERDUE":task.due_date===dashboardTodayKey?"DUE TODAY":task.due_date||"NO DUE DATE"}</span></div>
-              <div style={{marginTop:5,fontSize:11,color:"#718078"}}>{task.task_type.replace(/_/g," ")} · {task.priority} priority · {task.status.replace(/_/g," ")}</div>
-            </Link>)}
-          </div>}
-        </section>
-        <section aria-label="Urgent alerts" style={{border:"1px solid #e0e9e2",borderRadius:12,padding:16,background:"#fff"}}>
-          <h3 style={{margin:"0 0 10px",fontSize:16,fontWeight:850}}>Urgent alerts</h3>
-          {[{label:"Overdue tasks",value:priorityCounts.overdueTasks,href:"/alumni/tasks"},{label:"Profile updates awaiting review",value:priorityCounts.pendingUpdates,href:"/alumni/reviews"},{label:"Possible duplicate matches",value:priorityCounts.duplicateFlags,href:"/alumni/duplicates"},{label:"Profiles requiring verification",value:needsReview,href:"#directory"}].filter(item=>item.value>0).map(item=><Link key={item.label} href={item.href} style={{display:"flex",justifyContent:"space-between",gap:8,padding:"10px 0",borderBottom:"1px solid #edf1ed",textDecoration:"none",color:"#173d34"}}><span style={{fontSize:12,fontWeight:650}}>{item.label}</span><strong style={{color:item.label==="Overdue tasks"?"#a34a08":brand}}>{item.value.toLocaleString()} →</strong></Link>)}
-          {!loading && priorityCounts.overdueTasks===0 && priorityCounts.pendingUpdates===0 && priorityCounts.duplicateFlags===0 && needsReview===0 && <p style={{margin:0,color:"#17643f",fontSize:13}}>No urgent alerts. You are up to date.</p>}
-          <div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:14}}><Link href="/alumni/tasks" style={{fontSize:12,fontWeight:800,color:brand,textDecoration:"none"}}>+ Create task</Link><button type="button" onClick={()=>setActiveTab("directory")} style={{border:0,background:"transparent",padding:0,color:brand,fontSize:12,fontWeight:800,cursor:"pointer"}}>Find alumnus</button><Link href="/alumni/communications" style={{fontSize:12,fontWeight:800,color:brand,textDecoration:"none"}}>Log engagement</Link><Link href="/alumni/events" style={{fontSize:12,fontWeight:800,color:brand,textDecoration:"none"}}>Manage events</Link></div>
-        </section>
-      </div>
+      <section aria-label="Alumni Daily Work Centre" style={{ position: "relative", overflow: "hidden", display: "flex", alignItems: "center", minHeight: 122, padding: "22px 28px", borderRadius: 15, marginBottom: 20, color: "#fff", backgroundImage: "linear-gradient(90deg, rgba(0,83,59,.97) 0%, rgba(0,95,68,.88) 47%, rgba(0,95,68,.18) 100%), url(https://img.youtube.com/vi/p3zXxvlHHxI/maxresdefault.jpg)", backgroundPosition: "center 48%", backgroundSize: "cover" }}>
+        <div style={{ borderLeft: "6px solid #65d54b", paddingLeft: 22, position: "relative", zIndex: 1 }}>
+          <h2 style={{ margin: 0, fontSize: "clamp(22px, 2.4vw, 30px)", lineHeight: 1.2, fontWeight: 850, color: "#fff" }}>Alumni Daily Work Centre</h2>
+          <p style={{ margin: "7px 0 0", color: "rgba(255,255,255,.94)", fontSize: 14 }}>Manage alumni follow-ups, engagements, events, mentorship and referrals.</p>
+        </div>
+      </section>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 12, marginBottom: 20 }}>
         {[
           { label: "Overdue follow-ups", value: priorityCounts.overdueTasks, note: "Past due and still open", href: "/alumni/tasks" },
@@ -251,12 +240,29 @@ export default function AlumniPage() {
           <div style={{ fontSize: 13, color: "#718078" }}>{item.note}</div>
         </Link>)}
       </div>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.6fr) minmax(260px, 1fr)", gap: 14, margin: "16px 0 20px", alignItems: "start" }}>
+        <section aria-label="Daily tasks" style={{ border: "1px solid #e0e9e2", borderRadius: 12, padding: 16, background: "#fff", minWidth: 0 }}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}><h3 style={{margin:0,fontSize:16,fontWeight:850}}>Daily tasks</h3><Link href="/alumni/tasks" style={{color:brand,fontSize:12,fontWeight:800,textDecoration:"none"}}>Manage tasks →</Link></div>
+          {loading ? <p style={{color:"#718078",fontSize:13}}>Loading assigned tasks…</p> : dailyTasks.length === 0 ? <div style={{padding:"16px 12px",background:"#f5f9f6",borderRadius:9}}><p style={{margin:"0 0 8px",fontWeight:750,fontSize:13}}>No active tasks assigned to {officerName}.</p><p style={{margin:"0 0 12px",color:"#718078",fontSize:12}}>Create a task and assign it to the Alumni Relations Officer to show it here.</p><Link href="/alumni/tasks" style={{display:"inline-block",background:brand,color:"#fff",borderRadius:7,padding:"8px 11px",fontSize:12,fontWeight:800,textDecoration:"none"}}>Create task</Link></div> : <div style={{display:"grid",gap:8}}>
+            {[...dailyTasks].sort((a,b)=>{const rank=(t:typeof a)=>t.due_date && t.due_date < dashboardTodayKey ? 0 : t.due_date===dashboardTodayKey ? 1 : 2; return rank(a)-rank(b) || (a.due_date||"9999").localeCompare(b.due_date||"9999");}).map(task=><Link key={task.id} href="/alumni/tasks" style={{display:"block",padding:"11px 12px",border:"1px solid #e4ebe6",borderRadius:9,textDecoration:"none",color:"#173d34"}}>
+              <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}}><span style={{fontSize:13,fontWeight:800}}>{task.title}</span><span style={{fontSize:10,fontWeight:800,whiteSpace:"nowrap",color:task.due_date && task.due_date<dashboardTodayKey?"#a34a08":task.due_date===dashboardTodayKey?"#17643f":"#65756c"}}>{task.due_date && task.due_date<dashboardTodayKey?"OVERDUE":task.due_date===dashboardTodayKey?"DUE TODAY":task.due_date||"NO DUE DATE"}</span></div>
+              <div style={{marginTop:5,fontSize:11,color:"#718078"}}>{task.task_type.replace(/_/g," ")} · {task.priority} priority · {task.status.replace(/_/g," ")}</div>
+            </Link>)}
+          </div>}
+        </section>
+        <section aria-label="Urgent alerts" style={{border:"1px solid #e0e9e2",borderRadius:12,padding:16,background:"#fff"}}>
+          <h3 style={{margin:"0 0 10px",fontSize:16,fontWeight:850}}>Urgent alerts</h3>
+          {[{label:"Review duplicate matches",value:priorityCounts.duplicateFlags,note:priorityCounts.duplicateFlags.toLocaleString()+" possible matches awaiting review",href:"/alumni/duplicates",icon:"♧",color:"#d59c00",bg:"#fff8df"},{label:"Verify alumni profiles",value:needsReview,note:needsReview.toLocaleString()+" profiles need verification",href:"#directory",icon:"✓",color:"#168bb6",bg:"#eaf7fd"},{label:"Review profile updates",value:priorityCounts.pendingUpdates,note:priorityCounts.pendingUpdates.toLocaleString()+" submissions awaiting review",href:"/alumni/reviews",icon:"▤",color:"#269b42",bg:"#eef9ed"}].map(item=><Link key={item.label} href={item.href} style={{display:"flex",alignItems:"center",gap:12,padding:"12px",borderRadius:11,background:item.bg,textDecoration:"none",color:"#172033"}}><span style={{display:"grid",placeItems:"center",width:43,height:43,flex:"0 0 43px",borderRadius:12,background:"rgba(255,255,255,.72)",color:item.color,fontSize:23,fontWeight:800}}>{item.icon}</span><span style={{flex:1,minWidth:0}}><strong style={{display:"block",fontSize:13,fontWeight:850}}>{item.label}</strong><span style={{display:"block",marginTop:3,fontSize:12,color:"#52645a"}}>{item.note}</span></span><strong style={{color:brand,fontSize:20}}>›</strong></Link>)}
+          {!loading && priorityCounts.overdueTasks===0 && priorityCounts.pendingUpdates===0 && priorityCounts.duplicateFlags===0 && needsReview===0 && <p style={{margin:0,color:"#17643f",fontSize:13}}>No urgent alerts. You are up to date.</p>}
+          <div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:14}}><Link href="/alumni/tasks" style={{fontSize:12,fontWeight:800,color:brand,textDecoration:"none"}}>+ Create task</Link><button type="button" onClick={()=>setActiveTab("directory")} style={{border:0,background:"transparent",padding:0,color:brand,fontSize:12,fontWeight:800,cursor:"pointer"}}>Find alumnus</button><Link href="/alumni/communications" style={{fontSize:12,fontWeight:800,color:brand,textDecoration:"none"}}>Log engagement</Link><Link href="/alumni/events" style={{fontSize:12,fontWeight:800,color:brand,textDecoration:"none"}}>Manage events</Link></div>
+        </section>
+      </div>
       <section aria-label="Quick actions" style={{ marginTop: 22, border: "1px solid #e0e9e2", borderRadius: 14, padding: 18, background: "#fff" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
           <div><h3 style={{ margin: 0, fontSize: 17, fontWeight: 850 }}>Quick Actions</h3><p style={{ margin: "4px 0 0", color: "#718078", fontSize: 13 }}>Jump straight into your next task.</p></div>
           <span style={{ color: "#106053", fontSize: 12, fontWeight: 800 }}>ALUMNI TOOLS</span>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(8, minmax(0, 1fr))", gap: 10 }}>
           {[
             { href: "/alumni/tasks", icon: "🗒️", title: "Create Task" },
             { href: "#directory", icon: "🔎", title: "Find Alumnus", action: "directory" },
@@ -279,6 +285,7 @@ export default function AlumniPage() {
       </section>
     </section>
     )}
+    {activeTab === "directory" && (
     <nav aria-label="Alumni workspace tabs" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16, padding: 6, border: "1px solid #e1e9e3", borderRadius: 12, background: "#f7faf8" }}>
       <button type="button" onClick={() => setActiveTab("work")} aria-pressed={activeTab === "work"} style={{ border: "1px solid", borderColor: activeTab === "work" ? brand : "transparent", borderRadius: 8, padding: "10px 14px", background: activeTab === "work" ? brand : "transparent", color: activeTab === "work" ? "#fff" : "#466158", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>Daily Work</button>
       <button type="button" onClick={() => setActiveTab("directory")} aria-pressed={activeTab === "directory"} style={{ border: "1px solid", borderColor: activeTab === "directory" ? brand : "transparent", borderRadius: 8, padding: "10px 14px", background: activeTab === "directory" ? brand : "transparent", color: activeTab === "directory" ? "#fff" : "#466158", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>Alumni Directory</button>
@@ -292,6 +299,8 @@ export default function AlumniPage() {
         { href: "/alumni/reports", label: "Reports" },
       ].map((item) => <Link key={item.href} href={item.href} style={{ display: "inline-flex", alignItems: "center", border: "1px solid transparent", borderRadius: 8, padding: "10px 12px", color: "#466158", textDecoration: "none", fontSize: 13, fontWeight: 750 }}>{item.label}</Link>)}
     </nav>
+
+    )}
 {activeTab === "directory" && (
     <>
     <nav className="ciu-status-tabs" aria-label="Alumni verification filters" style={{ marginBottom: 14 }}>
