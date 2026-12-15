@@ -1622,11 +1622,11 @@ export default function LeadsPage() {
           <div className="ciu-card-head">
             <div>
               <strong>
-                Leads
+                Lead register
               </strong>
 
               <span>
-                Showing {filteredLeads.length.toLocaleString()} records{selectedIntake !== "all" ? " · " + (selectedIntake === "unassigned" ? "Needs intake assignment" : intakeOptions.find((intake) => intake.value === selectedIntake)?.label || "Selected intake") : ""}
+                Showing {filteredLeads.length.toLocaleString()} matching records{selectedIntake !== "all" ? " · " + (selectedIntake === "unassigned" ? "Needs intake assignment" : intakeOptions.find((intake) => intake.value === selectedIntake)?.label || "Selected intake") : ""}
               </span>
             </div>
           </div>
