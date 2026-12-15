@@ -314,6 +314,7 @@ export default function DashboardPage() {
   const [targetLookupAvailable, setTargetLookupAvailable] = useState(true);
   const [alumniCounts, setAlumniCounts] = useState({ total: 0, verified: 0 });
   const [schoolDatabaseCounts, setSchoolDatabaseCounts] = useState({ contacts: 0, schools: 0 });
+  const [whatsappSourceId, setWhatsappSourceId] = useState<string | null>(null);
   const [partnershipRecords, setPartnershipRecords] = useState<{ id: string; status: string | null; category: string | null }[]>([]);
   const [alumniReportAvailable, setAlumniReportAvailable] = useState(true);
   const [partnershipReportAvailable, setPartnershipReportAvailable] = useState(true);
@@ -429,6 +430,7 @@ export default function DashboardPage() {
       const alumniTotalQuery = supabase.from("alumni").select("id", { count: "exact", head: true });
       const alumniVerifiedQuery = supabase.from("alumni").select("id", { count: "exact", head: true }).ilike("verification_status", "verified");
       const partnershipsQuery = supabase.from("partnerships").select("id,status,category");
+      const whatsappSourceQuery = supabase.from("lead_sources").select("id").eq("name", "WhatsApp").maybeSingle();
 
       // Fetch paginated core records. Supabase returns at most 1,000 rows
       // per response by default; dashboard totals must include every lead/task.
@@ -459,6 +461,7 @@ export default function DashboardPage() {
         alumniTotalResult,
         alumniVerifiedResult,
         partnershipsResult,
+        whatsappSourceResult,
       ] = await Promise.all([
         fetchAllPages(leadsQuery),
         opportunitiesQuery,
@@ -473,6 +476,7 @@ export default function DashboardPage() {
         alumniTotalQuery,
         alumniVerifiedQuery,
         partnershipsQuery,
+        whatsappSourceQuery,
       ]);
 
       if (leadsResult.error) {
@@ -486,6 +490,11 @@ export default function DashboardPage() {
       if (pipelineStagesResult.error) {
         throw pipelineStagesResult.error;
       }
+
+      if (whatsappSourceResult.error) {
+        throw whatsappSourceResult.error;
+      }
+      setWhatsappSourceId(whatsappSourceResult.data?.id || null);
 
       if (admissionsResult.error) {
         throw admissionsResult.error;
@@ -1210,7 +1219,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             { label: "Walk-in Visits", count: walkInSources.filter((visit) => visit.lead_id && selectedLeadIds.has(visit.lead_id)).length, detail: "Visits linked to this intake", href: "/walk-ins", icon: "users" },
-            { label: "Incoming WhatsApp", count: engagements.filter((item) => item.channel === "incoming_whatsapp" && item.lead_id && selectedLeadIds.has(item.lead_id)).length, detail: "Incoming enquiry records", href: "/whatsapp", icon: "briefcase" },
+            { label: "Incoming WhatsApp", count: engagements.filter((item) => item.channel === "incoming_whatsapp" && item.lead_id && selectedLeadIds.has(item.lead_id)).length + selectedIntakeLeads.filter((lead) => Boolean(whatsappSourceId && lead.source_id === whatsappSourceId) && !engagements.some((item) => item.channel === "incoming_whatsapp" && item.lead_id === lead.id)).length, detail: "Incoming WhatsApp logs and public-form enquiries", href: "/whatsapp", icon: "briefcase" },
             { label: "Incoming Phone Calls", count: engagements.filter((item) => item.channel === "incoming_call" && item.lead_id && selectedLeadIds.has(item.lead_id)).length, detail: "Incoming calls only", href: "/call-centre", icon: "trend" },
             { label: "School Database Leads", count: selectedIntakeLeads.filter((lead) => Boolean(lead.school_id)).length, detail: "Leads linked to a school", href: "/schools", icon: "layers" },
           ].map((source) => (
