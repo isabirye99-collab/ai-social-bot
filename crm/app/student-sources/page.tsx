@@ -188,10 +188,6 @@ export default function StudentSourcesPage() {
     return Object.entries(totals).sort((a,b)=>b[1]-a[1]);
   }, [importedSourceAnalysis]);
   const sourceCounts = useMemo(() => sources.map(source => ({source,count:filteredResponses.filter(r=>r.first_source===source).length})).filter(x=>x.count).sort((a,b)=>b.count-a.count),[filteredResponses]);
-  const todayKey = kampalaDateKey(new Date());
-  const monthKey = kampalaMonthKey(new Date());
-  const responsesToday = filteredResponses.filter(x=>kampalaDateKey(x.submitted_at)===todayKey).length;
-  const responsesThisMonth = filteredResponses.filter(x=>kampalaMonthKey(x.submitted_at)===monthKey).length;
   const pending = filteredCommissions.filter(x=>["pending_verification","verified","pending_approval"].includes(x.status)).length;
   const approved = filteredCommissions.filter(x=>["approved","payable"].includes(x.status)).reduce((s,x)=>s+Number(x.commission_amount||0),0);
   const paid = filteredCommissions.filter(x=>x.status==="paid").reduce((s,x)=>s+Number(x.commission_amount||0),0);
