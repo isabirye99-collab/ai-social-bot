@@ -35,9 +35,9 @@ const nav: NavItem[] = [
   { label: "Student Sources & Referrals", href: "/student-sources", module: "student_sources" },
   { label: "Strategy & Planning", href: "/strategy", module: "strategy" },
   { label: "Partnerships", href: "/partnerships", module: "partnerships" },
-  { label: "Reports", href: "/reports", module: "reports" },
   { label: "Alumni", href: "/alumni", module: "alumni" },
   { label: "Short Courses", href: "/shortcourses", module: "shortcourses" },
+  { label: "Reports", href: "/reports", module: "reports" },
   { label: "Settings", href: "/settings", module: "settings" },
 ];
 
