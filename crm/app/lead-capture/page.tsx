@@ -1002,6 +1002,7 @@ function LeadCaptureForm() {
                       event.target.value
                     )
                   }
+                  disabled={sourceParam.toLowerCase() === "whatsapp"}
                   style={inputStyle}
                 >
                   <option value="">
