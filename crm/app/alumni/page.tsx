@@ -57,6 +57,8 @@ export default function AlumniPage() {
   const [verified, setVerified] = useState(0);
   const [employed, setEmployed] = useState(0);
   const [priorityCounts, setPriorityCounts] = useState({ overdueTasks: 0, dueTodayTasks: 0, activeTasks: 0, pendingUpdates: 0, duplicateFlags: 0 });
+  const [dailyTasks, setDailyTasks] = useState<Array<{id:string;title:string;task_type:string;priority:string;status:string;due_date:string|null;alumni_id:string|null;assigned_to:string|null}>>([]);
+  const [officerName, setOfficerName] = useState("Alumni Relations Officer");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -69,20 +71,28 @@ export default function AlumniPage() {
     try {
       const now = new Date();
       const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      const [all, review, good, work, overdueTasks, dueTodayTasks, activeTasks, pendingUpdates, duplicateFlags] = await Promise.all([
+      const profileResult = await supabase.from("profiles").select("id,full_name").eq("is_active", true).ilike("full_name", "%Vivian%").limit(20);
+      if (profileResult.error) throw profileResult.error;
+      const officer = (profileResult.data || []).find((p: {id:string;full_name:string}) => /vivian/i.test(p.full_name) && /kayaga/i.test(p.full_name));
+      const officerId = officer?.id || "";
+      setOfficerName(officer?.full_name || "Alumni Relations Officer");
+      const taskScope = (query: any) => officerId ? query.eq("assigned_to", officerId) : query.eq("assigned_to", "__no_alumni_relations_officer_found__");
+      const [all, review, good, work, overdueTasks, dueTodayTasks, activeTasks, pendingUpdates, duplicateFlags, taskList] = await Promise.all([
         supabase.from("alumni").select("id", { count: "exact", head: true }).neq("duplicate_review_status", "confirmed_duplicate"),
         supabase.from("alumni").select("id", { count: "exact", head: true }).in("verification_status", ["needs_review", "contact_required", "in_progress"]).neq("duplicate_review_status", "confirmed_duplicate"),
         supabase.from("alumni").select("id", { count: "exact", head: true }).eq("verification_status", "verified").neq("duplicate_review_status", "confirmed_duplicate"),
         supabase.from("alumni").select("id", { count: "exact", head: true }).ilike("employment_status", "employed").neq("duplicate_review_status", "confirmed_duplicate"),
-        supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).neq("status", "completed").neq("status", "cancelled").lt("due_date", todayKey),
-        supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).neq("status", "completed").neq("status", "cancelled").eq("due_date", todayKey),
-        supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).in("status", ["open", "in_progress"]),
+        taskScope(supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).neq("status", "completed").neq("status", "cancelled").lt("due_date", todayKey)),
+        taskScope(supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).neq("status", "completed").neq("status", "cancelled").eq("due_date", todayKey)),
+        taskScope(supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).in("status", ["open", "in_progress"])),
         supabase.from("alumni_profile_updates").select("id", { count: "exact", head: true }).eq("review_status", "pending"),
         supabase.from("alumni_duplicate_candidates").select("id,duplicate_review_status").limit(5000),
+        taskScope(supabase.from("alumni_work_tasks").select("id,title,task_type,priority,status,due_date,alumni_id,assigned_to").in("status", ["open", "in_progress"]).order("due_date", { ascending: true, nullsFirst: false }).limit(100)),
       ]);
-      const queryError = [all, review, good, work, overdueTasks, dueTodayTasks, activeTasks, pendingUpdates, duplicateFlags].find((result) => result.error)?.error;
+      const queryError = [all, review, good, work, overdueTasks, dueTodayTasks, activeTasks, pendingUpdates, duplicateFlags, taskList].find((result) => result.error)?.error;
       if (queryError) throw queryError;
       setTotal(all.count || 0); setNeedsReview(review.count || 0); setVerified(good.count || 0); setEmployed(work.count || 0);
+      setDailyTasks((taskList.data || []) as Array<{id:string;title:string;task_type:string;priority:string;status:string;due_date:string|null;alumni_id:string|null;assigned_to:string|null}>);
       setPriorityCounts({
         overdueTasks: overdueTasks.count || 0,
         dueTodayTasks: dueTodayTasks.count || 0,
@@ -222,7 +232,24 @@ export default function AlumniPage() {
       <div role="status" style={{ margin: "15px 0", borderRadius: 10, padding: "12px 14px", background: priorityCounts.overdueTasks ? "#fff5e8" : "#eff8f1", border: "1px solid " + (priorityCounts.overdueTasks ? "#f1d6a8" : "#d7eadc"), color: priorityCounts.overdueTasks ? "#8a4b08" : "#17643f", fontSize: 13, fontWeight: 800 }}>
         {loading ? "Checking saved alumni work records…" : priorityCounts.overdueTasks ? priorityCounts.overdueTasks.toLocaleString() + " overdue follow-up task(s) need attention" : priorityCounts.activeTasks === 0 ? "No follow-up tasks have been created yet. Start by creating the first alumni follow-up." : priorityCounts.dueTodayTasks ? priorityCounts.dueTodayTasks.toLocaleString() + " follow-up task(s) are due today" : "No overdue items identified"}
       </div>
-      <p style={{ margin: "0 0 12px", color: "#718078", fontSize: 13 }}>Start with overdue work, then handle today&apos;s follow-ups and pending profile actions.</p>
+      <p style={{ margin: "0 0 12px", color: "#718078", fontSize: 13 }}>Tasks below are limited to work assigned to {officerName}. Overdue items come first, followed by today and upcoming tasks.</p>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.6fr) minmax(260px, 1fr)", gap: 14, margin: "16px 0 20px", alignItems: "start" }}>
+        <section aria-label="Daily tasks" style={{ border: "1px solid #e0e9e2", borderRadius: 12, padding: 16, background: "#fff", minWidth: 0 }}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}><h3 style={{margin:0,fontSize:16,fontWeight:850}}>Daily tasks</h3><Link href="/alumni/tasks" style={{color:brand,fontSize:12,fontWeight:800,textDecoration:"none"}}>Manage tasks →</Link></div>
+          {loading ? <p style={{color:"#718078",fontSize:13}}>Loading assigned tasks…</p> : dailyTasks.length === 0 ? <div style={{padding:"16px 12px",background:"#f5f9f6",borderRadius:9}}><p style={{margin:"0 0 8px",fontWeight:750,fontSize:13}}>No active tasks assigned to {officerName}.</p><p style={{margin:"0 0 12px",color:"#718078",fontSize:12}}>Create a task and assign it to the Alumni Relations Officer to show it here.</p><Link href="/alumni/tasks" style={{display:"inline-block",background:brand,color:"#fff",borderRadius:7,padding:"8px 11px",fontSize:12,fontWeight:800,textDecoration:"none"}}>Create task</Link></div> : <div style={{display:"grid",gap:8}}>
+            {[...dailyTasks].sort((a,b)=>{const rank=(t:typeof a)=>t.due_date && t.due_date < todayKey ? 0 : t.due_date===todayKey ? 1 : 2; return rank(a)-rank(b) || (a.due_date||"9999").localeCompare(b.due_date||"9999");}).map(task=><Link key={task.id} href="/alumni/tasks" style={{display:"block",padding:"11px 12px",border:"1px solid #e4ebe6",borderRadius:9,textDecoration:"none",color:"#173d34"}}>
+              <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}}><span style={{fontSize:13,fontWeight:800}}>{task.title}</span><span style={{fontSize:10,fontWeight:800,whiteSpace:"nowrap",color:task.due_date && task.due_date<todayKey?"#a34a08":task.due_date===todayKey?"#17643f":"#65756c"}}>{task.due_date && task.due_date<todayKey?"OVERDUE":task.due_date===todayKey?"DUE TODAY":task.due_date||"NO DUE DATE"}</span></div>
+              <div style={{marginTop:5,fontSize:11,color:"#718078"}}>{task.task_type.replace(/_/g," ")} · {task.priority} priority · {task.status.replace(/_/g," ")}</div>
+            </Link>)}
+          </div>}
+        </section>
+        <section aria-label="Urgent alerts" style={{border:"1px solid #e0e9e2",borderRadius:12,padding:16,background:"#fff"}}>
+          <h3 style={{margin:"0 0 10px",fontSize:16,fontWeight:850}}>Urgent alerts</h3>
+          {[{label:"Overdue tasks",value:priorityCounts.overdueTasks,href:"/alumni/tasks"},{label:"Profile updates awaiting review",value:priorityCounts.pendingUpdates,href:"/alumni/reviews"},{label:"Possible duplicate matches",value:priorityCounts.duplicateFlags,href:"/alumni/duplicates"},{label:"Profiles requiring verification",value:needsReview,href:"#directory"}].filter(item=>item.value>0).map(item=><Link key={item.label} href={item.href} style={{display:"flex",justifyContent:"space-between",gap:8,padding:"10px 0",borderBottom:"1px solid #edf1ed",textDecoration:"none",color:"#173d34"}}><span style={{fontSize:12,fontWeight:650}}>{item.label}</span><strong style={{color:item.label==="Overdue tasks"?"#a34a08":brand}}>{item.value.toLocaleString()} →</strong></Link>)}
+          {!loading && priorityCounts.overdueTasks===0 && priorityCounts.pendingUpdates===0 && priorityCounts.duplicateFlags===0 && needsReview===0 && <p style={{margin:0,color:"#17643f",fontSize:13}}>No urgent alerts. You are up to date.</p>}
+          <div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:14}}><Link href="/alumni/tasks" style={{fontSize:12,fontWeight:800,color:brand,textDecoration:"none"}}>+ Create task</Link><button type="button" onClick={()=>setActiveTab("directory")} style={{border:0,background:"transparent",padding:0,color:brand,fontSize:12,fontWeight:800,cursor:"pointer"}}>Find alumnus</button><Link href="/alumni/communications" style={{fontSize:12,fontWeight:800,color:brand,textDecoration:"none"}}>Log engagement</Link><Link href="/alumni/events" style={{fontSize:12,fontWeight:800,color:brand,textDecoration:"none"}}>Manage events</Link></div>
+        </section>
+      </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 12, marginBottom: 20 }}>
         {[
           { label: "Overdue follow-ups", value: priorityCounts.overdueTasks, note: "Past due and still open", href: "/alumni/tasks" },
