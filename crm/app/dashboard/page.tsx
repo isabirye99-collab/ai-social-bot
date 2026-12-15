@@ -313,6 +313,7 @@ export default function DashboardPage() {
   const [approvedIntakeTargets, setApprovedIntakeTargets] = useState<IntakeTarget[]>([]);
   const [targetLookupAvailable, setTargetLookupAvailable] = useState(true);
   const [alumniCounts, setAlumniCounts] = useState({ total: 0, verified: 0 });
+  const [schoolDatabaseCounts, setSchoolDatabaseCounts] = useState({ contacts: 0, schools: 0 });
   const [partnershipRecords, setPartnershipRecords] = useState<{ id: string; status: string | null; category: string | null }[]>([]);
   const [alumniReportAvailable, setAlumniReportAvailable] = useState(true);
   const [partnershipReportAvailable, setPartnershipReportAvailable] = useState(true);
@@ -423,6 +424,8 @@ export default function DashboardPage() {
       // Optional dashboard summaries: these must not block core admissions metrics.
       // Use exact server-side counts: PostgREST limits returned rows by default,
       // so selecting every alumni row would make the dashboard stop at 1,000.
+      const schoolContactsCountQuery = supabase.from("school_student_contacts").select("id", { count: "exact", head: true });
+      const schoolsCountQuery = supabase.from("schools").select("id", { count: "exact", head: true });
       const alumniTotalQuery = supabase.from("alumni").select("id", { count: "exact", head: true });
       const alumniVerifiedQuery = supabase.from("alumni").select("id", { count: "exact", head: true }).ilike("verification_status", "verified");
       const partnershipsQuery = supabase.from("partnerships").select("id,status,category");
@@ -451,6 +454,8 @@ export default function DashboardPage() {
         engagementsResult,
         walkInSourcesResult,
         approvedTargetsResult,
+        schoolContactsCountResult,
+        schoolsCountResult,
         alumniTotalResult,
         alumniVerifiedResult,
         partnershipsResult,
@@ -463,6 +468,8 @@ export default function DashboardPage() {
         fetchAllPages(engagementsQuery),
         fetchAllPages(walkInSourcesQuery),
         approvedTargetsQuery,
+        schoolContactsCountQuery,
+        schoolsCountQuery,
         alumniTotalQuery,
         alumniVerifiedQuery,
         partnershipsQuery,
@@ -512,6 +519,10 @@ export default function DashboardPage() {
       const targetRows = (approvedTargetsResult.data || []) as unknown as Array<{ intake_month: number; programme: string; target_applications: number; target_admissions: number; target_registrations: number; strategy_plans: { strategy_year: number; status: string } }>;
       setTargetLookupAvailable(!approvedTargetsResult.error);
       setApprovedIntakeTargets(approvedTargetsResult.error ? [] : targetRows.map((row) => ({ intake_month: Number(row.intake_month), programme: row.programme || "", target_applications: Number(row.target_applications) || 0, target_admissions: Number(row.target_admissions) || 0, target_registrations: Number(row.target_registrations) || 0, strategy_year: Number(row.strategy_plans?.strategy_year) || 0, plan_status: row.strategy_plans?.status || "" })));
+      setSchoolDatabaseCounts({
+        contacts: schoolContactsCountResult.error ? 0 : (schoolContactsCountResult.count ?? 0),
+        schools: schoolsCountResult.error ? 0 : (schoolsCountResult.count ?? 0),
+      });
       setAlumniReportAvailable(!alumniTotalResult.error && !alumniVerifiedResult.error);
       setPartnershipReportAvailable(!partnershipsResult.error);
       setAlumniCounts({
@@ -1186,18 +1197,19 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Lead source totals for the selected intake */}
-      <section className="ciu-animate-in ciu-animate-delay-1 space-y-3" aria-label="Lead sources summary">
+      {/* Module totals: use the same record types shown in each source module. */}
+      <section className="ciu-animate-in ciu-animate-delay-1 space-y-3" aria-label="Recruitment module totals">
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#819087]">Recruitment channels</p>
-          <h2 className="mt-1 text-base font-black tracking-[-0.02em] text-[#17211b]">Lead Sources Summary</h2>
+          <h2 className="mt-1 text-base font-black tracking-[-0.02em] text-[#17211b]">Module Activity Summary</h2>
+          <p className="mt-1 text-[10px] text-[#89958f]">Live module totals across all intakes; these are visits, interactions and database contacts, not unique leads.</p>
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            { label: "Walk-ins", count: new Set(walkInSources.filter((visit) => visit.lead_id && (selectedIntake === "all" || (selectedIntake === "unassigned" ? (!visit.intake_year || !visit.intake_month) : visit.intake_year === selectedIntakeParts?.[0] && visit.intake_month === selectedIntakeParts?.[1]))).map((visit) => visit.lead_id)).size, href: "/walk-ins", icon: "users" },
-            { label: "WhatsApp", count: new Set(engagements.filter((item) => item.channel === "incoming_whatsapp" && item.lead_id && selectedLeadIds.has(item.lead_id)).map((item) => item.lead_id)).size, href: "/whatsapp", icon: "briefcase" },
-            { label: "School Phone Inquiries", count: new Set(engagements.filter((item) => item.channel === "incoming_call" && item.lead_id && selectedLeadIds.has(item.lead_id)).map((item) => item.lead_id)).size, href: "/call-centre", icon: "trend" },
-            { label: "School Database", count: selectedIntakeLeads.filter((lead) => Boolean(lead.school_id)).length, href: "/schools", icon: "layers" },
+            { label: "Walk-in Visits", count: walkInSources.length, detail: "Recorded visits", href: "/walk-ins", icon: "users" },
+            { label: "WhatsApp Interactions", count: engagements.filter((item) => item.channel?.includes("whatsapp")).length, detail: "Incoming and outgoing", href: "/whatsapp", icon: "briefcase" },
+            { label: "Phone Interactions", count: engagements.filter((item) => item.channel?.includes("call")).length, detail: "Incoming and outgoing", href: "/call-centre", icon: "trend" },
+            { label: "School Database", count: schoolDatabaseCounts.contacts, detail: schoolDatabaseCounts.schools.toLocaleString() + " schools · student contacts", href: "/schools", icon: "layers" },
           ].map((source) => (
             <Link key={source.label} href={source.href} className="ciu-dashboard-link flex min-h-[108px] items-center gap-3 rounded-xl border border-[#e2e9e5] bg-white p-4 shadow-[0_3px_14px_rgba(20,50,40,.025)] transition hover:border-[#b9d9a1] hover:shadow-md">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f5ef] text-[#075442]">
@@ -1206,7 +1218,7 @@ export default function DashboardPage() {
               <span className="min-w-0">
                 <span className="block text-[11px] font-bold leading-snug text-[#34433b]">{source.label}</span>
                 <span className="mt-2 block text-2xl font-black leading-none tracking-tight text-[#075442]">{source.count.toLocaleString()}</span>
-                <span className="mt-1 block text-[9px] text-[#89958f]">Unique leads · selected intake</span>
+                <span className="mt-1 block text-[9px] text-[#89958f]">{source.detail}</span>
               </span>
             </Link>
           ))}
