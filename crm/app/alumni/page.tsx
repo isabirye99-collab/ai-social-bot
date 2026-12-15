@@ -235,26 +235,19 @@ export default function AlumniPage() {
           <div style={{ fontSize: 13, color: "#718078" }}>{item.note}</div>
         </Link>)}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
-        <section style={{ border: "1px solid #e4ebe6", borderRadius: 11, padding: 16 }}>
-          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 850 }}>Follow-ups needing attention</h3>
-          <p style={{ margin: "5px 0 12px", fontSize: 13, color: "#718078" }}>Overdue and due-today tasks saved in the alumni work register.</p>
-          <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 10 }}>{loading ? "Checking tasks…" : priorityCounts.activeTasks === 0 ? "The alumni task register is empty. Create follow-up tasks to start building your daily work queue." : priorityCounts.overdueTasks + priorityCounts.dueTodayTasks === 0 ? priorityCounts.activeTasks.toLocaleString() + " open task(s), with none overdue or due today" : (priorityCounts.overdueTasks + priorityCounts.dueTodayTasks).toLocaleString() + " task(s) to work through"}</div>
-          <Link href="/alumni/tasks" style={{ color: brand, fontSize: 13, fontWeight: 850, textDecoration: "none" }}>Open follow-ups →</Link>
-        </section>
-        <section style={{ border: "1px solid #e4ebe6", borderRadius: 11, padding: 16 }}>
-          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 850 }}>Profile updates to review</h3>
-          <p style={{ margin: "5px 0 12px", fontSize: 13, color: "#718078" }}>Review information submitted by alumni before applying changes.</p>
-          <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 10 }}>{loading ? "Checking requests…" : priorityCounts.pendingUpdates === 0 ? "No profile updates awaiting review" : priorityCounts.pendingUpdates.toLocaleString() + " request(s) awaiting review"}</div>
-          <Link href="/alumni/reviews" style={{ color: brand, fontSize: 13, fontWeight: 850, textDecoration: "none" }}>Review submissions →</Link>
-        </section>
-        <section style={{ border: "1px solid #e4ebe6", borderRadius: 11, padding: 16 }}>
-          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 850 }}>Alumni records needing attention</h3>
-          <p style={{ margin: "5px 0 12px", fontSize: 13, color: "#718078" }}>Review possible matches, compare records and decide which are genuine duplicates. Flags are candidate matches, not confirmed duplicates.</p>
-          <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 10 }}>{loading ? "Checking records…" : priorityCounts.duplicateFlags === 0 && needsReview === 0 ? "No record-review flags identified" : priorityCounts.duplicateFlags.toLocaleString() + " possible-match candidate(s) awaiting review · " + needsReview.toLocaleString() + " profiles needing verification"}</div>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}><Link href="/alumni/duplicates" style={{ color: brand, fontSize: 13, fontWeight: 850, textDecoration: "none" }}>Review duplicates →</Link><button type="button" onClick={() => setActiveTab("directory")} style={{ border: 0, padding: 0, background: "transparent", color: brand, fontSize: 13, fontWeight: 850, cursor: "pointer" }}>Open directory →</button></div>
-        </section>
-      </div>
+      <section aria-label="Priority action queue" style={{ marginTop: 2 }}>
+        <h3 style={{ margin: "0 0 9px", fontSize: 15, fontWeight: 850 }}>Action queue</h3>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", border: "1px solid #e4ebe6", borderRadius: 10, padding: "12px 14px", background: "#fff" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            {priorityCounts.activeTasks > 0 && <Link href="/alumni/tasks" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 10px", borderRadius: 7, background: priorityCounts.overdueTasks > 0 ? "#fff5e8" : "#f2f7f3", color: priorityCounts.overdueTasks > 0 ? "#8a4b08" : brand, fontSize: 12, fontWeight: 800, textDecoration: "none" }}>{priorityCounts.overdueTasks > 0 ? priorityCounts.overdueTasks.toLocaleString() + " overdue follow-up(s)" : priorityCounts.dueTodayTasks > 0 ? priorityCounts.dueTodayTasks.toLocaleString() + " due today" : priorityCounts.activeTasks.toLocaleString() + " open follow-up(s)"} · Open tasks →</Link>}
+            {priorityCounts.pendingUpdates > 0 && <Link href="/alumni/reviews" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 10px", borderRadius: 7, background: "#f2f7f3", color: brand, fontSize: 12, fontWeight: 800, textDecoration: "none" }}>{priorityCounts.pendingUpdates.toLocaleString()} profile update(s) · Review →</Link>}
+            {(priorityCounts.duplicateFlags > 0 || needsReview > 0) && <><Link href="/alumni/duplicates" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 10px", borderRadius: 7, background: "#f2f7f3", color: brand, fontSize: 12, fontWeight: 800, textDecoration: "none" }}>{priorityCounts.duplicateFlags.toLocaleString()} possible match(es) · Review →</Link><button type="button" onClick={() => setActiveTab("directory")} style={{ border: "1px solid #d9e4dd", borderRadius: 7, padding: "7px 10px", background: "#fff", color: brand, fontSize: 12, fontWeight: 800, cursor: "pointer" }}>{needsReview.toLocaleString()} profiles to verify · Open directory →</button></>}
+            {!loading && priorityCounts.activeTasks === 0 && priorityCounts.pendingUpdates === 0 && priorityCounts.duplicateFlags === 0 && needsReview === 0 && <span style={{ color: "#52685d", fontSize: 13, fontWeight: 650 }}>No outstanding actions. Use the shortcuts below to continue alumni engagement.</span>}
+            {loading && <span style={{ color: "#718078", fontSize: 13 }}>Checking priority actions…</span>}
+          </div>
+          <button type="button" onClick={() => void load()} style={{ border: 0, background: "transparent", color: brand, fontSize: 12, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>Refresh queue ↻</button>
+        </div>
+      </section>
       <section style={{ marginTop: 18, borderTop: "1px solid #e8eee9", paddingTop: 17 }}>
         <h3 style={{ margin: 0, fontSize: 16, fontWeight: 850 }}>Alumni work shortcuts</h3>
         <p style={{ margin: "5px 0 13px", fontSize: 13, color: "#718078" }}>Open a tool only when you need to work in that area.</p>
