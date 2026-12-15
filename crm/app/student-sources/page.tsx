@@ -29,8 +29,6 @@ function parseCsvText(text: string): Record<string,string>[] {
 }
 const sources = ["Friend or family","CIU alumnus/alumna","Current student","Staff member","School or education agent","Social media","CIU website or online search","Radio or television","Education fair or school visit","Employer or colleague","Other"];
 const intakeLabel = (year: number | null, month: number | null) => year && month ? new Date(year, month - 1, 1).toLocaleDateString("en-GB", { month:"long", year:"numeric" }) : "Unassigned";
-const kampalaDateKey = (value: string | Date) => { const parts = new Intl.DateTimeFormat("en-GB", { timeZone:"Africa/Kampala", year:"numeric", month:"2-digit", day:"2-digit" }).formatToParts(new Date(value)); const p = Object.fromEntries(parts.map(x=>[x.type,x.value])); return `${p.year}-${p.month}-${p.day}`; };
-const kampalaMonthKey = (value: string | Date) => kampalaDateKey(value).slice(0,7);
 const field = "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800";
 const button = "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 disabled:opacity-50";
 const primary = "rounded-lg bg-emerald-800 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50";
