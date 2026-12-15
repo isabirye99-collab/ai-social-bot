@@ -135,11 +135,15 @@ export default function StudentEnrolmentPage() {
   useEffect(() => { void loadData(); }, [loadData]);
 
   const admitted = useMemo(() => {
+    const isStudentEnrolmentStatus = (value: string | null | undefined) =>
+      ["applied", "application submitted", "admitted", "enrolled"].includes(norm(value));
     const qualifies = (lead: Lead) =>
+      isStudentEnrolmentStatus(lead.status) ||
+      isStudentEnrolmentStatus(lead.follow_up_status) ||
       isAdmittedStatus(lead.status) ||
       isAdmittedStatus(lead.follow_up_status) ||
-      admissions.some(item => item.lead_id === lead.id && isAdmissionStage(item.stage)) ||
-      interactions.some(item => item.lead_id === lead.id && isAdmissionStage(item.outcome));
+      admissions.some(item => item.lead_id === lead.id && (isAdmissionStage(item.stage) || isStudentEnrolmentStatus(item.stage))) ||
+      interactions.some(item => item.lead_id === lead.id && (isAdmissionStage(item.outcome) || isStudentEnrolmentStatus(item.outcome)));
     return leads.filter(lead => {
       if (!qualifies(lead)) return false;
       const terminalLeadStatus = ["lost", "lost lead", "dropped", "not interested", "unqualified"].includes(norm(lead.status));
