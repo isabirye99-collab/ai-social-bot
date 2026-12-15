@@ -1180,7 +1180,10 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
+      </section>
 
+      {/* Desktop two-column row: follow-ups on the left, recruitment performance on the right */}
+      <section className="ciu-animate-in ciu-animate-delay-1 grid gap-4 lg:grid-cols-[0.9fr_1.1fr]" aria-label="Follow-up due and recruitment performance">
         {/* Today's focus */}
 
         <div className="rounded-2xl border border-[#e2e9e5] bg-white shadow-[0_4px_18px_rgba(20,50,40,.035)]">
@@ -1279,13 +1282,8 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
-      </section>
 
-      {/* =====================================================
-          ANALYTICS ROW
-      ===================================================== */}
-      <section className="ciu-animate-in ciu-animate-delay-2 grid gap-4" aria-label="Recruitment analytics">
-      {/* Performance */}
+        {/* Recruitment performance */}
 
         <div className="rounded-2xl border border-[#e2e9e5] bg-white shadow-[0_4px_18px_rgba(20,50,40,.035)]">
           <div className="flex items-center justify-between rounded-t-2xl border-b border-[#dfeadd] bg-[#f4f9ef] px-5 py-4">
