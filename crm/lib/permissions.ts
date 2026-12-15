@@ -62,7 +62,7 @@ export const MODULE_LABELS: Record<CrmModule, string> = {
   pipeline: "Student Enrolment",
   tasks: "Tasks",
   engagement: "Call Centre & WhatsApp",
-  call_centre: "Admissions Call Centre",
+  call_centre: "School Phone Inquiries",
   whatsapp: "WhatsApp Enquiries",
   marketing: "Marketing",
   student_sources: "Student Sources & Referrals",
