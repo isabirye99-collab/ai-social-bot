@@ -30,7 +30,7 @@ const nav: NavItem[] = [
   { label: "School Database", href: "/schools", module: "schools" },
   { label: "Student Enrolment", href: "/enrolment", module: "pipeline" },
   { label: "Tasks", href: "/tasks", module: "tasks" },
-  { label: "Admissions Call Centre", href: "/call-centre", module: "call_centre" },
+  { label: "School Phone Inquiries", href: "/call-centre", module: "call_centre" },
   { label: "WhatsApp Enquiries", href: "/whatsapp", module: "whatsapp" },
   { label: "Student Sources & Referrals", href: "/student-sources", module: "student_sources" },
   { label: "Strategy & Planning", href: "/strategy", module: "strategy" },
