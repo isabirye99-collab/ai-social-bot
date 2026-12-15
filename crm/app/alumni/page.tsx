@@ -17,8 +17,8 @@ type AlumniRow = {
   missing_fields: string[] | null;
 };
 
-const brand = "#106053";
-const accent = "#8dc642";
+const brand = "#00695c";
+const accent = "#f4b942";
 const card: React.CSSProperties = { background: "#fff", border: "1px solid #e4ebe6", borderRadius: 14, padding: 18, boxShadow: "0 4px 16px rgba(20,54,39,.035)" };
 
 function parseCsv(source: string): string[][] {
@@ -222,14 +222,6 @@ export default function AlumniPage() {
     </div>
 {activeTab === "work" && (
     <section aria-label="Alumni daily work centre" style={{ ...card, marginBottom: 16, padding: 22 }}>
-      <div style={{ position: "relative", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 18, flexWrap: "wrap", minHeight: 142, marginBottom: 20, padding: "25px clamp(18px, 3vw, 34px)", borderRadius: 16, color: "#fff", background: "linear-gradient(100deg, rgba(0,72,52,.98) 0%, rgba(16,96,83,.93) 48%, rgba(16,96,83,.45) 100%), url('https://ciu.ac.ug/images/2023/03/26/webiste-pic3.jpg') center 38% / cover" }}>
-        <div style={{ position: "relative", zIndex: 1, maxWidth: 720 }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8, color: "#c7f0a0", fontSize: 11, fontWeight: 850, letterSpacing: 1.7, textTransform: "uppercase" }}>Clarke International University · Alumni Relations</div>
-          <h2 style={{ margin: "0 0 7px", fontSize: "clamp(23px, 3vw, 31px)", lineHeight: 1.15, fontWeight: 850, color: "#fff" }}>Alumni Daily Work Centre</h2>
-          <p style={{ margin: 0, color: "rgba(255,255,255,.9)", fontSize: 14 }}>Manage alumni follow-ups, engagement, events, mentorship and referrals.</p>
-        </div>
-        <div aria-hidden="true" style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", width: 70, height: 70, borderRadius: 22, border: "1px solid rgba(255,255,255,.35)", background: "rgba(255,255,255,.13)", fontSize: 34, backdropFilter: "blur(6px)" }}>🎓</div>
-      </div>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.6fr) minmax(260px, 1fr)", gap: 14, margin: "16px 0 20px", alignItems: "start" }}>
         <section aria-label="Daily tasks" style={{ border: "1px solid #e0e9e2", borderRadius: 12, padding: 16, background: "#fff", minWidth: 0 }}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}><h3 style={{margin:0,fontSize:16,fontWeight:850}}>Daily tasks</h3><Link href="/alumni/tasks" style={{color:brand,fontSize:12,fontWeight:800,textDecoration:"none"}}>Manage tasks →</Link></div>
@@ -275,11 +267,11 @@ export default function AlumniPage() {
             { href: "/alumni/reports", icon: "📊", title: "Reports" },
             { href: "/alumni-update", icon: "🔗", title: "Alumni Update Link", external: true },
           ].map((item) => item.action === "directory" ? (
-            <button key={item.title} type="button" onClick={() => setActiveTab("directory")} style={{ display: "flex", minHeight: 112, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, border: "1px solid #e2ebe4", borderRadius: 12, padding: 12, background: "#fff", color: "#173d34", cursor: "pointer", boxShadow: "0 2px 7px rgba(20,54,39,.025)" }}>
-              <span style={{ display: "grid", placeItems: "center", width: 42, height: 42, borderRadius: 12, background: "#eaf6ed", fontSize: 22 }}>{item.icon}</span><span style={{ fontSize: 12, fontWeight: 800, textAlign: "center" }}>{item.title}</span>
+            <button key={item.title} type="button" onClick={() => setActiveTab("directory")} style={{ display: "flex", minHeight: 112, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, border: "1px solid #e4e9e6", borderRadius: 12, padding: 12, background: "#fff", color: "#173d34", cursor: "pointer", boxShadow: "0 2px 7px rgba(20,54,39,.025)" }}>
+              <span style={{ display: "grid", placeItems: "center", width: 42, height: 42, borderRadius: 12, background: "#e8f4f0", fontSize: 22 }}>{item.icon}</span><span style={{ fontSize: 12, fontWeight: 800, textAlign: "center" }}>{item.title}</span>
             </button>
           ) : (
-            <Link key={item.title} href={item.href} target={item.external ? "_blank" : undefined} style={{ display: "flex", minHeight: 112, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, border: "1px solid #e2ebe4", borderRadius: 12, padding: 12, background: "#fff", color: "#173d34", textDecoration: "none", boxShadow: "0 2px 7px rgba(20,54,39,.025)" }}>
+            <Link key={item.title} href={item.href} target={item.external ? "_blank" : undefined} style={{ display: "flex", minHeight: 112, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, border: "1px solid #e2ebe4", borderRadius: 12, padding: 12, background: "#fff", color: "#172033", textDecoration: "none", boxShadow: "0 2px 7px rgba(23,50,44,.035)" }}>
               <span style={{ display: "grid", placeItems: "center", width: 42, height: 42, borderRadius: 12, background: "#eaf6ed", fontSize: 22 }}>{item.icon}</span><span style={{ fontSize: 12, fontWeight: 800, textAlign: "center" }}>{item.title}</span>
             </Link>
           ))}
