@@ -180,11 +180,6 @@ export default function StudentSourcesPage() {
     }
     return Array.from(groups.values()).sort((a,b)=>a.label.localeCompare(b.label));
   },[feedbackRows]);
-  const importedCategoryTotals = useMemo(() => {
-    const totals:Record<string,number> = {};
-    importedSourceAnalysis.forEach(g=>Object.entries(g.categories).forEach(([k,v])=>{totals[k]=(totals[k]||0)+v;}));
-    return Object.entries(totals).sort((a,b)=>b[1]-a[1]);
-  }, [importedSourceAnalysis]);
   const sourceCounts = useMemo(() => sources.map(source => ({source,count:filteredResponses.filter(r=>r.first_source===source).length})).filter(x=>x.count).sort((a,b)=>b.count-a.count),[filteredResponses]);
   const pending = filteredCommissions.filter(x=>["pending_verification","verified","pending_approval"].includes(x.status)).length;
   const approved = filteredCommissions.filter(x=>["approved","payable"].includes(x.status)).reduce((s,x)=>s+Number(x.commission_amount||0),0);
