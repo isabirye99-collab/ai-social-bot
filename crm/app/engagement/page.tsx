@@ -12,9 +12,9 @@ type IntakeOption = { value:string; year:number; month:number; label:string };
 const FALLBACK_INTAKES:IntakeOption[] = [{value:"2026-11",year:2026,month:11,label:"November 2026"},{value:"2027-2",year:2027,month:2,label:"February 2027"},{value:"2027-4",year:2027,month:4,label:"April 2027"},{value:"2027-8",year:2027,month:8,label:"August 2027"},{value:"2027-11",year:2027,month:11,label:"November 2027"},{value:"2028-2",year:2028,month:2,label:"February 2028"}];
 type Interaction = { id:string; contact_id:string|null; created_by:string|null; lead_id:string|null; task_id:string|null; channel:string; reason:string; response:string; notes:string|null; outcome:string; assigned_to:string|null; follow_up_at:string|null; contacted_at:string; contact?:Contact; assigned_name?:string; lead?:Lead|null };
 const enquiryDetailLines = (notes:string|null) => (notes||"")
- .split(/\\r?\\n|\\\\n/g)
+ .split(/\r?\n|\\n/g)
  .map(line=>line.trim())
- .filter(line=>line && !/^public prospective-student form submission\\.?$/i.test(line));
+ .filter(line=>line && !/^public prospective-student form submission\.?$/i.test(line));
 const blankContact = { full_name:"", phone:"", email:"", program:"", source:"call_centre" };
 const blankInteraction = { contact_id:"", lead_id:"", person_name:"", person_phone:"", channel:"incoming_call", reason:"Programme inquiry", response:"pending", notes:"", outcome:"in_progress", follow_up_at:"", assigned_to:"" };
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100";
