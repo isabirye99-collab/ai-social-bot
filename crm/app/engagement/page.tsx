@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 const supabase = createClient();
 type Contact = { id:string; full_name:string; phone:string; email:string|null; program:string|null; source:string; created_at:string };
 type Staff = { id:string; full_name:string; role:string; is_active:boolean };
-type Lead = { id:string; name:string; phone:string|null; email?:string|null; product_service?:string|null; status?:string|null; ciu_number:string|null; assigned_to:string|null; next_follow_up_at:string|null; intake_year:number|null; intake_month:number|null };
+type Lead = { id:string; name:string; phone:string|null; source_id?:string|null; email?:string|null; product_service?:string|null; status?:string|null; ciu_number:string|null; assigned_to:string|null; next_follow_up_at:string|null; intake_year:number|null; intake_month:number|null };
 type IntakeOption = { value:string; year:number; month:number; label:string };
 const FALLBACK_INTAKES:IntakeOption[] = [{value:"2026-11",year:2026,month:11,label:"November 2026"},{value:"2027-2",year:2027,month:2,label:"February 2027"},{value:"2027-4",year:2027,month:4,label:"April 2027"},{value:"2027-8",year:2027,month:8,label:"August 2027"},{value:"2027-11",year:2027,month:11,label:"November 2027"},{value:"2028-2",year:2028,month:2,label:"February 2028"}];
 type Interaction = { id:string; contact_id:string|null; created_by:string|null; lead_id:string|null; task_id:string|null; channel:string; reason:string; response:string; notes:string|null; outcome:string; assigned_to:string|null; follow_up_at:string|null; contacted_at:string; contact?:Contact; assigned_name?:string; lead?:Lead|null };
@@ -23,7 +23,7 @@ export default function EngagementPage() {
  const pathname = usePathname();
  const isWhatsappModule = pathname === "/whatsapp" || pathname.startsWith("/whatsapp/");
  const moduleChannel = isWhatsappModule ? "whatsapp" : "call";
- const moduleTitle = isWhatsappModule ? "WhatsApp Enquiries" : "Admissions Call Centre";
+ const moduleTitle = isWhatsappModule ? "WhatsApp Enquiries" : "School Phone Inquiries";
  const moduleSource = isWhatsappModule ? "whatsapp" : "call_centre";
  const defaultChannel = isWhatsappModule ? "outgoing_whatsapp" : "incoming_call";
  const [contacts,setContacts]=useState<Contact[]>([]);
@@ -54,7 +54,7 @@ export default function EngagementPage() {
     supabase.from("engagement_contacts").select("id,full_name,phone,email,program,source,created_at").order("created_at",{ascending:false}),
     supabase.from("engagement_interactions").select("id,contact_id,lead_id,task_id,channel,reason,response,notes,outcome,assigned_to,created_by,follow_up_at,contacted_at").order("contacted_at",{ascending:false}),
     supabase.from("profiles").select("id,full_name,role,is_active").eq("is_active",true).order("full_name"),
-    supabase.from("leads").select("id,name,phone,ciu_number,assigned_to,next_follow_up_at,intake_year,intake_month").order("name").limit(5000),
+    supabase.from("leads").select("id,name,phone,ciu_number,assigned_to,source_id,next_follow_up_at,intake_year,intake_month").order("name").limit(5000),
     supabase.from("profiles").select("role").eq("id",user.id).maybeSingle()
    ]);
    if(c.error) throw c.error; if(i.error) throw i.error; if(p.error) throw p.error; if(l.error) throw l.error; if(ownProfile.error) throw ownProfile.error;
@@ -122,6 +122,9 @@ export default function EngagementPage() {
     if(duplicate.data)selectedLead=duplicate.data as Lead;
    }
    if(!selectedLead){
+    const sourceName = isWhatsappModule ? "WhatsApp" : "Phone";
+    const {data:leadSource,error:leadSourceError}=await supabase.from("lead_sources").select("id").eq("name",sourceName).maybeSingle();
+    if(leadSourceError)throw leadSourceError;
     let assignedSalespersonId=user.id;
     if((currentRole||"").toLowerCase()!=="salesperson"){
      const people=await supabase.from("profiles").select("id,full_name").eq("role","salesperson").eq("is_active",true).order("full_name");
@@ -143,6 +146,11 @@ export default function EngagementPage() {
     if(created.error)throw created.error;selectedLead=created.data as Lead;createdNewLead=true;
    }
    if(!selectedLead)throw new Error("Could not create or match a CRM lead.");
+   if(leadSource?.id && !selectedLead.source_id){
+    const {error:sourceUpdateError}=await supabase.from("leads").update({source_id:leadSource.id}).eq("id",selectedLead.id).is("source_id",null);
+    if(sourceUpdateError)throw sourceUpdateError;
+    selectedLead={...selectedLead,source_id:leadSource.id};
+   }
    const followUpAt=form.follow_up_at?new Date(form.follow_up_at).toISOString():new Date(Date.now()+7*24*60*60*1000).toISOString();
    const assignedTo=form.assigned_to||selectedLead.assigned_to||user.id;
    const intakeYear=selectedLead.intake_year||intakeParts[0], intakeMonth=selectedLead.intake_month||intakeParts[1];
