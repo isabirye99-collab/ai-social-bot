@@ -1197,19 +1197,22 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Module totals: use the same record types shown in each source module. */}
+      {/* Intake-scoped source totals, using the intake assigned to each linked lead. */}
       <section className="ciu-animate-in ciu-animate-delay-1 space-y-3" aria-label="Recruitment module totals">
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#819087]">Recruitment channels</p>
           <h2 className="mt-1 text-base font-black tracking-[-0.02em] text-[#17211b]">Module Activity Summary</h2>
-          <p className="mt-1 text-[10px] text-[#89958f]">Live module totals across all intakes; these are visits, interactions and database contacts, not unique leads.</p>
+          <p className="mt-1 text-[10px] text-[#89958f]">
+            {selectedIntake === "all" ? "All intakes" : selectedIntake === "unassigned" ? "Leads without an assigned intake" : configuredIntakes.find((intake) => intake.value === selectedIntake)?.label || "Selected intake"}
+            {" · Counts are based on records linked to leads in this intake."}
+          </p>
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            { label: "Walk-in Visits", count: walkInSources.length, detail: "Recorded visits", href: "/walk-ins", icon: "users" },
-            { label: "WhatsApp Interactions", count: engagements.filter((item) => item.channel?.includes("whatsapp")).length, detail: "Incoming and outgoing", href: "/whatsapp", icon: "briefcase" },
-            { label: "Phone Interactions", count: engagements.filter((item) => item.channel?.includes("call")).length, detail: "Incoming and outgoing", href: "/call-centre", icon: "trend" },
-            { label: "School Database", count: schoolDatabaseCounts.contacts, detail: schoolDatabaseCounts.schools.toLocaleString() + " schools · student contacts", href: "/schools", icon: "layers" },
+            { label: "Walk-in Visits", count: walkInSources.filter((visit) => visit.lead_id && selectedLeadIds.has(visit.lead_id)).length, detail: "Visits linked to this intake", href: "/walk-ins", icon: "users" },
+            { label: "Incoming WhatsApp", count: engagements.filter((item) => item.channel === "incoming_whatsapp" && item.lead_id && selectedLeadIds.has(item.lead_id)).length, detail: "Incoming enquiry records", href: "/whatsapp", icon: "briefcase" },
+            { label: "Incoming Phone Calls", count: engagements.filter((item) => item.channel === "incoming_call" && item.lead_id && selectedLeadIds.has(item.lead_id)).length, detail: "Incoming calls only", href: "/call-centre", icon: "trend" },
+            { label: "School Database Leads", count: selectedIntakeLeads.filter((lead) => Boolean(lead.school_id)).length, detail: "Leads linked to a school", href: "/schools", icon: "layers" },
           ].map((source) => (
             <Link key={source.label} href={source.href} className="ciu-dashboard-link flex min-h-[108px] items-center gap-3 rounded-xl border border-[#e2e9e5] bg-white p-4 shadow-[0_3px_14px_rgba(20,50,40,.025)] transition hover:border-[#b9d9a1] hover:shadow-md">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f5ef] text-[#075442]">
