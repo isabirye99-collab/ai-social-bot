@@ -108,7 +108,7 @@ a {
 
 .crm-nav a:hover,
 .crm-nav a.active {
-  background: #00695c;
+  background: var(--brand);
   color: white;
 }
 
@@ -732,7 +732,7 @@ a {
 }
 
 .ciu-hero {
-  background: linear-gradient(135deg, var(--ciu-green-deep) 0%, var(--ciu-green) 68%, #087b68 100%);
+  background: linear-gradient(135deg, var(--ciu-green-deep) 0%, var(--ciu-green) 68%, var(--brand-dark) 100%);
   color: white;
   border-radius: 18px;
   padding: 24px 26px;
@@ -783,11 +783,11 @@ a {
   border: 0;
   border-radius: 9px;
   padding: 0 15px;
-  background: var(--ciu-lime);
+  background: var(--accent);
   color: #17320e;
   font-weight: 800;
   font-size: 12px;
-  box-shadow: 0 5px 14px rgba(139,198,63,.22);
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 22%, transparent);
   visibility: visible !important;
   opacity: 1 !important;
 }
