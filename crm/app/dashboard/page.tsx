@@ -55,7 +55,8 @@ type Task = {
   intake_month?: number | null;
 };
 
-type Engagement = { id: string; lead_id: string | null; outcome: string | null; contacted_at: string | null };
+type Engagement = { id: string; lead_id: string | null; channel: string | null; outcome: string | null; contacted_at: string | null };
+type WalkInSource = { lead_id: string | null };
 
 type Profile = {
   id: string;
@@ -305,6 +306,7 @@ export default function DashboardPage() {
   >([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [engagements, setEngagements] = useState<Engagement[]>([]);
+  const [walkInSources, setWalkInSources] = useState<WalkInSource[]>([]);
   const [admissions, setAdmissions] = useState<
     { id: string; lead_id: string | null; assigned_to: string | null; stage: string | null; enrolled_at: string | null; intake_year: number | null; intake_month: number | null }[]
   >([]);
@@ -408,8 +410,9 @@ export default function DashboardPage() {
         .select("id,lead_id,assigned_to,stage,enrolled_at,intake_year,intake_month");
       const engagementsQuery = supabase
         .from("engagement_interactions")
-        .select("id,lead_id,outcome,contacted_at")
+        .select("id,lead_id,channel,outcome,contacted_at")
         .order("contacted_at", { ascending: false });
+      const walkInSourcesQuery = supabase.from("walk_in_visits").select("lead_id");
 
       // Recruitment targets are sourced only from approved strategy plans.
       const approvedTargetsQuery = supabase
@@ -446,6 +449,7 @@ export default function DashboardPage() {
         tasksResult,
         admissionsResult,
         engagementsResult,
+        walkInSourcesResult,
         approvedTargetsResult,
         alumniTotalResult,
         alumniVerifiedResult,
@@ -457,6 +461,7 @@ export default function DashboardPage() {
         fetchAllPages(tasksQuery),
         fetchAllPages(admissionsQuery),
         fetchAllPages(engagementsQuery),
+        fetchAllPages(walkInSourcesQuery),
         approvedTargetsQuery,
         alumniTotalQuery,
         alumniVerifiedQuery,
@@ -482,6 +487,9 @@ export default function DashboardPage() {
       if (engagementsResult.error) {
         throw engagementsResult.error;
       }
+      if (walkInSourcesResult.error) {
+        throw walkInSourcesResult.error;
+      }
 
       if (tasksResult.error) {
         throw tasksResult.error;
@@ -499,6 +507,7 @@ export default function DashboardPage() {
 
       setTasks((tasksResult.data || []) as Task[]);
       setEngagements((engagementsResult.data || []) as Engagement[]);
+      setWalkInSources((walkInSourcesResult.data || []) as WalkInSource[]);
       setAdmissions((admissionsResult.data || []) as { id: string; lead_id: string | null; assigned_to: string | null; stage: string | null; enrolled_at: string | null; intake_year: number | null; intake_month: number | null }[]);
       const targetRows = (approvedTargetsResult.data || []) as unknown as Array<{ intake_month: number; programme: string; target_applications: number; target_admissions: number; target_registrations: number; strategy_plans: { strategy_year: number; status: string } }>;
       setTargetLookupAvailable(!approvedTargetsResult.error);
@@ -1185,9 +1194,9 @@ export default function DashboardPage() {
         </div>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[
-            { label: "Walk-ins", count: selectedIntakeLeads.filter((lead) => lead.source_id === "92c9658e-4ea3-4730-b01b-d60708b6715c").length, href: "/walk-ins", icon: "users" },
-            { label: "WhatsApp", count: selectedIntakeLeads.filter((lead) => lead.source_id === "1d2628fb-f315-4b2a-93b0-d565d3a1057d").length, href: "/whatsapp", icon: "message" },
-            { label: "School Phone Inquiries", count: selectedIntakeLeads.filter((lead) => lead.source_id === "25b43518-ec37-4e47-99ef-a5b5f3cfb219").length, href: "/call-centre", icon: "phone" },
+            { label: "Walk-ins", count: new Set(walkInSources.filter((visit) => visit.lead_id && selectedLeadIds.has(visit.lead_id)).map((visit) => visit.lead_id)).size, href: "/walk-ins", icon: "users" },
+            { label: "WhatsApp", count: new Set(engagements.filter((item) => item.channel === "incoming_whatsapp" && item.lead_id && selectedLeadIds.has(item.lead_id)).map((item) => item.lead_id)).size, href: "/whatsapp", icon: "briefcase" },
+            { label: "School Phone Inquiries", count: new Set(engagements.filter((item) => item.channel === "incoming_call" && item.lead_id && selectedLeadIds.has(item.lead_id)).map((item) => item.lead_id)).size, href: "/call-centre", icon: "trend" },
             { label: "School Database", count: selectedIntakeLeads.filter((lead) => Boolean(lead.school_id)).length, href: "/schools", icon: "layers" },
           ].map((source) => (
             <Link key={source.label} href={source.href} className="ciu-dashboard-link flex min-h-[108px] items-center gap-3 rounded-xl border border-[#e2e9e5] bg-white p-4 shadow-[0_3px_14px_rgba(20,50,40,.025)] transition hover:border-[#b9d9a1] hover:shadow-md">
