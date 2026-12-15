@@ -50,7 +50,7 @@ type CrmBrandingPreferences = {
   secondaryColor?: string;
 };
 
-type AllPreferences = Preferences & CrmBrandingPreferences & { defaultIntake?: string; defaultIntakeModules?: string[]; schoolDatabaseDefaultIntake?: string };
+type AllPreferences = Preferences & CrmBrandingPreferences & { defaultIntake?: string; defaultIntakeModules?: string[]; schoolDatabaseDefaultIntake?: string; bannerImageDataUrl?: string; bannerImageName?: string };
 
 type CrmSettings = {
   logo_data_url: string | null;
@@ -155,6 +155,8 @@ export default function Settings() {
 
   const [logo, setLogo] = useState("");
   const [logoName, setLogoName] = useState("");
+  const [bannerImage, setBannerImage] = useState("");
+  const [bannerImageName, setBannerImageName] = useState("");
 
   const [preferences, setPreferences] =
     useState<Preferences>(DEFAULT_PREFERENCES);
@@ -315,6 +317,9 @@ export default function Settings() {
           }
 
           setBranding(centralBranding);
+          const centralPrefs = (settings.preferences || {}) as Partial<AllPreferences>;
+          setBannerImage(typeof centralPrefs.bannerImageDataUrl === "string" ? centralPrefs.bannerImageDataUrl : "");
+          setBannerImageName(typeof centralPrefs.bannerImageName === "string" ? centralPrefs.bannerImageName : "");
           setLogo(centralLogo);
           setLogoName(centralLogoName);
           setPreferences(
@@ -354,6 +359,12 @@ export default function Settings() {
               localStorage.getItem(
                 LOGO_NAME_KEY,
               ) || "";
+            const localPreferencesForBanner = localStorage.getItem(PREFERENCES_KEY);
+            if (localPreferencesForBanner) {
+              const parsedBannerPreferences = JSON.parse(localPreferencesForBanner) as Partial<AllPreferences>;
+              setBannerImage(typeof parsedBannerPreferences.bannerImageDataUrl === "string" ? parsedBannerPreferences.bannerImageDataUrl : "");
+              setBannerImageName(typeof parsedBannerPreferences.bannerImageName === "string" ? parsedBannerPreferences.bannerImageName : "");
+            }
 
             const localPreferences =
               localStorage.getItem(
@@ -543,6 +554,36 @@ export default function Settings() {
     reader.readAsDataURL(file);
   }
 
+  function handleBannerImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    if (!isSuperAdmin) return;
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError("");
+    setSuccessMessage("");
+    setSaved(false);
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setError("The shared banner photo must be a PNG, JPG or WEBP image.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setError("Please choose a banner photo smaller than 1 MB.");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string" || !reader.result) {
+        setError("Unable to read the selected banner photo.");
+        return;
+      }
+      setBannerImage(reader.result);
+      setBannerImageName(file.name);
+    };
+    reader.onerror = () => setError("Unable to read the selected banner photo.");
+    reader.readAsDataURL(file);
+  }
+
   function togglePreference(
     key: keyof Preferences,
   ) {
@@ -570,6 +611,9 @@ export default function Settings() {
       setSaved(false);
       setError("");
       setSuccessMessage("");
+      if (!bannerImage) {
+        throw new Error("Upload the required CIU banner photo in Settings → Branding before saving CRM settings.");
+      }
 
       const {
         data: { user },
@@ -600,6 +644,8 @@ export default function Settings() {
             preferences: {
               ...preferences,
               ...branding,
+              bannerImageDataUrl: bannerImage,
+              bannerImageName,
               intakes: intakeOptions,
               defaultIntake,
               defaultIntakeModules,
@@ -657,6 +703,9 @@ export default function Settings() {
         ...DEFAULT_BRANDING,
         ...((verifiedSettings.preferences || {}) as Partial<CrmBrandingPreferences>),
       };
+      const verifiedPrefs = (verifiedSettings.preferences || {}) as Partial<AllPreferences>;
+      const verifiedBannerImage = typeof verifiedPrefs.bannerImageDataUrl === "string" ? verifiedPrefs.bannerImageDataUrl : "";
+      const verifiedBannerImageName = typeof verifiedPrefs.bannerImageName === "string" ? verifiedPrefs.bannerImageName : "";
       const verifiedDefaultIntake = (verifiedSettings.preferences as (Partial<AllPreferences> & { intakes?: IntakeOption[]; defaultIntake?: string; defaultIntakeModules?: string[]; schoolDatabaseDefaultIntake?: string }) | null)?.defaultIntake;
       const verifiedDefaultModules = (verifiedSettings.preferences as { defaultIntakeModules?: string[] } | null)?.defaultIntakeModules;
       const verifiedSchoolDefault = (verifiedSettings.preferences as { schoolDatabaseDefaultIntake?: string } | null)?.schoolDatabaseDefaultIntake;
@@ -667,6 +716,8 @@ export default function Settings() {
       if (Array.isArray(verifiedIntakes) && verifiedIntakes.length) setIntakeOptions(verifiedIntakes);
 
       setBranding(verifiedBranding);
+      setBannerImage(verifiedBannerImage);
+      setBannerImageName(verifiedBannerImageName);
       setLogo(verifiedLogo);
       setLogoName(
         verifiedLogoName,
@@ -697,6 +748,8 @@ export default function Settings() {
           JSON.stringify({
             ...verifiedPreferences,
             ...verifiedBranding,
+            bannerImageDataUrl: verifiedBannerImage,
+            bannerImageName: verifiedBannerImageName,
           }),
         );
       } catch {}
@@ -715,6 +768,8 @@ export default function Settings() {
               navigationOrientation: verifiedBranding.navigationOrientation,
               primaryColor: verifiedBranding.primaryColor,
               secondaryColor: verifiedBranding.secondaryColor,
+              bannerImageDataUrl: verifiedBannerImage,
+              bannerImageName: verifiedBannerImageName,
             },
           },
         ),
@@ -1529,6 +1584,19 @@ export default function Settings() {
                         Logo loaded
                       </div>
                     )}
+                  </div>
+                </div>
+              </div>
+              <div className="crm-card-body" style={{ borderTop: "1px solid #e2e8f0" }}>
+                <h3 style={{ margin: "0 0 6px", color: "#17322c", fontSize: 14 }}>Shared module banner photo <span style={{ color: "#b42318" }}>* Required</span></h3>
+                <p style={{ margin: "0 0 14px", color: "#64748b", fontSize: 12 }}>Upload the official CIU campus photo used by Alumni, Partnerships and other module work-centre banners. PNG, JPG or WEBP · maximum 1 MB.</p>
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(220px, 1fr)", gap: 16, alignItems: "center" }}>
+                  <div style={{ minHeight: 118, borderRadius: 12, overflow: "hidden", border: "1px solid #dfe9e5", background: "linear-gradient(110deg,#00543d,#00695c)" }}>
+                    {bannerImage ? <img src={bannerImage} alt="Shared CIU banner preview" style={{ width: "100%", height: 150, display: "block", objectFit: "cover" }} /> : <div style={{ minHeight: 118, display: "grid", placeItems: "center", padding: 18, color: "#fff", textAlign: "center", fontSize: 13, fontWeight: 750 }}>Required photo not uploaded yet</div>}
+                  </div>
+                  <div>
+                    <input type="file" accept="image/png,image/jpeg,image/webp" required={!bannerImage} onChange={handleBannerImageChange} style={{ width: "100%", fontSize: 12 }} />
+                    <p style={{ margin: "8px 0 0", fontSize: 11, color: bannerImage ? "#087443" : "#b42318", fontWeight: 700 }}>{bannerImage ? "Photo ready: " + (bannerImageName || "CIU banner image") : "Upload a banner photo before saving settings."}</p>
                   </div>
                 </div>
               </div>
