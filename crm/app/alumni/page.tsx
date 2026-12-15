@@ -53,6 +53,7 @@ export default function AlumniPage() {
   const [matchCount, setMatchCount] = useState(0);
   const [page, setPage] = useState(0);
   const pageSize = 100;
+  const dashboardTodayKey = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; })();
   const [needsReview, setNeedsReview] = useState(0);
   const [verified, setVerified] = useState(0);
   const [employed, setEmployed] = useState(0);
@@ -237,8 +238,8 @@ export default function AlumniPage() {
         <section aria-label="Daily tasks" style={{ border: "1px solid #e0e9e2", borderRadius: 12, padding: 16, background: "#fff", minWidth: 0 }}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}><h3 style={{margin:0,fontSize:16,fontWeight:850}}>Daily tasks</h3><Link href="/alumni/tasks" style={{color:brand,fontSize:12,fontWeight:800,textDecoration:"none"}}>Manage tasks →</Link></div>
           {loading ? <p style={{color:"#718078",fontSize:13}}>Loading assigned tasks…</p> : dailyTasks.length === 0 ? <div style={{padding:"16px 12px",background:"#f5f9f6",borderRadius:9}}><p style={{margin:"0 0 8px",fontWeight:750,fontSize:13}}>No active tasks assigned to {officerName}.</p><p style={{margin:"0 0 12px",color:"#718078",fontSize:12}}>Create a task and assign it to the Alumni Relations Officer to show it here.</p><Link href="/alumni/tasks" style={{display:"inline-block",background:brand,color:"#fff",borderRadius:7,padding:"8px 11px",fontSize:12,fontWeight:800,textDecoration:"none"}}>Create task</Link></div> : <div style={{display:"grid",gap:8}}>
-            {[...dailyTasks].sort((a,b)=>{const rank=(t:typeof a)=>t.due_date && t.due_date < todayKey ? 0 : t.due_date===todayKey ? 1 : 2; return rank(a)-rank(b) || (a.due_date||"9999").localeCompare(b.due_date||"9999");}).map(task=><Link key={task.id} href="/alumni/tasks" style={{display:"block",padding:"11px 12px",border:"1px solid #e4ebe6",borderRadius:9,textDecoration:"none",color:"#173d34"}}>
-              <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}}><span style={{fontSize:13,fontWeight:800}}>{task.title}</span><span style={{fontSize:10,fontWeight:800,whiteSpace:"nowrap",color:task.due_date && task.due_date<todayKey?"#a34a08":task.due_date===todayKey?"#17643f":"#65756c"}}>{task.due_date && task.due_date<todayKey?"OVERDUE":task.due_date===todayKey?"DUE TODAY":task.due_date||"NO DUE DATE"}</span></div>
+            {[...dailyTasks].sort((a,b)=>{const rank=(t:typeof a)=>t.due_date && t.due_date < dashboardTodayKey ? 0 : t.due_date===dashboardTodayKey ? 1 : 2; return rank(a)-rank(b) || (a.due_date||"9999").localeCompare(b.due_date||"9999");}).map(task=><Link key={task.id} href="/alumni/tasks" style={{display:"block",padding:"11px 12px",border:"1px solid #e4ebe6",borderRadius:9,textDecoration:"none",color:"#173d34"}}>
+              <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}}><span style={{fontSize:13,fontWeight:800}}>{task.title}</span><span style={{fontSize:10,fontWeight:800,whiteSpace:"nowrap",color:task.due_date && task.due_date<dashboardTodayKey?"#a34a08":task.due_date===dashboardTodayKey?"#17643f":"#65756c"}}>{task.due_date && task.due_date<dashboardTodayKey?"OVERDUE":task.due_date===dashboardTodayKey?"DUE TODAY":task.due_date||"NO DUE DATE"}</span></div>
               <div style={{marginTop:5,fontSize:11,color:"#718078"}}>{task.task_type.replace(/_/g," ")} · {task.priority} priority · {task.status.replace(/_/g," ")}</div>
             </Link>)}
           </div>}
