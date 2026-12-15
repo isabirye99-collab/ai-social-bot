@@ -215,21 +215,17 @@ export default function AlumniPage() {
     <div style={{ ...card, position: "relative" }}><div style={{ color: "#66766e", fontSize: 13, fontWeight: 700 }}>{label}</div><div style={{ color: "#173d34", fontSize: 30, fontWeight: 800, marginTop: 7 }}>{value.toLocaleString()}</div><div style={{ color: "#84928b", fontSize: 13, marginTop: 4 }}>{hint}</div>{href && <Link href={href} style={{ display: "inline-flex", marginTop: 10, color: brand, fontSize: 13, fontWeight: 800, textDecoration: "none" }}>View profiles →</Link>}</div>
   );
 
-  return <div className="ciu-page ciu-alumni-page" style={{ padding: "28px clamp(16px,3vw,34px) 44px", color: "#173d34", fontFamily: 'Inter, "Segoe UI", Roboto, Arial, sans-serif', fontSize: 14, lineHeight: 1.5, WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale" }}>
-    <div className="ciu-hero ciu-alumni-hero" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
-      <div><div style={{ color: "#59685f", fontSize: 11, fontWeight: 800, letterSpacing: 1.1 }}>CLARKE INTERNATIONAL UNIVERSITY</div><h1 style={{ margin: "1px 0 0", fontSize: 25, fontWeight: 850, lineHeight: 1.2 }}>Alumni Relations</h1><div style={{ width: 48, height: 3, borderRadius: 3, background: brand, marginTop: 7 }} /></div>
-      <label style={{ display: "inline-flex", alignItems: "center", gap: 9, padding: "11px 15px", borderRadius: 9, background: brand, color: "#fff", fontSize: 13, fontWeight: 700, cursor: importing ? "wait" : "pointer", opacity: importing ? .65 : 1 }}>
-        {importing ? "Importing…" : "Import alumni CSV"}
-        <input type="file" accept=".csv,text/csv" onChange={importCsv} disabled={importing} style={{ display: "none" }} />
-      </label>
-    </div>
+  return <div className="ciu-page ciu-alumni-page" style={{ padding: "18px clamp(16px,3vw,34px) 44px", color: "#173d34", fontFamily: 'Inter, "Segoe UI", Roboto, Arial, sans-serif', fontSize: 14, lineHeight: 1.5, WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale" }}>
 {activeTab === "work" && (
-    <section aria-label="Alumni daily work centre" style={{ ...card, marginBottom: 16, padding: 22 }}>
-      <section aria-label="Alumni Daily Work Centre" style={{ position: "relative", overflow: "hidden", display: "flex", alignItems: "center", minHeight: 122, padding: "22px 28px", borderRadius: 15, marginBottom: 20, color: "#fff", backgroundImage: "linear-gradient(90deg, rgba(0,83,59,.97) 0%, rgba(0,95,68,.88) 47%, rgba(0,95,68,.18) 100%), url(https://img.youtube.com/vi/p3zXxvlHHxI/maxresdefault.jpg)", backgroundPosition: "center 48%", backgroundSize: "cover" }}>
+    <section aria-label="Alumni Daily Work Centre" style={{ position: "relative", overflow: "hidden", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 18, alignItems: "center", minHeight: 122, padding: "22px 28px", borderRadius: 15, marginBottom: 20, color: "#fff", backgroundImage: "linear-gradient(90deg, rgba(0,83,59,.97) 0%, rgba(0,95,68,.88) 47%, rgba(0,95,68,.18) 100%), url(https://img.youtube.com/vi/p3zXxvlHHxI/maxresdefault.jpg)", backgroundPosition: "center 48%", backgroundSize: "cover" }}>
         <div style={{ borderLeft: "6px solid #65d54b", paddingLeft: 22, position: "relative", zIndex: 1 }}>
           <h2 style={{ margin: 0, fontSize: "clamp(22px, 2.4vw, 30px)", lineHeight: 1.2, fontWeight: 850, color: "#fff" }}>Alumni Daily Work Centre</h2>
           <p style={{ margin: "7px 0 0", color: "rgba(255,255,255,.94)", fontSize: 14 }}>Manage alumni follow-ups, engagements, events, mentorship and referrals.</p>
         </div>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 9, padding: "11px 15px", borderRadius: 9, background: "#fff", color: "#075c43", fontSize: 13, fontWeight: 800, cursor: importing ? "wait" : "pointer", opacity: importing ? .65 : 1, position: "relative", zIndex: 1 }}>
+          {importing ? "Importing…" : "Import alumni CSV"}
+          <input type="file" accept=".csv,text/csv" onChange={importCsv} disabled={importing} style={{ display: "none" }} />
+        </label>
       </section>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 12, marginBottom: 20 }}>
         {[
@@ -287,7 +283,6 @@ export default function AlumniPage() {
           ))}
         </div>
       </section>
-    </section>
     )}
     {activeTab === "directory" && (
     <nav aria-label="Alumni workspace tabs" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16, padding: 6, border: "1px solid #e1e9e3", borderRadius: 12, background: "#f7faf8" }}>
