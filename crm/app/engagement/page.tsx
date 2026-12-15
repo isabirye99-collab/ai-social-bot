@@ -122,8 +122,8 @@ export default function EngagementPage() {
     if(duplicate.data)selectedLead=duplicate.data as Lead;
    }
    if(!selectedLead){
-    const sourceName = isWhatsappModule ? "WhatsApp" : "Phone";
-    const {data:leadSource,error:leadSourceError}=await supabase.from("lead_sources").select("id").eq("name",sourceName).maybeSingle();
+    const sourceName = form.channel === "incoming_whatsapp" ? "WhatsApp" : form.channel === "incoming_call" ? "Phone" : null;
+    const {data:leadSource,error:leadSourceError}=sourceName ? await supabase.from("lead_sources").select("id").eq("name",sourceName).maybeSingle() : {data:null,error:null};
     if(leadSourceError)throw leadSourceError;
     let assignedSalespersonId=user.id;
     if((currentRole||"").toLowerCase()!=="salesperson"){
@@ -142,7 +142,7 @@ export default function EngagementPage() {
      name,phone,email:contactForm.email.trim()||null,product_service:contactForm.program.trim()||null,status:"new",follow_up_status:"Pending",next_follow_up_at:null,
      intake_year:intakeParts[0],intake_month:intakeParts[1],original_intake_year:intakeParts[0],original_intake_month:intakeParts[1],
      assigned_to:form.assigned_to||assignedSalespersonId
-    }).select("id,name,phone,email,product_service,status,ciu_number,assigned_to,next_follow_up_at,intake_year,intake_month").single();
+    }).select("id,name,phone,email,product_service,status,ciu_number,assigned_to,next_follow_up_at,intake_year,intake_month,source_id").single();
     if(created.error)throw created.error;selectedLead=created.data as Lead;createdNewLead=true;
    }
    if(!selectedLead)throw new Error("Could not create or match a CRM lead.");
