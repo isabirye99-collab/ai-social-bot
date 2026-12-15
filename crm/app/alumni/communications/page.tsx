@@ -20,7 +20,7 @@ export default function AlumniCommunicationsPage() {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [form, setForm] = useState({ channel: "Phone", alumni_id: "", subject: "", outcome: "reached", message_summary: "", audience: "Individual alumni", delivery_status: "logged" });
+  const [form, setForm] = useState({ channel: "Phone", alumni_id: "", subject: "", outcome: "reached", message_summary: "", audience: "Individual alumni", delivery_status: "logged", follow_up_required: false, follow_up_date: new Date().toLocaleDateString("en-CA") });
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -55,6 +55,7 @@ export default function AlumniCommunicationsPage() {
 
   async function save(e: FormEvent) {
     e.preventDefault(); setSaving(true); setError(""); setNotice("");
+    if (form.follow_up_required && (!form.alumni_id || !form.follow_up_date)) { setError("Select an alumnus and a follow-up date before saving."); setSaving(false); return; }
     const { data: { user } } = await supabase.auth.getUser();
     const { error: saveError } = await supabase.from("alumni_communications").insert({
       channel: form.channel, alumni_id: form.alumni_id || null,
@@ -62,7 +63,15 @@ export default function AlumniCommunicationsPage() {
       audience: form.audience, delivery_status: form.delivery_status, sent_by: user?.id || null
     });
     if (saveError) setError(saveError.message);
-    else { setNotice("Communication activity logged."); setShowForm(false); setForm({ channel: "Phone", alumni_id: "", subject: "", outcome: "reached", message_summary: "", audience: "Individual alumni", delivery_status: "logged" }); await load(); }
+    else {
+      if (form.follow_up_required) {
+        const person = alumni.find(item => item.id === form.alumni_id);
+        const { error: taskError } = await supabase.from("alumni_work_tasks").insert({ title: "Follow up with " + (person?.full_name || "alumnus"), task_type: "follow_up", priority: "normal", status: "open", due_date: form.follow_up_date, alumni_id: form.alumni_id, notes: [form.subject ? "Related contact: " + form.subject : "", form.message_summary.trim()].filter(Boolean).join(" — ") || null, created_by: user?.id || null });
+        if (taskError) setError("Communication was saved, but the follow-up task could not be created: " + taskError.message);
+        else setNotice("Communication logged and a follow-up task was added to Daily Work.");
+      } else setNotice("Communication activity logged.");
+      setShowForm(false); setForm({ channel: "Phone", alumni_id: "", subject: "", outcome: "reached", message_summary: "", audience: "Individual alumni", delivery_status: "logged", follow_up_required: false, follow_up_date: new Date().toLocaleDateString("en-CA") }); await load();
+    }
     setSaving(false);
   }
 
