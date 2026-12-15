@@ -4765,3 +4765,39 @@ button, input, select, textarea {
     padding: 18px 12px 40px !important;
   }
 }
+
+
+/* Shared brand palette overrides for Tailwind-styled CRM modules. */
+[data-navigation-orientation] .text-emerald-800,
+[data-navigation-orientation] .text-emerald-900,
+[data-navigation-orientation] .text-green-800,
+[data-navigation-orientation] .text-green-900 {
+  color: var(--brand) !important;
+}
+[data-navigation-orientation] .bg-emerald-700,
+[data-navigation-orientation] .bg-emerald-800 {
+  background-color: var(--brand) !important;
+}
+[data-navigation-orientation] .bg-emerald-50,
+[data-navigation-orientation] .bg-emerald-100,
+[data-navigation-orientation] .bg-lime-50,
+[data-navigation-orientation] .bg-lime-100 {
+  background-color: var(--brand-light) !important;
+}
+[data-navigation-orientation] .border-emerald-100,
+[data-navigation-orientation] .border-emerald-200,
+[data-navigation-orientation] .border-emerald-300 {
+  border-color: color-mix(in srgb, var(--brand) 22%, white) !important;
+}
+[data-navigation-orientation] .hover\\:bg-emerald-50:hover,
+[data-navigation-orientation] .hover\\:bg-emerald-50\\/40:hover,
+[data-navigation-orientation] .hover\\:bg-emerald-50\\/70:hover,
+[data-navigation-orientation] .hover\\:bg-emerald-100:hover {
+  background-color: var(--brand-light) !important;
+}
+[data-navigation-orientation] .focus\\:border-emerald-700:focus {
+  border-color: var(--brand) !important;
+}
+[data-navigation-orientation] .focus\\:ring-emerald-100:focus {
+  --tw-ring-color: var(--brand-light) !important;
+}
