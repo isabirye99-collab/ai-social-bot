@@ -39,7 +39,7 @@ export default function StudentSourceSurveyPage() {
   return <main style={{ minHeight: "100vh", background: "#f5f8f6", padding: "28px 14px 48px", color: "#173b2b", fontFamily: "Arial, sans-serif" }}>
     <div style={{ maxWidth: 760, margin: "0 auto", background: "#fff", border: "1px solid #e0e9e3", borderRadius: 16, padding: "clamp(20px,4vw,36px)", boxShadow: "0 8px 28px rgba(20,54,39,.05)" }}>
       <div style={{ textAlign: "center", marginBottom: 26 }}>
-        <img src="/ciu-seal-color.svg" alt="Clarke International University" style={{ width: 78, height: 78, objectFit: "contain" }} />
+        
         <p style={{ color: "#0c6b53", fontSize: 11, fontWeight: 800, letterSpacing: 1.5, margin: "12px 0 6px" }}>CLARKE INTERNATIONAL UNIVERSITY</p>
         <h1 style={{ fontSize: 27, lineHeight: 1.2, margin: 0, fontWeight: 800 }}>Help us understand your CIU journey</h1>
         <p style={{ color: "#65776d", fontSize: 14, lineHeight: 1.6 }}>Please tell us how you first heard about CIU and what influenced your decision to study with us.</p>
