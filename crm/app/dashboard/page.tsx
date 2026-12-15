@@ -1192,7 +1192,7 @@ export default function DashboardPage() {
           <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#819087]">Recruitment channels</p>
           <h2 className="mt-1 text-base font-black tracking-[-0.02em] text-[#17211b]">Lead Sources Summary</h2>
         </div>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             { label: "Walk-ins", count: new Set(walkInSources.filter((visit) => visit.lead_id && selectedLeadIds.has(visit.lead_id)).map((visit) => visit.lead_id)).size, href: "/walk-ins", icon: "users" },
             { label: "WhatsApp", count: new Set(engagements.filter((item) => item.channel === "incoming_whatsapp" && item.lead_id && selectedLeadIds.has(item.lead_id)).map((item) => item.lead_id)).size, href: "/whatsapp", icon: "briefcase" },
