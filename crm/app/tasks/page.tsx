@@ -1537,6 +1537,8 @@ useEffect(() => {
         }
 
         const recruitmentComplete = isRecruitmentCompleteLead(lead);
+        // Applicants who have progressed to Applied, Admitted or Enrolled belong in Student Enrolment, not the task queue.
+        if (recruitmentComplete) return false;
         if (quickTaskFilter === "open" && (!isActiveTask(task) || isClosedLead(lead) || recruitmentComplete)) return false;
         if (quickTaskFilter === "today" && (!isActiveTask(task) || isClosedLead(lead) || recruitmentComplete || !isToday(task.due_at))) return false;
         if (quickTaskFilter === "overdue" && (!isOverdue(task) || isClosedLead(lead) || recruitmentComplete)) return false;
@@ -3341,7 +3343,6 @@ useEffect(() => {
             { value: "open", label: "Priority queue", count: queueCounts.open, hint: "Open follow-ups" },
             { value: "today", label: "Due today", count: queueCounts.today, hint: "Needs attention today" },
             { value: "overdue", label: "Overdue", count: queueCounts.overdue, hint: "Past due · still open" },
-            { value: "completed", label: "Completed", count: queueCounts.completed, hint: "Finished tasks" },
           ].map((item) => {
             const active = quickTaskFilter === item.value;
             return (
@@ -3578,7 +3579,7 @@ useEffect(() => {
                   fontSize: "15px",
                 }}
               >
-                {quickTaskFilter === "today" ? "Due Today" : quickTaskFilter === "overdue" ? "Overdue Follow-ups" : quickTaskFilter === "completed" ? "Completed Tasks" : "Priority Queue"}
+                {quickTaskFilter === "today" ? "Due Today" : quickTaskFilter === "overdue" ? "Overdue Follow-ups" : "Priority Queue"}
               </div>
 
               <div
