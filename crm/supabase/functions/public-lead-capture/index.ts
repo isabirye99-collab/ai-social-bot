@@ -228,6 +228,72 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    // Mirror public WhatsApp form submissions into WhatsApp Enquiries, linked to the same CRM lead.
+    let whatsappInteractionCreated = false;
+    if (source.toLowerCase() === "whatsapp" && leadId) {
+      const normalizePhone = (value: string) => value.replace(/\\D/g, "").replace(/^0+/, "");
+      let contactId: string | null = null;
+      for (let offset = 0; ; offset += 1000) {
+        const { data: contacts, error: contactsError } = await supabase
+          .from("engagement_contacts")
+          .select("id,phone")
+          .range(offset, offset + 999);
+        if (contactsError) {
+          console.error("WhatsApp contact lookup error:", contactsError);
+          return json({ error: "Your lead was saved, but WhatsApp enquiry logging failed. Please contact CIU Admissions." }, 500);
+        }
+        const rows = contacts || [];
+        const match = rows.find((contact: { id: string; phone: string }) =>
+          normalizePhone(contact.phone || "") === normalizePhone(phone)
+        );
+        if (match) { contactId = match.id; break; }
+        if (rows.length < 1000) break;
+      }
+
+      if (!contactId) {
+        const { data: contact, error: contactError } = await supabase
+          .from("engagement_contacts")
+          .insert({ full_name: name, phone, email: email || null, program: program || null, source: "whatsapp" })
+          .select("id")
+          .single();
+        if (contactError || !contact) {
+          console.error("WhatsApp contact create error:", contactError);
+          return json({ error: "Your lead was saved, but WhatsApp enquiry logging failed. Please contact CIU Admissions." }, 500);
+        }
+        contactId = contact.id;
+      }
+
+      const interactionNotes = [
+        "Submitted through the public CIU WhatsApp enquiry form.",
+        campaign.name ? "Campaign: " + campaign.name : "",
+        school ? "School/Faculty: " + school : "",
+        level ? "Level of Study: " + level : "",
+        intake ? "Preferred Intake: " + intake : "",
+        previousEducation ? "Previous Education: " + previousEducation : "",
+        heardAboutUs ? "How They Heard About CIU: " + heardAboutUs : "",
+        message,
+      ].filter(Boolean).join("\\n");
+
+      const { error: interactionError } = await supabase
+        .from("engagement_interactions")
+        .insert({
+          contact_id: contactId,
+          lead_id: leadId,
+          channel: "incoming_whatsapp",
+          reason: "Programme inquiry",
+          response: "pending",
+          notes: interactionNotes,
+          outcome: "in_progress",
+          assigned_to: lead?.assigned_to || null,
+          contacted_at: new Date().toISOString(),
+        });
+      if (interactionError) {
+        console.error("WhatsApp interaction create error:", interactionError);
+        return json({ error: "Your lead was saved, but WhatsApp enquiry logging failed. Please contact CIU Admissions." }, 500);
+      }
+      whatsappInteractionCreated = true;
+    }
+
     return json({ success: true, leadId, campaignId, duplicate: duplicateLead, taskCreated });
   } catch (error) {
     console.error("Lead capture request error:", error);
