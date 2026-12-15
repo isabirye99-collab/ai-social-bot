@@ -1459,7 +1459,7 @@ useEffect(() => {
     const dueThisMonth = visible.filter((task) => {
       if (!task.due_at) return false;
       const due = new Date(task.due_at);
-      return due.getFullYear() === now.getFullYear() && due.getMonth() === now.getMonth();
+      return due.getFullYear() === now.getFullYear() && due.getMonth() === now.getMonth() && task.status !== "cancelled";
     });
     const completedToday = visible.filter((task) => task.status === "completed" && task.completed_at && isToday(task.completed_at)).length;
     const overdue = visible.filter((task) => isOverdue(task)).length;
@@ -1474,6 +1474,24 @@ useEffect(() => {
       isManager: currentRole !== "salesperson",
     };
   }, [tasks, leads, selectedIntake, currentRole, currentUserId]);
+
+  const queueCounts = useMemo(() => {
+    const [intakeYear, intakeMonth] = selectedIntake.split("-").map(Number);
+    const scoped = tasks.filter((task) => {
+      const lead = leads.find((item) => item.id === task.lead_id);
+      const year = task.intake_year ?? lead?.intake_year ?? null;
+      const month = task.intake_month ?? lead?.intake_month ?? null;
+      if (selectedIntake === "all") return true;
+      if (selectedIntake === "unassigned") return !year || !month;
+      return year === intakeYear && month === intakeMonth;
+    }).filter((task) => !isClosedLead(leads.find((lead) => lead.id === task.lead_id)));
+    return {
+      open: scoped.filter(isActiveTask).length,
+      today: scoped.filter((task) => isActiveTask(task) && isToday(task.due_at)).length,
+      overdue: scoped.filter(isOverdue).length,
+      completed: scoped.filter((task) => task.status === "completed").length,
+    };
+  }, [tasks, leads, selectedIntake]);
 
   const filteredTasks = useMemo(() => {
     const query = search
@@ -3321,6 +3339,29 @@ useEffect(() => {
                   </div>
         </details>
 
+        {/* QUICK WORK QUEUE FILTERS */}
+        <section aria-label="Quick task views" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginBottom: 10 }}>
+          {[
+            { value: "open", label: "Priority queue", count: queueCounts.open, hint: "Open follow-ups" },
+            { value: "today", label: "Due today", count: queueCounts.today, hint: "Needs attention today" },
+            { value: "overdue", label: "Overdue", count: queueCounts.overdue, hint: "Past due · still open" },
+            { value: "completed", label: "Completed", count: queueCounts.completed, hint: "Finished tasks" },
+          ].map((item) => {
+            const active = quickTaskFilter === item.value;
+            return (
+              <button key={item.value} type="button" onClick={() => { setQuickTaskFilter(item.value); setStatusFilter("all"); setSelectedTaskIds([]); }}
+                aria-pressed={active}
+                style={{ textAlign: "left", border: active ? "1px solid #0b6b57" : "1px solid #dce8df", background: active ? "#edf7f1" : "#fff", borderRadius: 12, padding: "12px 14px", cursor: "pointer", boxShadow: active ? "0 0 0 2px rgba(11,107,87,.08)" : "none" }}>
+                <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ color: "#34433b", fontSize: 12, fontWeight: 750 }}>{item.label}</span>
+                  <span style={{ color: active ? "#075442" : "#34433b", fontSize: 20, fontWeight: 850 }}>{item.count.toLocaleString()}</span>
+                </span>
+                <span style={{ display: "block", marginTop: 4, color: "#7a8981", fontSize: 10 }}>{item.hint}</span>
+              </button>
+            );
+          })}
+        </section>
+
         {/* FILTER BAR */}
         <div
           style={{
@@ -3541,7 +3582,7 @@ useEffect(() => {
                   fontSize: "15px",
                 }}
               >
-                Work Queue
+                {quickTaskFilter === "today" ? "Due Today" : quickTaskFilter === "overdue" ? "Overdue Follow-ups" : quickTaskFilter === "completed" ? "Completed Tasks" : "Priority Queue"}
               </div>
 
               <div
