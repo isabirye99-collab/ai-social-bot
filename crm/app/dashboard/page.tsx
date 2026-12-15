@@ -56,7 +56,7 @@ type Task = {
 };
 
 type Engagement = { id: string; lead_id: string | null; channel: string | null; outcome: string | null; contacted_at: string | null };
-type WalkInSource = { lead_id: string | null };
+type WalkInSource = { lead_id: string | null; intake_year: number | null; intake_month: number | null };
 
 type Profile = {
   id: string;
@@ -412,7 +412,7 @@ export default function DashboardPage() {
         .from("engagement_interactions")
         .select("id,lead_id,channel,outcome,contacted_at")
         .order("contacted_at", { ascending: false });
-      const walkInSourcesQuery = supabase.from("walk_in_visits").select("lead_id");
+      const walkInSourcesQuery = supabase.from("walk_in_visits").select("lead_id,intake_year,intake_month");
 
       // Recruitment targets are sourced only from approved strategy plans.
       const approvedTargetsQuery = supabase
@@ -1194,7 +1194,7 @@ export default function DashboardPage() {
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            { label: "Walk-ins", count: new Set(walkInSources.filter((visit) => visit.lead_id && selectedLeadIds.has(visit.lead_id)).map((visit) => visit.lead_id)).size, href: "/walk-ins", icon: "users" },
+            { label: "Walk-ins", count: new Set(walkInSources.filter((visit) => visit.lead_id && (selectedIntake === "all" || (selectedIntake === "unassigned" ? (!visit.intake_year || !visit.intake_month) : visit.intake_year === selectedIntakeParts?.[0] && visit.intake_month === selectedIntakeParts?.[1]))).map((visit) => visit.lead_id)).size, href: "/walk-ins", icon: "users" },
             { label: "WhatsApp", count: new Set(engagements.filter((item) => item.channel === "incoming_whatsapp" && item.lead_id && selectedLeadIds.has(item.lead_id)).map((item) => item.lead_id)).size, href: "/whatsapp", icon: "briefcase" },
             { label: "School Phone Inquiries", count: new Set(engagements.filter((item) => item.channel === "incoming_call" && item.lead_id && selectedLeadIds.has(item.lead_id)).map((item) => item.lead_id)).size, href: "/call-centre", icon: "trend" },
             { label: "School Database", count: selectedIntakeLeads.filter((lead) => Boolean(lead.school_id)).length, href: "/schools", icon: "layers" },
