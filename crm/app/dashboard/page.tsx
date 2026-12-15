@@ -1593,7 +1593,7 @@ export default function DashboardPage() {
         </Link>
 
         <Link
-          href="/pipeline"
+          href="/enrolment"
           className="group flex items-center justify-between rounded-xl border border-[#e2e9e5] bg-white px-4 py-3.5 shadow-[0_3px_14px_rgba(20,50,40,.025)] transition hover:border-[#b9d9a1] hover:shadow-md"
         >
           <div className="flex items-center gap-3">
@@ -1606,7 +1606,7 @@ export default function DashboardPage() {
 
             <div>
               <p className="text-[11px] font-bold text-[#34433b]">
-                Manage pipeline
+                Manage Student Enrolment
               </p>
 
               <p className="mt-0.5 text-[9px] text-[#929e98]">
@@ -1670,9 +1670,7 @@ export default function DashboardPage() {
             System connected
           </span>
 
-          <span className="text-[#c4cbc7]">
-            â€¢
-          </span>
+          <span aria-hidden="true" className="text-[#c4cbc7]">·</span>
 
           <Link href="/tasks" className="ciu-dashboard-link rounded px-1 text-[9px] text-[#89958f]">
             {stats.completedTasks} tasks
