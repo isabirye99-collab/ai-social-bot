@@ -1194,7 +1194,7 @@ export default function DashboardPage() {
               </p>
 
               <h2 className="mt-1 text-base font-black tracking-[-0.02em] text-[#17211b]">
-                Today&apos;s Focus
+                Follow-ups Due
               </h2>
             </div>
 
