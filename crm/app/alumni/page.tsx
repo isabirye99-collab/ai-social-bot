@@ -61,6 +61,7 @@ export default function AlumniPage() {
   const [dailyTasks, setDailyTasks] = useState<Array<{id:string;title:string;task_type:string;priority:string;status:string;due_date:string|null;alumni_id:string|null;assigned_to:string|null}>>([]);
   const [taskFilter, setTaskFilter] = useState<"all" | "overdue" | "today" | "upcoming">("all");
   const [officerName, setOfficerName] = useState("Alumni Relations Officer");
+  const [bannerImage, setBannerImage] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -72,6 +73,9 @@ export default function AlumniPage() {
     setLoading(true); setError("");
     try {
       const now = new Date();
+      const { data: sharedBrandingSettings } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
+      const sharedBrandingPreferences = (sharedBrandingSettings?.preferences || {}) as { bannerImageDataUrl?: unknown };
+      setBannerImage(typeof sharedBrandingPreferences.bannerImageDataUrl === "string" ? sharedBrandingPreferences.bannerImageDataUrl : "");
       const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
       const profileResult = await supabase.from("profiles").select("id,full_name").eq("is_active", true).ilike("full_name", "%Vivian%").limit(20);
       if (profileResult.error) throw profileResult.error;
@@ -217,10 +221,11 @@ export default function AlumniPage() {
 
   return <div className="ciu-page ciu-alumni-page" style={{ padding: "18px clamp(16px,3vw,34px) 44px", color: "#173d34", fontFamily: 'Inter, "Segoe UI", Roboto, Arial, sans-serif', fontSize: 14, lineHeight: 1.5, WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale" }}>
 {activeTab === "work" && (
-    <section aria-label="Alumni Daily Work Centre" style={{ position: "relative", overflow: "hidden", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 18, alignItems: "center", minHeight: 122, padding: "22px 28px", borderRadius: 15, marginBottom: 20, color: "#fff", backgroundImage: "linear-gradient(90deg, rgba(0,83,59,.97) 0%, rgba(0,95,68,.88) 47%, rgba(0,95,68,.18) 100%), url(https://img.youtube.com/vi/p3zXxvlHHxI/maxresdefault.jpg)", backgroundPosition: "center 48%", backgroundSize: "cover" }}>
+    <section aria-label="Alumni Daily Work Centre" style={{ position: "relative", overflow: "hidden", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 18, alignItems: "center", minHeight: 122, padding: "22px 28px", borderRadius: 15, marginBottom: 20, color: "#fff", backgroundImage: bannerImage ? `linear-gradient(90deg, rgba(0,83,59,.94) 0%, rgba(0,95,68,.78) 47%, rgba(0,95,68,.18) 100%), url("${bannerImage}")` : "linear-gradient(110deg, #00543d 0%, #00695c 60%, #4d8b70 100%)", backgroundPosition: "center 48%", backgroundSize: "cover" }}>
         <div style={{ borderLeft: "6px solid #65d54b", paddingLeft: 22, position: "relative", zIndex: 1 }}>
           <h2 style={{ margin: 0, fontSize: "clamp(22px, 2.4vw, 30px)", lineHeight: 1.2, fontWeight: 850, color: "#fff" }}>Alumni Daily Work Centre</h2>
           <p style={{ margin: "7px 0 0", color: "rgba(255,255,255,.94)", fontSize: 14 }}>Manage alumni follow-ups, engagements, events, mentorship and referrals.</p>
+          {!bannerImage && <Link href="/settings" style={{ display: "inline-flex", marginTop: 9, fontSize: 12, fontWeight: 800, color: "#fff", textDecoration: "underline", textUnderlineOffset: 3 }}>Upload the required shared banner photo in Settings → Branding</Link>}
         </div>
         <label style={{ display: "inline-flex", alignItems: "center", gap: 9, padding: "11px 15px", borderRadius: 9, background: "#fff", color: "#075c43", fontSize: 13, fontWeight: 800, cursor: importing ? "wait" : "pointer", opacity: importing ? .65 : 1, position: "relative", zIndex: 1 }}>
           {importing ? "Importing…" : "Import alumni CSV"}
