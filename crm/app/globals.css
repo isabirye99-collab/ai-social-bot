@@ -4801,3 +4801,28 @@ button, input, select, textarea {
 [data-navigation-orientation] .focus\:ring-emerald-100:focus {
   --tw-ring-color: var(--brand-light) !important;
 }
+
+
+/* Keep legacy hard-coded green utility classes connected to the central palette. */
+[data-navigation-orientation] [class*="bg-[#00695c]"],
+[data-navigation-orientation] [class*="bg-[#00574f]"],
+[data-navigation-orientation] [class*="bg-[#075442]"] {
+  background-color: var(--brand) !important;
+}
+[data-navigation-orientation] [class*="hover:bg-[#00574f]"]:hover,
+[data-navigation-orientation] [class*="hover:bg-[#075442]"]:hover {
+  background-color: var(--brand-dark) !important;
+}
+[data-navigation-orientation] [class*="text-[#00695c]"],
+[data-navigation-orientation] [class*="text-[#075442]"],
+[data-navigation-orientation] [class*="text-[#005442]"] {
+  color: var(--brand) !important;
+}
+[data-navigation-orientation] [class*="border-[#00695c]"] {
+  border-color: var(--brand) !important;
+}
+[data-navigation-orientation] [class*="bg-[#e8f4f0]"],
+[data-navigation-orientation] [class*="bg-[#edf6ef]"],
+[data-navigation-orientation] [class*="bg-[#e8f6d8]"] {
+  background-color: var(--brand-light) !important;
+}
