@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -99,6 +99,21 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Campaign not found." }, 404);
     }
 
+    const { data: sourceRecord, error: sourceLookupError } = source
+      ? await supabase.from("lead_sources").select("id").eq("name", source).maybeSingle()
+      : { data: null, error: null };
+    if (sourceLookupError) {
+      console.error("Lead source lookup error:", sourceLookupError);
+      return json({ error: "Unable to verify enquiry source." }, 500);
+    }
+
+    const intakeMonthMap: Record<string, number> = {
+      february: 2, april: 4, august: 8, november: 11,
+    };
+    const intakeMonth = intakeMonthMap[intake.toLowerCase()] || null;
+    const campaignYearMatch = campaign.name.match(/\b(20\d{2})\b/);
+    const intakeYear = campaignYearMatch ? Number(campaignYearMatch[1]) : null;
+
     const noteParts = [
       source ? "Lead captured through " + source : "Lead captured through campaign",
       "Campaign: " + campaign.name,
@@ -113,6 +128,8 @@ Deno.serve(async (req: Request) => {
     let leadId: string | null = null;
     let createdLead = false;
     let duplicateLead = false;
+    let leadAssignedTo: string | null = null;
+    const isWhatsAppEnquiry = source.toLowerCase() === "whatsapp";
 
     const { data: lead, error: leadError } = await supabase
       .from("leads")
@@ -122,6 +139,11 @@ Deno.serve(async (req: Request) => {
         email: email || null,
         product_service: program || null,
         location: location || null,
+        source_id: sourceRecord?.id || null,
+        intake_year: intakeYear && intakeMonth ? intakeYear : null,
+        intake_month: intakeYear && intakeMonth ? intakeMonth : null,
+        original_intake_year: intakeYear && intakeMonth ? intakeYear : null,
+        original_intake_month: intakeYear && intakeMonth ? intakeMonth : null,
         status: "new",
         notes: noteParts.join("\n"),
       })
@@ -145,7 +167,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: existingLead, error: existingLeadError } = await supabase
         .from("leads")
-        .select("id,notes,product_service,location")
+        .select("id,notes,product_service,location,source_id,intake_year,intake_month,original_intake_year,original_intake_month,assigned_to")
         .eq("id", duplicateId)
         .maybeSingle();
 
@@ -155,12 +177,20 @@ Deno.serve(async (req: Request) => {
       }
 
       leadId = existingLead.id;
+      leadAssignedTo = existingLead.assigned_to || null;
       duplicateLead = true;
 
       // Preserve the existing lead record while capturing this new campaign enquiry.
       const duplicateUpdates: Record<string, string> = {};
       if (!existingLead.product_service && program) duplicateUpdates.product_service = program;
       if (!existingLead.location && location) duplicateUpdates.location = location;
+      if (!existingLead.source_id && sourceRecord?.id) duplicateUpdates.source_id = sourceRecord.id;
+      if (!existingLead.intake_year && intakeYear && intakeMonth) {
+        duplicateUpdates.intake_year = String(intakeYear);
+        duplicateUpdates.intake_month = String(intakeMonth);
+        duplicateUpdates.original_intake_year = String(intakeYear);
+        duplicateUpdates.original_intake_month = String(intakeMonth);
+      }
       const additionalNotes = "\\n--- Additional campaign enquiry ---\\n" + noteParts.join("\\n");
       duplicateUpdates.notes = [String(existingLead.notes || "").trim(), additionalNotes].filter(Boolean).join("\\n");
       duplicateUpdates.updated_at = new Date().toISOString();
@@ -174,6 +204,7 @@ Deno.serve(async (req: Request) => {
       }
     } else {
       leadId = lead.id;
+      leadAssignedTo = lead.assigned_to || null;
       createdLead = true;
     }
 
@@ -207,30 +238,33 @@ Deno.serve(async (req: Request) => {
     // Returning prospects keep their existing task history and are not given
     // duplicate tasks just because they submitted another campaign form.
     let taskCreated = false;
-    if (createdLead && leadId) {
+    let taskId: string | null = null;
+    if ((createdLead || isWhatsAppEnquiry) && leadId) {
       const dueAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-      const { error: taskError } = await supabase
+      const { data: task, error: taskError } = await supabase
         .from("tasks")
         .insert({
-          title: "Follow up with " + name + " - campaign enquiry",
-          description: "New enquiry from campaign: " + campaign.name + (source ? "\\nSource: " + source : "") + (program ? "\\nProgramme: " + program : ""),
-          task_type: "call",
+          title: (isWhatsAppEnquiry ? "WhatsApp follow-up: " : "Follow up with ") + name + " - campaign enquiry",
+          description: "New enquiry from campaign: " + campaign.name + (source ? "\\nSource: " + source : "") + (program ? "\\nProgramme: " + program : "") + (message ? "\\nStudent message: " + message : ""),
+          task_type: isWhatsAppEnquiry ? "whatsapp" : "call",
           lead_id: leadId,
-          assigned_to: lead?.assigned_to || null,
+          assigned_to: leadAssignedTo,
           due_at: dueAt,
           status: "pending",
           priority: "medium",
-        });
+        })
+        .select("id")
+        .single();
       if (taskError) {
         console.error("Initial lead follow-up task creation error:", taskError);
       } else {
         taskCreated = true;
+        taskId = task?.id || null;
       }
     }
 
-    // Mirror public WhatsApp form submissions into WhatsApp Enquiries, linked to the same CRM lead.
-    let whatsappInteractionCreated = false;
-    if (source.toLowerCase() === "whatsapp" && leadId) {
+    let interactionCreated = false;
+    if (isWhatsAppEnquiry && leadId) {
       const normalizePhone = (value: string) => value.replace(/\\D/g, "").replace(/^0+/, "");
       let contactId: string | null = null;
       for (let offset = 0; ; offset += 1000) {
@@ -242,36 +276,49 @@ Deno.serve(async (req: Request) => {
           console.error("WhatsApp contact lookup error:", contactsError);
           return json({ error: "Your lead was saved, but WhatsApp enquiry logging failed. Please contact CIU Admissions." }, 500);
         }
-        const rows = contacts || [];
-        const match = rows.find((contact: { id: string; phone: string }) =>
-          normalizePhone(contact.phone || "") === normalizePhone(phone)
+        const match = (contacts || []).find((item: { id: string; phone: string }) =>
+          normalizePhone(item.phone || "") === normalizePhone(phone)
         );
-        if (match) { contactId = match.id; break; }
-        if (rows.length < 1000) break;
+        if (match) {
+          contactId = match.id;
+          break;
+        }
+        if (!contacts || contacts.length < 1000) break;
       }
 
-      if (!contactId) {
-        const { data: contact, error: contactError } = await supabase
+      if (contactId) {
+        const { error: updateContactError } = await supabase
+          .from("engagement_contacts")
+          .update({ full_name: name, email: email || null, program: program || null, source: "whatsapp" })
+          .eq("id", contactId);
+        if (updateContactError) {
+          console.error("WhatsApp contact update error:", updateContactError);
+          return json({ error: "Your lead was saved, but WhatsApp enquiry logging failed. Please contact CIU Admissions." }, 500);
+        }
+      } else {
+        const { data: newContact, error: contactError } = await supabase
           .from("engagement_contacts")
           .insert({ full_name: name, phone, email: email || null, program: program || null, source: "whatsapp" })
           .select("id")
           .single();
-        if (contactError || !contact) {
-          console.error("WhatsApp contact create error:", contactError);
+        if (contactError || !newContact) {
+          console.error("WhatsApp contact creation error:", contactError);
           return json({ error: "Your lead was saved, but WhatsApp enquiry logging failed. Please contact CIU Admissions." }, 500);
         }
-        contactId = contact.id;
+        contactId = newContact.id;
       }
 
       const interactionNotes = [
-        "Submitted through the public CIU WhatsApp enquiry form.",
-        campaign.name ? "Campaign: " + campaign.name : "",
+        "Public prospective-student form submission.",
+        "Campaign: " + campaign.name,
+        program ? "Programme: " + program : "",
         school ? "School/Faculty: " + school : "",
         level ? "Level of Study: " + level : "",
         intake ? "Preferred Intake: " + intake : "",
         previousEducation ? "Previous Education: " + previousEducation : "",
-        heardAboutUs ? "How They Heard About CIU: " + heardAboutUs : "",
-        message,
+        heardAboutUs ? "How they heard about CIU: " + heardAboutUs : "",
+        location ? "Location: " + location : "",
+        message ? "Student message: " + message : "",
       ].filter(Boolean).join("\\n");
 
       const { error: interactionError } = await supabase
@@ -279,22 +326,23 @@ Deno.serve(async (req: Request) => {
         .insert({
           contact_id: contactId,
           lead_id: leadId,
+          task_id: taskId,
           channel: "incoming_whatsapp",
           reason: "Programme inquiry",
           response: "pending",
           notes: interactionNotes,
           outcome: "in_progress",
-          assigned_to: lead?.assigned_to || null,
+          assigned_to: leadAssignedTo,
           contacted_at: new Date().toISOString(),
         });
       if (interactionError) {
-        console.error("WhatsApp interaction create error:", interactionError);
+        console.error("WhatsApp interaction creation error:", interactionError);
         return json({ error: "Your lead was saved, but WhatsApp enquiry logging failed. Please contact CIU Admissions." }, 500);
       }
-      whatsappInteractionCreated = true;
+      interactionCreated = true;
     }
 
-    return json({ success: true, leadId, campaignId, duplicate: duplicateLead, taskCreated });
+    return json({ success: true, leadId, campaignId, duplicate: duplicateLead, taskCreated, interactionCreated });
   } catch (error) {
     console.error("Lead capture request error:", error);
     return json({ error: "Invalid request." }, 400);
