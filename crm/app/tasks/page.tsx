@@ -1500,7 +1500,7 @@ useEffect(() => {
       open: scoped.filter((task) => isActiveTask(task) && !isRecruitmentCompleteLead(leads.find((lead) => lead.id === task.lead_id))).length,
       today: scoped.filter((task) => isActiveTask(task) && !isRecruitmentCompleteLead(leads.find((lead) => lead.id === task.lead_id)) && isToday(task.due_at)).length,
       overdue: scoped.filter((task) => isOverdue(task) && !isRecruitmentCompleteLead(leads.find((lead) => lead.id === task.lead_id))).length,
-      completed: scoped.filter((task) => isRecruitmentCompleteLead(leads.find((lead) => lead.id === task.lead_id))).length,
+      completed: scoped.filter((task) => task.status === "completed" && isRecruitmentCompleteLead(leads.find((lead) => lead.id === task.lead_id))).length,
     };
   }, [tasks, leads, selectedIntake, currentRole, currentUserId]);
 
@@ -1540,7 +1540,7 @@ useEffect(() => {
         if (quickTaskFilter === "open" && (!isActiveTask(task) || isClosedLead(lead) || recruitmentComplete)) return false;
         if (quickTaskFilter === "today" && (!isActiveTask(task) || isClosedLead(lead) || recruitmentComplete || !isToday(task.due_at))) return false;
         if (quickTaskFilter === "overdue" && (!isOverdue(task) || isClosedLead(lead) || recruitmentComplete)) return false;
-        if (quickTaskFilter === "completed" && !recruitmentComplete) return false;
+        if (quickTaskFilter === "completed" && (task.status !== "completed" || !recruitmentComplete)) return false;
         if (quickTaskFilter === "interested" && !isInterestedLead(lead)) return false;
 
         if (
