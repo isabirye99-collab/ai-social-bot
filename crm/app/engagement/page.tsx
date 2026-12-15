@@ -114,6 +114,9 @@ export default function EngagementPage() {
     const newContact=await supabase.from("engagement_contacts").insert({full_name:name,phone,source,created_by:user.id}).select("id").single();
     if(newContact.error)throw newContact.error;contactId=newContact.data.id;
    }
+   const sourceName = form.channel === "incoming_whatsapp" ? "WhatsApp" : form.channel === "incoming_call" ? "Phone" : null;
+    const {data:leadSource,error:leadSourceError}=sourceName ? await supabase.from("lead_sources").select("id").eq("name",sourceName).maybeSingle() : {data:null,error:null};
+    if(leadSourceError)throw leadSourceError;
    let selectedLead=leads.find(x=>x.id===form.lead_id)||null;
    let createdNewLead=false;
    if(!selectedLead){
@@ -122,10 +125,7 @@ export default function EngagementPage() {
     if(duplicate.data)selectedLead=duplicate.data as Lead;
    }
    if(!selectedLead){
-    const sourceName = form.channel === "incoming_whatsapp" ? "WhatsApp" : form.channel === "incoming_call" ? "Phone" : null;
-    const {data:leadSource,error:leadSourceError}=sourceName ? await supabase.from("lead_sources").select("id").eq("name",sourceName).maybeSingle() : {data:null,error:null};
-    if(leadSourceError)throw leadSourceError;
-    let assignedSalespersonId=user.id;
+        let assignedSalespersonId=user.id;
     if((currentRole||"").toLowerCase()!=="salesperson"){
      const people=await supabase.from("profiles").select("id,full_name").eq("role","salesperson").eq("is_active",true).order("full_name");
      if(people.error)throw people.error;
