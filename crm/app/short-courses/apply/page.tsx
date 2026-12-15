@@ -79,10 +79,6 @@ export default function ShortCourseApplicationPage() {
   }
 
   return <main style={{ minHeight: "100vh", background: "#f6faf7", color: "#173b2b", fontFamily: "Inter, Arial, sans-serif" }}>
-    <header style={{ background: "#fff", borderBottom: "1px solid #e1ebe4", padding: "18px clamp(18px,5vw,70px)", display: "flex", alignItems: "center", gap: 14 }}>
-      <img src="/ciu-seal-color.svg" alt="Clarke International University" style={{ width: 52, height: 52, objectFit: "contain" }}/>
-      <div><div style={{ fontSize: 16, fontWeight: 850 }}>Clarke International University</div><div style={{ fontSize: 11, color: "#6f8577", marginTop: 3 }}>Short Courses · Lead · Innovate · Transform</div></div>
-    </header>
     <section style={{ padding: "clamp(28px,5vw,62px) 18px 70px", maxWidth: 1080, margin: "0 auto" }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 30, alignItems: "start" }}>
         <div style={{ paddingTop: 8 }}>
