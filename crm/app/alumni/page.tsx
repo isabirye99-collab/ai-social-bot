@@ -291,7 +291,7 @@ export default function AlumniPage() {
     )}
     {activeTab === "directory" && (
     <nav aria-label="Alumni workspace tabs" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16, padding: 6, border: "1px solid #e1e9e3", borderRadius: 12, background: "#f7faf8" }}>
-      <button type="button" onClick={() => setActiveTab("work")} aria-pressed={activeTab === "work"} style={{ border: "1px solid", borderColor: activeTab === "work" ? brand : "transparent", borderRadius: 8, padding: "10px 14px", background: activeTab === "work" ? brand : "transparent", color: activeTab === "work" ? "#fff" : "#466158", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>Daily Work</button>
+      <button type="button" onClick={() => setActiveTab("work")} style={{ border: "1px solid transparent", borderRadius: 8, padding: "10px 14px", background: brand, color: "#fff", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>← Daily Work</button>
       <button type="button" onClick={() => setActiveTab("directory")} aria-pressed={activeTab === "directory"} style={{ border: "1px solid", borderColor: activeTab === "directory" ? brand : "transparent", borderRadius: 8, padding: "10px 14px", background: activeTab === "directory" ? brand : "transparent", color: activeTab === "directory" ? "#fff" : "#466158", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>Alumni Directory</button>
       {[
         { href: "/alumni/reviews", label: "Profile Updates" },
