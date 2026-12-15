@@ -378,6 +378,16 @@ function isActiveTask(task: Task) {
   );
 }
 
+function isRecruitmentCompleteLead(lead: Lead | null | undefined) {
+  if (!lead) return false;
+  const normalize = (value: string | null | undefined) =>
+    (value || "").trim().toLowerCase().replace(/[ _-]+/g, " ");
+  const status = normalize(lead.status);
+  const outcome = normalize(lead.follow_up_status);
+  const completeStatuses = ["applied", "admitted", "enrolled"];
+  return completeStatuses.includes(status) || completeStatuses.includes(outcome);
+}
+
 function isClosedLead(lead: Lead | null | undefined) {
   if (!lead) return false;
   const status = (lead.status || "").trim().toLowerCase().replace(/[ _-]+/g, " ");
@@ -1487,10 +1497,10 @@ useEffect(() => {
     }).filter((task) => !isClosedLead(leads.find((lead) => lead.id === task.lead_id)))
       .filter((task) => currentRole !== "salesperson" || task.assigned_to === currentUserId);
     return {
-      open: scoped.filter(isActiveTask).length,
-      today: scoped.filter((task) => isActiveTask(task) && isToday(task.due_at)).length,
-      overdue: scoped.filter(isOverdue).length,
-      completed: scoped.filter((task) => task.status === "completed").length,
+      open: scoped.filter((task) => isActiveTask(task) && !isRecruitmentCompleteLead(leads.find((lead) => lead.id === task.lead_id))).length,
+      today: scoped.filter((task) => isActiveTask(task) && !isRecruitmentCompleteLead(leads.find((lead) => lead.id === task.lead_id)) && isToday(task.due_at)).length,
+      overdue: scoped.filter((task) => isOverdue(task) && !isRecruitmentCompleteLead(leads.find((lead) => lead.id === task.lead_id))).length,
+      completed: scoped.filter((task) => isRecruitmentCompleteLead(leads.find((lead) => lead.id === task.lead_id))).length,
     };
   }, [tasks, leads, selectedIntake, currentRole, currentUserId]);
 
@@ -1526,10 +1536,11 @@ useEffect(() => {
           return false;
         }
 
-        if (quickTaskFilter === "open" && (!isActiveTask(task) || isClosedLead(lead))) return false;
-        if (quickTaskFilter === "today" && (!isActiveTask(task) || isClosedLead(lead) || !isToday(task.due_at))) return false;
-        if (quickTaskFilter === "overdue" && (!isOverdue(task) || isClosedLead(lead))) return false;
-        if (quickTaskFilter === "completed" && task.status !== "completed") return false;
+        const recruitmentComplete = isRecruitmentCompleteLead(lead);
+        if (quickTaskFilter === "open" && (!isActiveTask(task) || isClosedLead(lead) || recruitmentComplete)) return false;
+        if (quickTaskFilter === "today" && (!isActiveTask(task) || isClosedLead(lead) || recruitmentComplete || !isToday(task.due_at))) return false;
+        if (quickTaskFilter === "overdue" && (!isOverdue(task) || isClosedLead(lead) || recruitmentComplete)) return false;
+        if (quickTaskFilter === "completed" && !recruitmentComplete) return false;
         if (quickTaskFilter === "interested" && !isInterestedLead(lead)) return false;
 
         if (
@@ -3138,23 +3149,7 @@ useEffect(() => {
           </div>
         )}
 
-        {/* ROLE-SPECIFIC PERFORMANCE SUMMARY */}
-        <section aria-label="Task performance summary" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 8, marginBottom: 10 }}>
-          {[
-            { label: performanceSummary.isManager ? "Team contacted today (per-salesperson unique)" : "Unique students contacted today", value: performanceSummary.isManager ? dailyContactSummary.team : dailyContactSummary.mine, note: "Answered calls only · target adjusts for approved absence and non-working days" },
-            { label: performanceSummary.isManager ? "Team outstanding" : "My outstanding", value: performanceSummary.outstanding },
-            { label: performanceSummary.isManager ? "Team overdue" : "My overdue", value: performanceSummary.overdue },
-            { label: performanceSummary.isManager ? "Team completed today" : "Completed today", value: performanceSummary.completedToday },
-            { label: "Due this month completed", value: performanceSummary.completionRate === null ? "—" : `${performanceSummary.completionRate}%`, note: performanceSummary.dueThisMonth ? `${performanceSummary.completedDueThisMonth} of ${performanceSummary.dueThisMonth} tasks due this month` : "No tasks due this month" },
-          ].map((metric) => (
-            <div key={metric.label} style={{ background: "#ffffff", border: "1px solid #dce8df", borderRadius: 10, padding: "9px 11px", minWidth: 0 }}>
-              <div style={{ fontSize: 11, color: "#64756b", fontWeight: 650 }}>{metric.label}</div>
-              <div style={{ marginTop: 3, fontSize: 21, lineHeight: 1.2, fontWeight: 800, color: metric.label.toLowerCase().includes("overdue") && Number(metric.value) > 0 ? "#b42318" : "#075442" }}>{metric.value}</div>
-              {"note" in metric && <div style={{ marginTop: 3, fontSize: 10, color: "#64748b" }}>{metric.note}</div>}
-            </div>
-          ))}
-        </section>
-
+        {/* Quick task views below replace the old duplicate performance cards. */}
         <details aria-label="Management tools" style={{ marginBottom: 14, border: "1px solid #dce8df", borderRadius: 12, background: "#ffffff", overflow: "hidden" }}>
           <summary style={{ cursor: "pointer", padding: "12px 15px", color: "#075442", fontSize: 13, fontWeight: 800, background: "#f8fbf9", borderBottom: "1px solid #e7efe9", listStylePosition: "inside" }}>
             Management Tools <span style={{ marginLeft: 8, color: "#64756b", fontSize: 11, fontWeight: 500 }}>Working calendar · Staff absence · End-of-day reports · Lead assignment</span>
