@@ -1484,14 +1484,15 @@ useEffect(() => {
       if (selectedIntake === "all") return true;
       if (selectedIntake === "unassigned") return !year || !month;
       return year === intakeYear && month === intakeMonth;
-    }).filter((task) => !isClosedLead(leads.find((lead) => lead.id === task.lead_id)));
+    }).filter((task) => !isClosedLead(leads.find((lead) => lead.id === task.lead_id)))
+      .filter((task) => currentRole !== "salesperson" || task.assigned_to === currentUserId);
     return {
       open: scoped.filter(isActiveTask).length,
       today: scoped.filter((task) => isActiveTask(task) && isToday(task.due_at)).length,
       overdue: scoped.filter(isOverdue).length,
       completed: scoped.filter((task) => task.status === "completed").length,
     };
-  }, [tasks, leads, selectedIntake]);
+  }, [tasks, leads, selectedIntake, currentRole, currentUserId]);
 
   const filteredTasks = useMemo(() => {
     const query = search
