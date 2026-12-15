@@ -78,7 +78,7 @@ export default function AlumniPage() {
         supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).neq("status", "completed").neq("status", "cancelled").eq("due_date", todayKey),
         supabase.from("alumni_work_tasks").select("id", { count: "exact", head: true }).in("status", ["open", "in_progress"]),
         supabase.from("alumni_profile_updates").select("id", { count: "exact", head: true }).eq("review_status", "pending"),
-        supabase.from("alumni_duplicate_candidates").select("id", { count: "exact", head: true }).eq("duplicate_review_status", "unreviewed"),
+        supabase.from("alumni_duplicate_candidates").select("id,duplicate_review_status").limit(5000),
       ]);
       const queryError = [all, review, good, work, overdueTasks, dueTodayTasks, activeTasks, pendingUpdates, duplicateFlags].find((result) => result.error)?.error;
       if (queryError) throw queryError;
@@ -88,7 +88,7 @@ export default function AlumniPage() {
         dueTodayTasks: dueTodayTasks.count || 0,
         activeTasks: activeTasks.count || 0,
         pendingUpdates: pendingUpdates.count || 0,
-        duplicateFlags: duplicateFlags.count || 0,
+        duplicateFlags: (duplicateFlags.data || []).filter((row) => row.duplicate_review_status === "unreviewed").length,
       });
       let query = supabase.from("alumni").select("id,alumni_id,full_name,program,graduation_year,phone,work_email,employment_status,verification_status,missing_fields", { count: "exact" }).neq("duplicate_review_status", "confirmed_duplicate").order("full_name").range(page * pageSize, page * pageSize + pageSize - 1);
       if (search.trim()) query = query.or("full_name.ilike.%"+search.trim()+"%,alumni_id.ilike.%"+search.trim()+"%,work_email.ilike.%"+search.trim()+"%");
