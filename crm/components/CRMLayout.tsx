@@ -216,7 +216,39 @@ export default function CRMLayout({
     };
   }, []);
 
-  if (pathname === "/login" || pathname === "/student-source-survey" || pathname === "/walk-in-inquiry" || pathname.startsWith("/short-courses/apply")) return <>{children}</>;
+  const isPublicFormRoute =
+    pathname === "/lead-capture" ||
+    pathname === "/student-source-survey" ||
+    pathname === "/walk-in-inquiry" ||
+    pathname.startsWith("/short-courses/apply");
+
+  if (pathname === "/login") return <>{children}</>;
+
+  if (isPublicFormRoute) {
+    return (
+      <div style={{ minHeight: "100vh", background: "#f5f8f6" }}>
+        <header
+          aria-label="Clarke International University"
+          style={{
+            minHeight: 112,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "18px 20px",
+            background: "#ffffff",
+            borderBottom: "1px solid #e2ebe5",
+          }}
+        >
+          <img
+            src={logo || "/ciu-seal-color.svg"}
+            alt="Clarke International University logo"
+            style={{ display: "block", width: 82, height: 82, objectFit: "contain" }}
+          />
+        </header>
+        {children}
+      </div>
+    );
+  }
 
   const horizontal = branding.navigationOrientation === "horizontal";
   const allowedModules = getEffectiveModules(role, modulePermissions);
