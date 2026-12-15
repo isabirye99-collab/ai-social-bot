@@ -81,6 +81,12 @@ const OUTCOMES = [
   "Unreachable",
   "No Answer",
   "Wrong Number",
+  "Admitted",
+  "Applied",
+  "Application Submitted",
+  "Paid Application Fee",
+  "Acceptance Fee Paid",
+  "Enrolled",
 ];
 
 const statusMap: Record<string, string> = {
@@ -110,6 +116,7 @@ function normalizeRecruitmentOutcome(value: string | null | undefined) {
   const normalized = (value || "").trim().toLowerCase().replace(/[ _-]+/g, " ");
   if (normalized === "paid acceptance fee") return "acceptance fee paid";
   if (normalized === "application fee paid") return "paid application fee";
+  if (normalized === "new") return "pending";
   return normalized;
 }
 
@@ -203,6 +210,7 @@ export default function LeadsPage() {
   const [intakeChangeReason, setIntakeChangeReason] = useState("");
   const [savingIntake, setSavingIntake] = useState(false);
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+  const [showAllOutcomes, setShowAllOutcomes] = useState(true);
   const [bulkIntakeYear, setBulkIntakeYear] = useState("2027");
   const [bulkIntakeMonth, setBulkIntakeMonth] = useState("2");
   const [bulkIntakeReason, setBulkIntakeReason] = useState("");
@@ -244,6 +252,11 @@ export default function LeadsPage() {
     useState("");
   const [selectedIntake, setSelectedIntake] = useIntakeSelection();
   const [intakeOptions, setIntakeOptions] = useState<IntakeOption[]>(DEFAULT_INTAKES);
+
+  useEffect(() => {
+    // A selection made in one intake must not carry over into another intake.
+    setSelectedLeadIds([]);
+  }, [selectedIntake]);
 
   useEffect(() => {
     if (selectedLead) {
@@ -1001,7 +1014,8 @@ export default function LeadsPage() {
   }
 
   async function handleBulkIntakeChange() {
-    const selected = leads.filter((lead) => selectedLeadIds.includes(lead.id));
+    // Bulk changes are limited to records currently visible under the active intake/search/status filters.
+    const selected = filteredLeads.filter((lead) => selectedLeadIds.includes(lead.id));
     if (!selected.length) { alert("Select at least one lead first."); return; }
     const nextYear = Number(bulkIntakeYear), nextMonth = Number(bulkIntakeMonth);
     const changed = selected.filter((lead) => lead.intake_year !== nextYear || lead.intake_month !== nextMonth);
@@ -1441,8 +1455,8 @@ export default function LeadsPage() {
               );
             })}
           </div>
-          <details className="lead-outcomes-secondary" open={["Called", "WhatsApped", "Email sent", "Ineffective Data", "Unreachable", "No Answer", "Wrong Number", "Other / unrecognized outcome"].includes(outcomeFilter)}>
-            <summary>Other contact outcomes <span>Expand for more filters</span></summary>
+          <details className="lead-outcomes-secondary" open={showAllOutcomes || ["Called", "WhatsApped", "Email sent", "Ineffective Data", "Unreachable", "No Answer", "Wrong Number", "Other / unrecognized outcome"].includes(outcomeFilter)} onToggle={(event) => setShowAllOutcomes(event.currentTarget.open)}>
+            <summary>Other contact outcomes <span>{showAllOutcomes ? "Collapse extra stages" : "Expand for more stages"}</span></summary>
             <div className="lead-outcomes-secondary-grid">
               {leadOutcomeBreakdown.items.filter((item) => !["Pending", "Interested", "Follow up later", "Not interested", "Financial issues", "Lost Leads", "Dropped"].includes(item.label)).map((item) => {
                 const active = outcomeFilter === item.label;
@@ -1628,7 +1642,7 @@ export default function LeadsPage() {
               </select>
             </div>
             <div style={{ minWidth: 190, flex: "1 1 240px" }}><label style={labelStyle}>Reason (optional)</label><input value={bulkIntakeReason} onChange={(event) => setBulkIntakeReason(event.target.value)} placeholder="e.g. intake correction" style={inputStyle} /></div>
-            <button type="button" className="ciu-btn" disabled={savingBulkIntake || selectedLeadIds.length === 0} onClick={() => void handleBulkIntakeChange()} style={{ minHeight: 40, opacity: savingBulkIntake || selectedLeadIds.length === 0 ? 0.6 : 1 }}>{savingBulkIntake ? "Updating selected leads…" : `Change intake (${selectedLeadIds.length})`}</button>
+            <button type="button" className="ciu-btn" disabled={savingBulkIntake || !filteredLeads.some((lead) => selectedLeadIds.includes(lead.id))} onClick={() => void handleBulkIntakeChange()} style={{ minHeight: 40, opacity: savingBulkIntake || !filteredLeads.some((lead) => selectedLeadIds.includes(lead.id)) ? 0.6 : 1 }}>{savingBulkIntake ? "Updating selected leads…" : `Change intake (${filteredLeads.filter((lead) => selectedLeadIds.includes(lead.id)).length})`}</button>
             {selectedLeadIds.length > 0 && <button type="button" className="ciu-btn-light" disabled={savingBulkIntake} onClick={() => setSelectedLeadIds([])} style={{ minHeight: 40 }}>Clear selection</button>}
           </div>
           {loading ? (
