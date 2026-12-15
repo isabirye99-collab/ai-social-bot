@@ -360,6 +360,16 @@ export default function CRMLayout({
         background: "#f7faf8",
         ["--ciu-primary" as string]: branding.primaryColor,
         ["--ciu-secondary" as string]: branding.secondaryColor,
+        ["--brand" as string]: branding.primaryColor,
+        ["--brand-dark" as string]: branding.primaryColor,
+        ["--brand-light" as string]: "color-mix(in srgb, " + branding.secondaryColor + " 16%, white)",
+        ["--accent" as string]: branding.secondaryColor,
+        ["--ciu-green" as string]: branding.primaryColor,
+        ["--ciu-green-dark" as string]: branding.primaryColor,
+        ["--ciu-green-deep" as string]: branding.primaryColor,
+        ["--ciu-lime" as string]: branding.secondaryColor,
+        ["--ciu-lime-soft" as string]: "color-mix(in srgb, " + branding.secondaryColor + " 12%, white)",
+        ["--ciu-mint" as string]: "color-mix(in srgb, " + branding.secondaryColor + " 8%, white)",
       } as React.CSSProperties}
     >
       {mobileOpen && !horizontal && (
