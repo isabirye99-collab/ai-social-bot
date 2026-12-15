@@ -13,6 +13,8 @@ type Lead = {
   name: string | null;
   product_service: string | null;
   assigned_to: string | null;
+  source_id?: string | null;
+  school_id?: string | null;
   status: string | null;
   follow_up_status?: string | null;
   intake_year?: number | null;
@@ -374,7 +376,7 @@ export default function DashboardPage() {
         supabase
           .from("leads")
           .select(
-            "id,ciu_number,name,product_service,assigned_to,status,follow_up_status,intake_year,intake_month,next_follow_up_at,created_at",
+            "id,ciu_number,name,product_service,assigned_to,source_id,school_id,status,follow_up_status,intake_year,intake_month,next_follow_up_at,created_at",
           ),
       );
 
@@ -1172,6 +1174,33 @@ export default function DashboardPage() {
               ))}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Lead source totals for the selected intake */}
+      <section className="ciu-animate-in ciu-animate-delay-1 space-y-3" aria-label="Lead sources summary">
+        <div>
+          <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#819087]">Recruitment channels</p>
+          <h2 className="mt-1 text-base font-black tracking-[-0.02em] text-[#17211b]">Lead Sources Summary</h2>
+        </div>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {[
+            { label: "Walk-ins", count: selectedIntakeLeads.filter((lead) => lead.source_id === "92c9658e-4ea3-4730-b01b-d60708b6715c").length, href: "/walk-ins", icon: "users" },
+            { label: "WhatsApp", count: selectedIntakeLeads.filter((lead) => lead.source_id === "1d2628fb-f315-4b2a-93b0-d565d3a1057d").length, href: "/whatsapp", icon: "message" },
+            { label: "School Phone Inquiries", count: selectedIntakeLeads.filter((lead) => lead.source_id === "25b43518-ec37-4e47-99ef-a5b5f3cfb219").length, href: "/call-centre", icon: "phone" },
+            { label: "School Database", count: selectedIntakeLeads.filter((lead) => Boolean(lead.school_id)).length, href: "/schools", icon: "layers" },
+          ].map((source) => (
+            <Link key={source.label} href={source.href} className="ciu-dashboard-link flex min-h-[108px] items-center gap-3 rounded-xl border border-[#e2e9e5] bg-white p-4 shadow-[0_3px_14px_rgba(20,50,40,.025)] transition hover:border-[#b9d9a1] hover:shadow-md">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f5ef] text-[#075442]">
+                <Icon name={source.icon} size={18} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[11px] font-bold leading-snug text-[#34433b]">{source.label}</span>
+                <span className="mt-2 block text-2xl font-black leading-none tracking-tight text-[#075442]">{source.count.toLocaleString()}</span>
+                <span className="mt-1 block text-[9px] text-[#89958f]">Unique leads · selected intake</span>
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
 
