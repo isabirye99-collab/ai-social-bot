@@ -136,6 +136,7 @@ function displayDate(value: string) {
 
 export default function PartnershipsPage() {
   const [records, setRecords] = useState<Partnership[]>([]);
+  const [bannerImage, setBannerImage] = useState("");
   const [showPartnershipRegister, setShowPartnershipRegister] = useState(false);
   const [performanceStats, setPerformanceStats] = useState({ activeMous: 0, totalMous: 0, commitments: 0, overdueReviews: 0, plannedAwards: 0, recipients: 0 });
   const [performanceAvailable, setPerformanceAvailable] = useState(true);
@@ -158,6 +159,9 @@ export default function PartnershipsPage() {
 
   const loadRecords = useCallback(async () => {
     setRefreshing(true);
+    const { data: sharedBrandingSettings } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
+    const sharedBrandingPreferences = (sharedBrandingSettings?.preferences || {}) as { bannerImageDataUrl?: unknown };
+    setBannerImage(typeof sharedBrandingPreferences.bannerImageDataUrl === "string" ? sharedBrandingPreferences.bannerImageDataUrl : "");
     const { data, error } = await supabase
       .from("partnerships")
       .select("id, name, primary_contact_name, primary_contact_email, primary_contact_phone, category, status, notes, created_at")
@@ -353,14 +357,15 @@ export default function PartnershipsPage() {
   return (
     <div className="ciu-page ciu-partnerships-page min-h-screen bg-white px-4 py-6 text-slate-900 sm:px-6 lg:px-8">
       <div className="ciu-page-inner mx-auto max-w-7xl space-y-6">
-        <header className="ciu-hero flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center">
+        <header className="ciu-hero flex flex-col justify-between gap-4 sm:flex-row sm:items-center" style={{ minHeight: 150, backgroundImage: bannerImage ? `linear-gradient(90deg, rgba(0,83,59,.94) 0%, rgba(0,95,68,.80) 52%, rgba(0,95,68,.18) 100%), url("${bannerImage}")` : undefined, backgroundPosition: "center 48%", backgroundSize: "cover" }}>
           <div className="flex items-start gap-3">
-            <div className="mt-1 flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+            <div className="mt-1 flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 text-white">
               <Handshake size={22} />
             </div>
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">MOU Daily Work Centre</h1>
-              <p className="mt-1 text-sm text-slate-500">Your daily workspace for MOU reviews, agreements, commitments, and scholarship follow-up.</p>
+              <h1 className="text-2xl font-semibold tracking-tight text-white">MOU Daily Work Centre</h1>
+              <p className="mt-1 text-sm text-white/90">Your daily workspace for MOU reviews, agreements, commitments, and scholarship follow-up.</p>
+              {!bannerImage && <a href="/settings" className="mt-2 inline-flex text-xs font-bold text-white underline underline-offset-4">Upload the required shared banner photo in Settings → Branding</a>}
             </div>
           </div>
 
@@ -373,7 +378,7 @@ export default function PartnershipsPage() {
               <h2 id="partnership-priorities-title" className="mt-1 text-xl font-semibold tracking-tight text-slate-900">Today’s priorities</h2>
               <p className="mt-1 text-sm text-slate-500">Today&apos;s priorities · {new Date().toLocaleDateString("en-UG", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}. Review MOU work first, then open the relevant tool.</p>
             </div>
-            <a href="/partnerships/mous/performance" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Open performance overview</a>
+            <a href="/partnerships/mous/performance" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-white/60 bg-white/95 px-4 text-sm font-semibold text-[var(--brand)] hover:bg-white">Open performance overview</a>
           </div>
           {!performanceAvailable && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -415,7 +420,7 @@ export default function PartnershipsPage() {
 
         <div className="border-t border-slate-200 pt-5"><h2 className="text-base font-semibold text-slate-900">Partnership tools</h2><p className="mt-1 text-sm text-slate-500">Open a tool only when you need to work in that section.</p></div>
         <nav aria-label="Partnership management sections" className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-          <a href="/partnerships/mous" className="inline-flex min-h-10 items-center rounded-lg bg-[#00695c] px-4 text-sm font-semibold text-white hover:bg-[#00574f]">MOU Register</a>
+          <a href="/partnerships/mous" className="inline-flex min-h-10 items-center rounded-lg bg-[var(--brand)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-dark)]">MOU Register</a>
           <a href="/partnerships/mous/commitments" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Commitments</a>
           <a href="/partnerships/mous/scholarships" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Scholarships</a>
           <a href="/partnerships/mous/reviews" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Quarterly Reviews</a>
@@ -431,7 +436,7 @@ export default function PartnershipsPage() {
                 <p className="mt-1 text-sm text-slate-500">Search and manage partner organisation records.</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => { setFileError(""); setEditingRecord(null); setContactForm({ name: "", primary_contact_name: "", primary_contact_email: "", primary_contact_phone: "", category: "", status: "prospect", notes: "" }); setShowAddContact(true); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#00695c] bg-white px-4 text-sm font-semibold text-[#00695c] hover:bg-emerald-50"><Users size={16} /> Add Contact</button>
+                <button type="button" onClick={() => { setFileError(""); setEditingRecord(null); setContactForm({ name: "", primary_contact_name: "", primary_contact_email: "", primary_contact_phone: "", category: "", status: "prospect", notes: "" }); setShowAddContact(true); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--brand)] bg-white px-4 text-sm font-semibold text-[var(--brand)] hover:bg-emerald-50"><Users size={16} /> Add Contact</button>
                 <button type="button" onClick={downloadTemplate} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><Download size={16} /> CSV template</button>
                 <button type="button" onClick={() => { resetImport(); setShowImport(true); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#00695c] px-4 text-sm font-semibold text-white hover:bg-[#00574f]"><Upload size={16} /> Upload CSV</button>
                 <button type="button" onClick={() => setShowPartnershipRegister(false)} className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back to Priorities</button>
