@@ -222,18 +222,14 @@ export default function AlumniPage() {
     </div>
 {activeTab === "work" && (
     <section aria-label="Alumni daily work centre" style={{ ...card, marginBottom: 16, padding: 22 }}>
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
-        <div>
-          <div style={{ color: brand, fontSize: 13, fontWeight: 850, letterSpacing: 1.4 }}>ALUMNI RELATIONS · DAILY WORK</div>
-          <h2 style={{ margin: "7px 0 5px", fontSize: 22, fontWeight: 850 }}>Today&apos;s priorities · {new Date().toLocaleDateString("en-CA")}</h2>
-          <p style={{ margin: 0, color: "#718078", fontSize: 13, lineHeight: 1.6 }}>Use these queues to decide what to follow up today. Counts are calculated from saved alumni tasks, profile-update requests and duplicate-review records.</p>
+      <div style={{ position: "relative", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 18, flexWrap: "wrap", minHeight: 142, marginBottom: 20, padding: "25px clamp(18px, 3vw, 34px)", borderRadius: 16, color: "#fff", background: "linear-gradient(100deg, rgba(0,72,52,.98) 0%, rgba(16,96,83,.93) 48%, rgba(16,96,83,.45) 100%), url('https://ciu.ac.ug/images/2023/03/26/webiste-pic3.jpg') center 38% / cover" }}>
+        <div style={{ position: "relative", zIndex: 1, maxWidth: 720 }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8, color: "#c7f0a0", fontSize: 11, fontWeight: 850, letterSpacing: 1.7, textTransform: "uppercase" }}>Clarke International University · Alumni Relations</div>
+          <h2 style={{ margin: "0 0 7px", fontSize: "clamp(23px, 3vw, 31px)", lineHeight: 1.15, fontWeight: 850, color: "#fff" }}>Alumni Daily Work Centre</h2>
+          <p style={{ margin: 0, color: "rgba(255,255,255,.9)", fontSize: 14 }}>Manage alumni follow-ups, engagement, events, mentorship and referrals.</p>
         </div>
-        <button type="button" onClick={() => void load()} style={{ border: "1px solid #d9e4dd", background: "#fff", color: brand, borderRadius: 8, padding: "9px 13px", fontWeight: 750, cursor: "pointer" }}>Refresh priorities</button>
+        <div aria-hidden="true" style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", width: 70, height: 70, borderRadius: 22, border: "1px solid rgba(255,255,255,.35)", background: "rgba(255,255,255,.13)", fontSize: 34, backdropFilter: "blur(6px)" }}>🎓</div>
       </div>
-      <div role="status" style={{ margin: "15px 0", borderRadius: 10, padding: "12px 14px", background: priorityCounts.overdueTasks ? "#fff5e8" : "#eff8f1", border: "1px solid " + (priorityCounts.overdueTasks ? "#f1d6a8" : "#d7eadc"), color: priorityCounts.overdueTasks ? "#8a4b08" : "#17643f", fontSize: 13, fontWeight: 800 }}>
-        {loading ? "Checking saved alumni work records…" : priorityCounts.overdueTasks ? priorityCounts.overdueTasks.toLocaleString() + " overdue follow-up task(s) need attention" : priorityCounts.activeTasks === 0 ? "No follow-up tasks have been created yet. Start by creating the first alumni follow-up." : priorityCounts.dueTodayTasks ? priorityCounts.dueTodayTasks.toLocaleString() + " follow-up task(s) are due today" : "No overdue items identified"}
-      </div>
-      <p style={{ margin: "0 0 12px", color: "#718078", fontSize: 13 }}>Tasks below are limited to work assigned to {officerName}. Overdue items come first, followed by today and upcoming tasks.</p>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.6fr) minmax(260px, 1fr)", gap: 14, margin: "16px 0 20px", alignItems: "start" }}>
         <section aria-label="Daily tasks" style={{ border: "1px solid #e0e9e2", borderRadius: 12, padding: 16, background: "#fff", minWidth: 0 }}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}><h3 style={{margin:0,fontSize:16,fontWeight:850}}>Daily tasks</h3><Link href="/alumni/tasks" style={{color:brand,fontSize:12,fontWeight:800,textDecoration:"none"}}>Manage tasks →</Link></div>
@@ -263,36 +259,30 @@ export default function AlumniPage() {
           <div style={{ fontSize: 13, color: "#718078" }}>{item.note}</div>
         </Link>)}
       </div>
-      <section aria-label="Priority action queue" style={{ marginTop: 2 }}>
-        <h3 style={{ margin: "0 0 9px", fontSize: 15, fontWeight: 850 }}>Action queue</h3>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", border: "1px solid #e4ebe6", borderRadius: 10, padding: "12px 14px", background: "#fff" }}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            {priorityCounts.activeTasks > 0 && <Link href="/alumni/tasks" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 10px", borderRadius: 7, background: priorityCounts.overdueTasks > 0 ? "#fff5e8" : "#f2f7f3", color: priorityCounts.overdueTasks > 0 ? "#8a4b08" : brand, fontSize: 12, fontWeight: 800, textDecoration: "none" }}>{priorityCounts.overdueTasks > 0 ? priorityCounts.overdueTasks.toLocaleString() + " overdue follow-up(s)" : priorityCounts.dueTodayTasks > 0 ? priorityCounts.dueTodayTasks.toLocaleString() + " due today" : priorityCounts.activeTasks.toLocaleString() + " open follow-up(s)"} · Open tasks →</Link>}
-            {priorityCounts.pendingUpdates > 0 && <Link href="/alumni/reviews" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 10px", borderRadius: 7, background: "#f2f7f3", color: brand, fontSize: 12, fontWeight: 800, textDecoration: "none" }}>{priorityCounts.pendingUpdates.toLocaleString()} profile update(s) · Review →</Link>}
-            {(priorityCounts.duplicateFlags > 0 || needsReview > 0) && <><Link href="/alumni/duplicates" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 10px", borderRadius: 7, background: "#f2f7f3", color: brand, fontSize: 12, fontWeight: 800, textDecoration: "none" }}>{priorityCounts.duplicateFlags.toLocaleString()} possible match(es) · Review →</Link><button type="button" onClick={() => setActiveTab("directory")} style={{ border: "1px solid #d9e4dd", borderRadius: 7, padding: "7px 10px", background: "#fff", color: brand, fontSize: 12, fontWeight: 800, cursor: "pointer" }}>{needsReview.toLocaleString()} profiles to verify · Open directory →</button></>}
-            {!loading && priorityCounts.activeTasks === 0 && priorityCounts.pendingUpdates === 0 && priorityCounts.duplicateFlags === 0 && needsReview === 0 && <span style={{ color: "#52685d", fontSize: 13, fontWeight: 650 }}>No outstanding actions. Use the shortcuts below to continue alumni engagement.</span>}
-            {loading && <span style={{ color: "#718078", fontSize: 13 }}>Checking priority actions…</span>}
-          </div>
-          <button type="button" onClick={() => void load()} style={{ border: 0, background: "transparent", color: brand, fontSize: 12, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>Refresh queue ↻</button>
+      <section aria-label="Quick actions" style={{ marginTop: 22, border: "1px solid #e0e9e2", borderRadius: 14, padding: 18, background: "#fff" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+          <div><h3 style={{ margin: 0, fontSize: 17, fontWeight: 850 }}>Quick Actions</h3><p style={{ margin: "4px 0 0", color: "#718078", fontSize: 13 }}>Jump straight into your next task.</p></div>
+          <span style={{ color: "#106053", fontSize: 12, fontWeight: 800 }}>ALUMNI TOOLS</span>
         </div>
-      </section>
-      <section style={{ marginTop: 18, borderTop: "1px solid #e8eee9", paddingTop: 17 }}>
-        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 850 }}>Alumni work shortcuts</h3>
-        <p style={{ margin: "5px 0 13px", fontSize: 13, color: "#718078" }}>Open a tool only when you need to work in that area.</p>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))", gap: 10 }}>
           {[
-            { href: "/alumni/tasks", title: "Daily Work & Follow-ups", note: "Create tasks, set due dates and record outcomes." },
-            { href: "/alumni/communications", title: "Alumni Engagement", note: "Log calls, messages and other contact activity." },
-            { href: "/alumni/events", title: "Events & Attendance", note: "Coordinate alumni events and participation." },
-            { href: "/alumni/mentorship", title: "Mentorship", note: "Manage mentoring activities and follow-through." },
-            { href: "/alumni/referrals", title: "Referrals", note: "Track referrals and next actions." },
-            { href: "/alumni/reports", title: "Performance & Reports", note: "Review recorded activity and outcomes." },
-          ].map((item) => <Link key={item.href} href={item.href} style={{ display: "block", padding: 13, border: "1px solid #e0e9e2", borderRadius: 9, color: "#173d34", background: "#fff", textDecoration: "none" }}>
-            <div style={{ fontSize: 13, fontWeight: 850 }}>{item.title}</div><p style={{ margin: "5px 0 0", fontSize: 13, lineHeight: 1.5, color: "#718078" }}>{item.note}</p>
-          </Link>)}
-          <Link href="/alumni-update" target="_blank" style={{ display: "block", padding: 13, border: "1px solid #e0e9e2", borderRadius: 9, color: "#173d34", background: "#fff", textDecoration: "none" }}>
-            <div style={{ fontSize: 13, fontWeight: 850 }}>Public Alumni Update Link</div><p style={{ margin: "5px 0 0", fontSize: 13, lineHeight: 1.5, color: "#718078" }}>Let alumni submit profile updates without signing in.</p>
-          </Link>
+            { href: "/alumni/tasks", icon: "🗒️", title: "Create Task" },
+            { href: "#directory", icon: "🔎", title: "Find Alumnus", action: "directory" },
+            { href: "/alumni/communications", icon: "💬", title: "Log Engagement" },
+            { href: "/alumni/events", icon: "📅", title: "Manage Events" },
+            { href: "/alumni/mentorship", icon: "🎓", title: "Mentorship" },
+            { href: "/alumni/referrals", icon: "🤝", title: "Referrals" },
+            { href: "/alumni/reports", icon: "📊", title: "Reports" },
+            { href: "/alumni-update", icon: "🔗", title: "Alumni Update Link", external: true },
+          ].map((item) => item.action === "directory" ? (
+            <button key={item.title} type="button" onClick={() => setActiveTab("directory")} style={{ display: "flex", minHeight: 112, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, border: "1px solid #e2ebe4", borderRadius: 12, padding: 12, background: "#fff", color: "#173d34", cursor: "pointer", boxShadow: "0 2px 7px rgba(20,54,39,.025)" }}>
+              <span style={{ display: "grid", placeItems: "center", width: 42, height: 42, borderRadius: 12, background: "#eaf6ed", fontSize: 22 }}>{item.icon}</span><span style={{ fontSize: 12, fontWeight: 800, textAlign: "center" }}>{item.title}</span>
+            </button>
+          ) : (
+            <Link key={item.title} href={item.href} target={item.external ? "_blank" : undefined} style={{ display: "flex", minHeight: 112, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, border: "1px solid #e2ebe4", borderRadius: 12, padding: 12, background: "#fff", color: "#173d34", textDecoration: "none", boxShadow: "0 2px 7px rgba(20,54,39,.025)" }}>
+              <span style={{ display: "grid", placeItems: "center", width: 42, height: 42, borderRadius: 12, background: "#eaf6ed", fontSize: 22 }}>{item.icon}</span><span style={{ fontSize: 12, fontWeight: 800, textAlign: "center" }}>{item.title}</span>
+            </Link>
+          ))}
         </div>
       </section>
     </section>
