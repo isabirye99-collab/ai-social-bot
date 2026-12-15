@@ -1150,13 +1150,6 @@ export default function DashboardPage() {
                   {configuredIntakes.map((intake) => <option key={intake.value} value={intake.value}>{intake.label}</option>)}
                 </select>
               </label>
-              <Link
-                href="/pipeline"
-                className="inline-flex items-center gap-1 text-[10px] font-bold text-[#075442] hover:text-[#5f8e2b]"
-              >
-                View pipeline
-                <Icon name="arrow" size={12} />
-              </Link>
             </div>
           </div>
 
