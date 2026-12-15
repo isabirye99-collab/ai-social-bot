@@ -12,9 +12,9 @@ type IntakeOption = { value:string; year:number; month:number; label:string };
 const FALLBACK_INTAKES:IntakeOption[] = [{value:"2026-11",year:2026,month:11,label:"November 2026"},{value:"2027-2",year:2027,month:2,label:"February 2027"},{value:"2027-4",year:2027,month:4,label:"April 2027"},{value:"2027-8",year:2027,month:8,label:"August 2027"},{value:"2027-11",year:2027,month:11,label:"November 2027"},{value:"2028-2",year:2028,month:2,label:"February 2028"}];
 type Interaction = { id:string; contact_id:string|null; created_by:string|null; lead_id:string|null; task_id:string|null; channel:string; reason:string; response:string; notes:string|null; outcome:string; assigned_to:string|null; follow_up_at:string|null; contacted_at:string; contact?:Contact; assigned_name?:string; lead?:Lead|null };
 const blankContact = { full_name:"", phone:"", email:"", program:"", source:"call_centre" };
-const blankInteraction = { contact_id:"", lead_id:"", person_name:"", person_phone:"", channel:"outgoing_call", reason:"Programme inquiry", response:"pending", notes:"", outcome:"in_progress", follow_up_at:"", assigned_to:"" };
+const blankInteraction = { contact_id:"", lead_id:"", person_name:"", person_phone:"", channel:"incoming_call", reason:"Programme inquiry", response:"pending", notes:"", outcome:"in_progress", follow_up_at:"", assigned_to:"" };
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100";
-const channels = [{value:"incoming_call",label:"Incoming call"},{value:"outgoing_call",label:"Outgoing call"},{value:"incoming_whatsapp",label:"Incoming WhatsApp"},{value:"outgoing_whatsapp",label:"Outgoing WhatsApp"}];
+const channels = [{value:"incoming_call",label:"Incoming call"},{value:"incoming_whatsapp",label:"Incoming WhatsApp"}];
 const reasons = ["Programme inquiry","Tuition fees","Admission requirements","Application follow-up","School outreach","Application status","Complaints or support","Other"];
 const responses = [{value:"pending",label:"Awaiting response"},{value:"answered",label:"Answered / replied"},{value:"interested",label:"Interested"},{value:"callback",label:"Asked for a callback"},{value:"no_answer",label:"No answer"},{value:"not_interested",label:"Not interested"},{value:"wrong_number",label:"Wrong number"}];
 const outcomes = [{value:"in_progress",label:"In progress"},{value:"interested",label:"Interested"},{value:"applied",label:"Applied"},{value:"admitted",label:"Admitted"},{value:"enrolled",label:"Enrolled"},{value:"dropped",label:"Dropped"},{value:"resolved",label:"Resolved"}];
@@ -25,7 +25,7 @@ export default function EngagementPage() {
  const moduleChannel = isWhatsappModule ? "whatsapp" : "call";
  const moduleTitle = isWhatsappModule ? "WhatsApp Enquiries" : "School Phone Inquiries";
  const moduleSource = isWhatsappModule ? "whatsapp" : "call_centre";
- const defaultChannel = isWhatsappModule ? "outgoing_whatsapp" : "incoming_call";
+ const defaultChannel = isWhatsappModule ? "incoming_whatsapp" : "incoming_call";
  const [contacts,setContacts]=useState<Contact[]>([]);
  const [interactions,setInteractions]=useState<Interaction[]>([]);
  const [staff,setStaff]=useState<Staff[]>([]);
@@ -100,7 +100,8 @@ export default function EngagementPage() {
   e.preventDefault();setSaving(true);setError("");setSuccess("");
   try{
    const {data:{user}}=await supabase.auth.getUser();if(!user)throw new Error("Please sign in again.");
-   if(isWhatsappModule !== form.channel.includes("whatsapp")) throw new Error(isWhatsappModule?"This module only accepts WhatsApp interactions.":"This module only accepts phone call interactions.");
+   const requiredChannel = isWhatsappModule ? "incoming_whatsapp" : "incoming_call";
+   if(form.channel !== requiredChannel) throw new Error(isWhatsappModule?"WhatsApp Enquiries only accepts incoming WhatsApp enquiries.":"School Phone Inquiries only accepts incoming calls.");
    const phone=form.person_phone.trim(), name=form.person_name.trim();
    if(!name||!phone)throw new Error("Enter the person's name and phone number.");
    const intakeParts=selectedIntake.split("-").map(Number);
