@@ -5059,3 +5059,36 @@ main.ciu-shared-banner-active > div > div:first-child:has(> div > h1) p {
     padding: 10px 9px;
   }
 }
+
+
+/* Reusable card surfaces across modules, including KPI, alert and work panels. */
+.ciu-shared-banner-active :is(div, section, article)[class*="card"],
+.ciu-shared-banner-active :is(div, section, article)[data-slot="card"],
+.ciu-shared-banner-active :is(div, section, article)[class*="panel-card"] {
+  border-color: #e4ebe6;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(23, 50, 44, .045);
+}
+.ciu-shared-banner-active :is(div, section, article)[class*="card"]:not([class*="hero"]):not([class*="banner"]) {
+  background-clip: padding-box;
+}
+.ciu-shared-banner-active [class*="section-heading"],
+.ciu-shared-banner-active [class*="section-header"] {
+  border-color: #e4ebe6;
+}
+.ciu-shared-banner-active [class*="empty-state"] {
+  border-radius: 12px;
+  background: #f3f9f3;
+  color: #315746;
+}
+.ciu-shared-banner-active [class*="status-pill"],
+.ciu-shared-banner-active [class*="status-badge"] {
+  border-radius: 999px;
+  font-weight: 700;
+}
+.ciu-shared-banner-active :is(button, a)[class*="rounded-lg"][class*="border"] {
+  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.ciu-shared-banner-active :is(button, a)[class*="rounded-lg"][class*="border"]:hover {
+  border-color: #b8d6bd;
+}
