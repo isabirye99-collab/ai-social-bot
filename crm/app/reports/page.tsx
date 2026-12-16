@@ -76,16 +76,11 @@ export default function ReportsPage() {
 
     {error && <div role="alert" style={{ ...styles.panel, padding: 16, marginBottom: 18, borderColor: "#f1c9c9", color: "#9d2929" }}>{error}</div>}
 
-    <div style={{ display: "flex", alignItems: "end", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 13 }}>
-      <div><div style={{ color: "#16715b", fontSize: 10, letterSpacing: 1.5, fontWeight: 850 }}>REPORTING WORKSPACE</div><h2 style={{ margin: "5px 0 0", fontSize: 21, fontWeight: 850 }}>Choose a report category</h2></div>
-      <div style={{ fontSize: 11, color: "#73837a" }}>Reports shown here follow your assigned CRM permissions.</div>
-    </div>
-
-    <div style={{ marginBottom: 13 }}><div style={{ color: "#16715b", fontSize: 10, letterSpacing: 1.5, fontWeight: 850 }}>REPORT CATEGORIES</div><h2 style={{ margin: "5px 0 4px", fontSize: 21, fontWeight: 850 }}>Reports by work area</h2><p style={{ margin: 0, fontSize: 12, color: "#718078" }}>Open a report area you have been granted access to. Areas without permission are not listed.</p></div>
+    <div style={{ marginBottom: 16 }}><h2 style={{ margin: 0, fontSize: 21, fontWeight: 850 }}>Reports by work area</h2></div>
     {listedReports.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,245px),1fr))", gap: 13 }}>
       {listedReports.map(item => <Link key={item.href} href={item.href} style={{ ...styles.panel, display: "flex", flexDirection: "column", minHeight: 176, padding: 18, textDecoration: "none", color: "#173d34", transition: "transform .15s ease,border-color .15s ease" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}><span style={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 11, background: "#e8f5ec", color: "#12614d", fontSize: 20, fontWeight: 850 }}>{item.icon}</span><span style={{ fontSize: 9, fontWeight: 850, color: "#7d8b83", letterSpacing: 1 }}>{item.tag.toUpperCase()}</span></div>
-        <h3 style={{ margin: "14px 0 6px", fontSize: 15, fontWeight: 850 }}>{item.title}</h3><p style={{ margin: 0, color: "#718078", fontSize: 11, lineHeight: 1.65 }}>{item.description}</p><span style={{ marginTop: "auto", paddingTop: 14, color: "#106053", fontSize: 11, fontWeight: 850 }}>Open report <span aria-hidden="true">→</span></span>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}><span style={{ display: "grid", placeItems: "center", width: 38, height: 38, borderRadius: 11, background: "#e8f5ec", color: "#12614d", fontSize: 20, fontWeight: 850 }}>{item.icon}</span></div>
+        <h3 style={{ margin: "14px 0 6px", fontSize: 15, fontWeight: 850 }}>{item.title}</h3><span style={{ marginTop: "auto", paddingTop: 14, color: "#106053", fontSize: 11, fontWeight: 850 }}>Open report <span aria-hidden="true">→</span></span>
       </Link>)}
     </div> : <div style={{ ...styles.panel, padding: 22, color: "#718078", fontSize: 13 }}>No module report links are available for your current permissions. Contact your CRM administrator if you need access.</div>}
 
