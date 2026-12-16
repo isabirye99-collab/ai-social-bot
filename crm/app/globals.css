@@ -4893,6 +4893,7 @@ button, input, select, textarea {
 
 /* Shared campus image belongs on the page heading itself, not as a separate strip above it. */
 .ciu-shared-banner-active .ciu-page-inner > .ciu-hero,
+.ciu-shared-banner-active header.ciu-animate-in,
 .ciu-shared-banner-active .ciu-page-inner > header:first-child,
 .ciu-shared-banner-active .ciu-page-inner > div:first-child > header:first-child,
 .ciu-shared-banner-active .ciu-page-inner > div:first-child > div:first-child > header:first-child,
@@ -4908,6 +4909,8 @@ button, input, select, textarea {
   border-radius: 14px !important;
   box-shadow: 0 8px 24px rgba(0, 63, 44, .12) !important;
 }
+.ciu-shared-banner-active header.ciu-animate-in h1,
+.ciu-shared-banner-active header.ciu-animate-in p,
 .ciu-shared-banner-active .ciu-page-inner > .ciu-hero h1,
 .ciu-shared-banner-active .ciu-page-inner > .ciu-hero p,
 .ciu-shared-banner-active .ciu-page-inner > header:first-child h1,
