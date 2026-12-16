@@ -455,9 +455,9 @@ export default function StudentEnrolmentPage() {
   };
 
   return <main className="mx-auto w-full max-w-[1500px] space-y-3 p-4 md:p-5">
-    <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Admissions to registration</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Student Enrolment</h1><p className="mt-1 text-sm text-slate-600">Follow admitted students through to confirmed registration.</p></div>
-      <button onClick={() => void loadData()} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Refresh list</button>
+    <div className="ciu-shared-hero flex flex-col justify-between gap-4 p-5 md:flex-row md:items-center">
+      <div><p className="ciu-banner-eyebrow text-xs font-semibold uppercase tracking-[0.18em]">Admissions to registration</p><h1 className="mt-1 text-2xl font-bold">Student Enrolment</h1><p className="mt-1 text-sm">Follow admitted students through to confirmed registration.</p></div>
+      <button onClick={() => void loadData()} className="rounded-lg border border-white/70 bg-white px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50">Refresh list</button>
     </div>
     {error && <div role="alert" className="whitespace-pre-wrap rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
