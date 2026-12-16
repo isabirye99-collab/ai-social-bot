@@ -4894,6 +4894,7 @@ button, input, select, textarea {
 
 /* Single, reusable banner treatment. Apply only to the actual heading container,
    never to nested wrappers, so the campus image and title appear once. */
+.ciu-shared-banner-active header.ciu-animate-in,
 .ciu-shared-banner-active .ciu-shared-hero,
 .ciu-shared-banner-active .ciu-hero,
 .ciu-shared-banner-active .ciu-partnerships-heading,
@@ -4910,6 +4911,10 @@ button, input, select, textarea {
   box-shadow: 0 8px 24px rgba(0, 63, 44, .12) !important;
   color: #fff !important;
 }
+.ciu-shared-banner-active header.ciu-animate-in h1,
+.ciu-shared-banner-active header.ciu-animate-in p,
+.ciu-shared-banner-active header.ciu-animate-in .text-emerald-700,
+.ciu-shared-banner-active header.ciu-animate-in .text-emerald-800,
 .ciu-shared-banner-active .ciu-shared-hero h1,
 .ciu-shared-banner-active .ciu-shared-hero p,
 .ciu-shared-banner-active .ciu-shared-hero .ciu-banner-eyebrow,
