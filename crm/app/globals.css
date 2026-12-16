@@ -4852,9 +4852,9 @@ button, input, select, textarea {
 [data-navigation-orientation] .bg-green-700 {
   background-color: var(--brand) !important;
 }
-[data-navigation-orientation] .hover\\:bg-emerald-600:hover,
-[data-navigation-orientation] .hover\\:bg-emerald-700:hover,
-[data-navigation-orientation] .hover\\:bg-green-700:hover {
+[data-navigation-orientation] .hover\:bg-emerald-600:hover,
+[data-navigation-orientation] .hover\:bg-emerald-700:hover,
+[data-navigation-orientation] .hover\:bg-green-700:hover {
   background-color: var(--brand-dark) !important;
 }
 [data-navigation-orientation] .text-emerald-500,
