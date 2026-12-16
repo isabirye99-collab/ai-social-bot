@@ -48,6 +48,7 @@ type CrmBrandingPreferences = {
   navigationOrientation?: "vertical" | "horizontal";
   primaryColor?: string;
   secondaryColor?: string;
+  accentColor?: string;
 };
 
 type AllPreferences = Preferences & CrmBrandingPreferences & { defaultIntake?: string; defaultIntakeModules?: string[]; schoolDatabaseDefaultIntake?: string; bannerImageDataUrl?: string; bannerImageName?: string };
@@ -73,6 +74,7 @@ const DEFAULT_BRANDING: CrmBrandingPreferences = {
   navigationOrientation: "vertical",
   primaryColor: "#00695c",
   secondaryColor: "#8bc63f",
+  accentColor: "#36a6c5",
 };
 
 const LOGO_STORAGE_KEY = "ciu_crm_logo";
@@ -1609,8 +1611,11 @@ export default function Settings() {
                   <label style={{ display: "grid", gap: 8, fontSize: 12, fontWeight: 700, color: "#17322c" }}>Secondary color
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}><input type="color" value={branding.secondaryColor || "#8bc63f"} onChange={(event) => { setBranding((current) => ({ ...current, secondaryColor: event.target.value })); setSaved(false); }} style={{ width: 54, height: 40, border: 0, background: "transparent" }} /><input value={branding.secondaryColor || "#8bc63f"} onChange={(event) => { setBranding((current) => ({ ...current, secondaryColor: event.target.value })); setSaved(false); }} style={{ flex: 1, minHeight: 40, padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 8 }} /></div>
                   </label>
+                  <label style={{ display: "grid", gap: 8, fontSize: 12, fontWeight: 700, color: "#17322c" }}>Accent / information color
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}><input type="color" value={branding.accentColor || "#36a6c5"} onChange={(event) => { setBranding((current) => ({ ...current, accentColor: event.target.value })); setSaved(false); }} style={{ width: 54, height: 40, border: 0, background: "transparent" }} /><input value={branding.accentColor || "#36a6c5"} onChange={(event) => { setBranding((current) => ({ ...current, accentColor: event.target.value })); setSaved(false); }} style={{ flex: 1, minHeight: 40, padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 8 }} /></div>
+                  </label>
                 </div>
-                <p style={{ marginTop: 12, color: "#64748b", fontSize: 11 }}>These colors are saved centrally. The shared CRM layout must read them before they affect every module.</p>
+                <p style={{ marginTop: 12, color: "#64748b", fontSize: 11 }}>These colors are saved centrally and applied across the CRM. Primary controls the main brand, secondary controls highlights, and accent controls information-style accents.</p>
               </div>
             </div>
           )}
