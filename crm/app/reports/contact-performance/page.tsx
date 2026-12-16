@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 type Profile = { id: string; full_name: string | null; role: string | null; is_active: boolean | null };
@@ -57,7 +56,7 @@ export default function ContactPerformanceReportPage() {
       const { start, end } = dateBoundsEAT(selectedDate);
       const management = managementRoles.includes(currentProfile.role || "");
       const [staffResult, interactionResult, calendarResult, absenceResult] = await Promise.all([
-        supabase.from("profiles").select("id,full_name,role,is_active").eq("is_active", true).eq("role", "salesperson").order("full_name"),
+        supabase.from("profiles").select("id,full_name,role,is_active").eq("role", "salesperson").order("full_name"),
         supabase.from("engagement_interactions").select("id,lead_id,channel,response,outcome,assigned_to,contacted_at,created_by").gte("contacted_at", start).lt("contacted_at", end).order("contacted_at", { ascending: false }).range(0, 9999),
         supabase.from("ciu_working_calendar").select("calendar_date,title,day_type,is_active").eq("calendar_date", selectedDate),
         supabase.from("salesperson_absence_requests").select("salesperson_id,absence_date,day_fraction,status").eq("absence_date", selectedDate).eq("status", "approved"),
@@ -86,11 +85,14 @@ export default function ContactPerformanceReportPage() {
       const channel = (item.channel || "").trim().toLowerCase();
       const response = (item.response || "").trim().toLowerCase();
       const outcome = (item.outcome || "").trim().toLowerCase();
-      const creditedTo = item.created_by || item.assigned_to;
+      // Prefer the recording user only if that user is a salesperson included in this report.
+      // Otherwise credit the interaction to its assigned salesperson.
+      const creatorIsVisibleSalesperson = Boolean(item.created_by && visibleStaffIds.has(item.created_by));
+      const creditedTo = creatorIsVisibleSalesperson ? item.created_by : item.assigned_to;
       return channel === "outgoing_call" && response === "answered" && outcome !== "wrong number" && Boolean(item.lead_id) && Boolean(creditedTo) && visibleStaffIds.has(creditedTo as string);
     });
     const rows = staff.map(person => {
-      const credited = qualifying.filter(item => (item.created_by || item.assigned_to) === person.id);
+      const credited = qualifying.filter(item => (item.created_by && visibleStaffIds.has(item.created_by) ? item.created_by : item.assigned_to) === person.id);
       const unique = new Set(credited.map(item => item.lead_id)).size;
       const absence = Math.min(1, absences.filter(item => item.salesperson_id === person.id).reduce((sum, item) => sum + Number(item.day_fraction || 0), 0));
       const target = workingDay ? Math.max(0, Math.round(50 * (1 - absence))) : 0;
@@ -120,11 +122,8 @@ export default function ContactPerformanceReportPage() {
   };
 
   return <main className="ciu-page" style={{ padding: "28px clamp(16px,3vw,34px) 48px", color: "#173d34" }}>
-    <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18, fontSize: 12 }}><Link href="/reports" style={{ color: "#176849", textDecoration: "none", fontWeight: 750 }}>Reports Centre</Link><span style={{ color: "#8b9a91" }}>/</span><span>Salesperson Contact Performance</span></div>
     <header style={{ background: "#fff", border: "1px solid #dfe9e3", borderRadius: 16, padding: "22px clamp(16px,3vw,28px)", marginBottom: 18, boxShadow: "0 5px 20px rgba(19,62,45,.035)" }}>
-      <div style={{ color: "#16715b", fontSize: 10, fontWeight: 850, letterSpacing: 1.7 }}>CLARKE INTERNATIONAL UNIVERSITY · REPORTS</div>
-      <h1 style={{ margin: "9px 0", fontSize: "clamp(25px,3vw,34px)", fontWeight: 850 }}>Salesperson Contact Performance</h1>
-      <p style={{ maxWidth: 800, margin: 0, color: "#65796d", fontSize: 13, lineHeight: 1.7 }}>Measures unique students reached through answered outgoing phone calls. Each student counts once per salesperson per day and is credited to the staff member who recorded the call. The standard target is 50 on an official working day, adjusted proportionately for approved absence.</p>
+      <h1 style={{ margin: "0 0 9px", fontSize: "clamp(25px,3vw,34px)", fontWeight: 850 }}>Salesperson Contact Performance</h1>
       <div style={{ display: "flex", alignItems: "end", flexWrap: "wrap", gap: 10, marginTop: 18 }}>
         <label style={{ display: "grid", gap: 6, color: "#4e665a", fontSize: 11, fontWeight: 800 }}>REPORT DATE (EAT)<input type="date" value={selectedDate} onChange={event => { if (event.target.value) setSelectedDate(event.target.value); }} required style={{ border: "1px solid #cbded1", borderRadius: 8, padding: "10px 12px", color: "#173d34", font: "inherit" }} /></label>
         <button type="button" onClick={() => void load()} disabled={loading} style={{ border: 0, borderRadius: 8, padding: "11px 15px", background: "#106053", color: "#fff", fontWeight: 800, cursor: loading ? "wait" : "pointer" }}>{loading ? "Refreshing…" : "Refresh report"}</button>
