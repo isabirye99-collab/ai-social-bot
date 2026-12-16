@@ -20,11 +20,12 @@ Deno.serve(async(req:Request)=>{
   if(year*12+month < currentYear*12+currentMonth) return json({error:"That intake has already passed. Please choose the current or next available intake."},400);
   const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"); if(!url||!key)return json({error:"Inquiry service is not configured."},500);
   const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
-  let query=db.from("leads").select("id,name,phone,email,product_service,intake_year,intake_month").limit(1);
-  if(email) query=query.ilike("email",email); else query=query.eq("phone",phone);
-  const {data:existing,error:findError}=await query;
-  if(findError) {console.error(findError);return json({error:"Could not check existing records. Please try again later."},500);}
-  let lead=existing?.[0]||null;
+  let lead:any=null;
+  const {data:byPhone,error:phoneError}=await db.from("leads").select("id,name,phone,email,product_service,intake_year,intake_month").eq("phone",phone).limit(1);
+  if(phoneError){console.error(phoneError);return json({error:"Could not check existing records. Please try again later."},500);}
+  lead=byPhone?.[0]||null;
+  if(!lead&&email){const {data:byEmail,error:emailError}=await db.from("leads").select("id,name,phone,email,product_service,intake_year,intake_month").ilike("email",email).limit(1);if(emailError){console.error(emailError);return json({error:"Could not check existing records. Please try again later."},500);}lead=byEmail?.[0]||null;}
+  const existingLead=!!lead;
   if(!lead) {
    const {data:created,error:leadError}=await db.from("leads").insert({name,phone,email:email||null,product_service:programme||null,intake_year:year,intake_month:month,original_intake_year:year,original_intake_month:month,status:"new",follow_up_status:"Pending",next_follow_up_at:null,assigned_to:null}).select("id,name,intake_year,intake_month").single();
    if(leadError||!created){console.error(leadError);return json({error:"Could not save your inquiry. Please contact CIU reception."},500);} lead=created;
@@ -33,8 +34,9 @@ Deno.serve(async(req:Request)=>{
   if(visitError||!visit){console.error(visitError);return json({error:"Your inquiry could not be recorded. Please contact CIU reception."},500);}
   const {data:people}=await db.from("profiles").select("id").eq("role","salesperson").eq("is_active",true).limit(50);
   const assignee=people?.[0]?.id||null;
-  const {error:taskError}=await db.from("tasks").insert({title:"Follow up with walk-in: "+name,description:"QR-code walk-in inquiry. "+(notes||"Please contact the student and record the outcome."),task_type:"call",lead_id:lead.id,assigned_to:assignee,due_at:new Date(Date.now()+2*24*60*60*1000).toISOString(),status:"pending",priority:"high",intake_year:year,intake_month:month});
+  const {data:task,error:taskError}=await db.from("tasks").insert({title:"Follow up with walk-in: "+name,description:"QR-code walk-in inquiry. "+(notes||"Please contact the student and record the outcome."),task_type:"call",lead_id:lead.id,assigned_to:assignee,due_at:new Date(Date.now()+2*86400000).toISOString(),status:"pending",priority:"high",intake_year:year,intake_month:month}).select("id").maybeSingle();
   if(taskError) console.error("Walk-in follow-up task creation failed",taskError);
-  return json({success:true,task_created:!taskError,existing_lead:!!existing?.length});
+  if(task?.id) await db.from("walk_in_visits").update({follow_up_task_id:task.id}).eq("id",visit.id);
+  return json({success:true,task_created:!taskError,existing_lead:existingLead});
  } catch(e){console.error(e);return json({error:"Invalid request. Please try again."},400);}
 });
