@@ -15,6 +15,7 @@ type BrandingPreferences = {
   navigationOrientation?: Orientation;
   primaryColor?: string;
   secondaryColor?: string;
+  bannerImageDataUrl?: string;
 };
 
 type NavItem = {
@@ -67,6 +68,7 @@ export default function CRMLayout({
 }) {
   const pathname = usePathname();
   const [logo, setLogo] = useState("/ciu-seal-color.svg");
+  const [bannerImage, setBannerImage] = useState("");
   const [branding, setBranding] = useState<Required<BrandingPreferences>>(DEFAULT_BRANDING);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userEmail, setUserEmail] = useState("");
@@ -80,6 +82,7 @@ export default function CRMLayout({
     const applyPreferences = (value: unknown) => {
       if (!value || typeof value !== "object") return;
       const prefs = value as BrandingPreferences;
+      if (typeof prefs.bannerImageDataUrl === "string") setBannerImage(prefs.bannerImageDataUrl);
 
       setBranding((current) => ({
         ...current,
@@ -466,7 +469,20 @@ export default function CRMLayout({
           </header>
         )}
 
-        <main className="min-h-screen">{children}</main>
+        <main className="min-h-screen">
+          {!["/alumni", "/partnerships", "/settings", "/login"].some((route) => pathname === route || pathname.startsWith(route + "/")) && (
+            <div
+              aria-hidden="true"
+              className="ciu-shared-module-banner"
+              style={{
+                backgroundImage: bannerImage
+                  ? `linear-gradient(90deg, rgba(0,83,59,.90) 0%, rgba(0,95,68,.62) 54%, rgba(0,95,68,.20) 100%), url("${bannerImage}")`
+                  : "linear-gradient(110deg, #00543d 0%, #00695c 60%, #4d8b70 100%)",
+              }}
+            />
+          )}
+          {children}
+        </main>
       </div>
 
       {!horizontal && (
