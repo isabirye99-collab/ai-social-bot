@@ -357,15 +357,15 @@ export default function PartnershipsPage() {
   return (
     <div className="ciu-page ciu-partnerships-page min-h-screen bg-white px-4 py-6 text-slate-900 sm:px-6 lg:px-8">
       <div className="ciu-page-inner mx-auto max-w-7xl space-y-6">
-        <header className="ciu-hero flex flex-col justify-between gap-4 sm:flex-row sm:items-center" style={{ minHeight: 150, backgroundImage: bannerImage ? `linear-gradient(90deg, rgba(0,83,59,.94) 0%, rgba(0,95,68,.80) 52%, rgba(0,95,68,.18) 100%), url("${bannerImage}")` : undefined, backgroundPosition: "center 48%", backgroundSize: "cover" }}>
+        <header className="ciu-hero ciu-partnerships-heading flex flex-col justify-between gap-4 sm:flex-row sm:items-center" style={{ minHeight: 112, background: "#ffffff", border: "1px solid #e1e9e4", borderLeft: "4px solid var(--ciu-primary, #00695c)", borderRadius: 12, boxShadow: "0 2px 8px rgba(20,48,34,.04)" }}>
           <div className="flex items-start gap-3">
-            <div className="mt-1 flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 text-white">
+            <div className="mt-1 flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: "var(--brand-light, #eaf5f2)", color: "var(--brand, #00695c)" }}>
               <Handshake size={22} />
             </div>
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-white">MOU Daily Work Centre</h1>
-              <p className="mt-1 text-sm text-white/90">Your daily workspace for MOU reviews, agreements, commitments, and scholarship follow-up.</p>
-              {!bannerImage && <a href="/settings" className="mt-2 inline-flex text-xs font-bold text-white underline underline-offset-4">Upload the required shared banner photo in Settings → Branding</a>}
+              <h1 className="text-2xl font-semibold tracking-tight" style={{ color: "var(--brand, #00695c)" }}>MOU Daily Work Centre</h1>
+              <p className="mt-1 text-sm text-slate-600">Your daily workspace for MOU reviews, agreements, commitments, and scholarship follow-up.</p>
+              
             </div>
           </div>
 
