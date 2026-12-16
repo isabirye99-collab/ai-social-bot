@@ -22,20 +22,29 @@ function eatDateKey(date = new Date()) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 function periodBoundsEAT(day: string, period: Period) {
-  const selected = new Date(`${day}T00:00:00+03:00`);
-  let start = new Date(selected);
+  const [year, month, date] = day.split("-").map(Number);
+  const selectedUtc = new Date(Date.UTC(year, month - 1, date));
+  let startDay = day;
+  let endDay = day;
   if (period === "weekly") {
-    const weekday = (start.getUTCDay() + 6) % 7;
-    start = new Date(start.getTime() - weekday * 86400000);
+    const weekday = (selectedUtc.getUTCDay() + 6) % 7;
+    const monday = new Date(selectedUtc.getTime() - weekday * 86400000);
+    const sundayAfter = new Date(monday.getTime() + 7 * 86400000);
+    startDay = monday.toISOString().slice(0, 10);
+    endDay = sundayAfter.toISOString().slice(0, 10);
   } else if (period === "monthly") {
-    start = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1) - 3 * 3600000);
+    const first = new Date(Date.UTC(year, month - 1, 1));
+    const next = new Date(Date.UTC(year, month, 1));
+    startDay = first.toISOString().slice(0, 10);
+    endDay = next.toISOString().slice(0, 10);
+  } else {
+    const next = new Date(selectedUtc.getTime() + 86400000);
+    endDay = next.toISOString().slice(0, 10);
   }
-  const end = period === "daily"
-    ? new Date(start.getTime() + 86400000)
-    : period === "weekly"
-      ? new Date(start.getTime() + 7 * 86400000)
-      : new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1) - 3 * 3600000);
-  return { start: start.toISOString(), end: end.toISOString() };
+  return {
+    start: new Date(`${startDay}T00:00:00+03:00`).toISOString(),
+    end: new Date(`${endDay}T00:00:00+03:00`).toISOString(),
+  };
 }
 function dateLabel(value: string | null) {
   if (!value) return "—";
