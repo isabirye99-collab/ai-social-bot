@@ -136,7 +136,6 @@ function displayDate(value: string) {
 
 export default function PartnershipsPage() {
   const [records, setRecords] = useState<Partnership[]>([]);
-  const [bannerImage, setBannerImage] = useState("");
   const [showPartnershipRegister, setShowPartnershipRegister] = useState(false);
   const [performanceStats, setPerformanceStats] = useState({ activeMous: 0, totalMous: 0, commitments: 0, overdueReviews: 0, plannedAwards: 0, recipients: 0 });
   const [performanceAvailable, setPerformanceAvailable] = useState(true);
@@ -159,9 +158,6 @@ export default function PartnershipsPage() {
 
   const loadRecords = useCallback(async () => {
     setRefreshing(true);
-    const { data: sharedBrandingSettings } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
-    const sharedBrandingPreferences = (sharedBrandingSettings?.preferences || {}) as { bannerImageDataUrl?: unknown };
-    setBannerImage(typeof sharedBrandingPreferences.bannerImageDataUrl === "string" ? sharedBrandingPreferences.bannerImageDataUrl : "");
     const { data, error } = await supabase
       .from("partnerships")
       .select("id, name, primary_contact_name, primary_contact_email, primary_contact_phone, category, status, notes, created_at")
