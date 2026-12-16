@@ -9,6 +9,7 @@ on:
       - ".github/workflows/ciu-crm-build.yml"
   push:
     branches:
+      - deploy/ciu-crm-updated
       - feature/salesperson-task-accountability
     paths:
       - "crm/**"
