@@ -1033,6 +1033,15 @@ export default function LeadsPage() {
             const { error: updateError } = await supabase.from("leads").update(updates).eq("id", old.id);
             if (updateError) throw updateError;
           }
+          await ensureImportedLeadHasTask({
+            id: old.id,
+            name: old.name || incoming.name || null,
+            assigned_to: old.assigned_to || incoming.assigned_to || null,
+            intake_year: old.intake_year || incoming.intake_year || null,
+            intake_month: old.intake_month || incoming.intake_month || null,
+            status: old.status || null,
+            follow_up_status: old.follow_up_status || incoming.follow_up_status || null,
+          });
           merged++;
         } else {
           const { data: createdLead, error: insertError } = await supabase
