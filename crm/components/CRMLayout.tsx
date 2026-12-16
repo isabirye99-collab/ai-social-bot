@@ -235,7 +235,25 @@ export default function CRMLayout({
   // Hide the authenticated shell immediately while sign-out redirects to login.
   if (isSigningOut) {
     return (
-      <div role="status" aria-live="polite" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#075442", color: "#ffffff", fontFamily: "Inter, Arial, sans-serif", fontSize: 15, fontWeight: 700 }}>
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          backgroundColor: "#075442",
+          backgroundImage: bannerImage
+            ? `linear-gradient(rgba(0, 76, 57, 0.58), rgba(0, 76, 57, 0.58)), url("${bannerImage}")`
+            : "linear-gradient(135deg, #075442, #087b68)",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          color: "#ffffff",
+          fontFamily: "Inter, Arial, sans-serif",
+          fontSize: 15,
+          fontWeight: 700,
+        }}
+      >
         Signing out securely…
       </div>
     );
