@@ -15,6 +15,7 @@ type BrandingPreferences = {
   navigationOrientation?: Orientation;
   primaryColor?: string;
   secondaryColor?: string;
+  accentColor?: string;
   bannerImageDataUrl?: string;
 };
 
@@ -51,6 +52,7 @@ const DEFAULT_BRANDING: Required<BrandingPreferences> = {
   navigationOrientation: "vertical",
   primaryColor: "#00695c",
   secondaryColor: "#8bc63f",
+  accentColor: "#36a6c5",
   bannerImageDataUrl: "",
 };
 
@@ -101,6 +103,7 @@ export default function CRMLayout({
             : {}),
         ...(isHexColor(prefs.primaryColor) ? { primaryColor: prefs.primaryColor } : {}),
         ...(isHexColor(prefs.secondaryColor) ? { secondaryColor: prefs.secondaryColor } : {}),
+        ...(isHexColor(prefs.accentColor) ? { accentColor: prefs.accentColor } : {}),
       }));
     };
 
@@ -365,7 +368,8 @@ export default function CRMLayout({
         ["--ciu-primary" as string]: branding.primaryColor,
         ["--ciu-secondary" as string]: branding.secondaryColor,
         ["--brand" as string]: branding.primaryColor,
-        ["--brand-dark" as string]: branding.primaryColor,
+        ["--brand-dark" as string]: "color-mix(in srgb, " + branding.primaryColor + " 84%, black)",
+        ["--ciu-accent" as string]: branding.accentColor,
         ["--brand-light" as string]: "color-mix(in srgb, " + branding.secondaryColor + " 16%, white)",
         ["--accent" as string]: branding.secondaryColor,
         ["--ciu-green" as string]: branding.primaryColor,
