@@ -178,7 +178,7 @@ export default function Login() {
           box-shadow: 0 24px 70px rgba(0,35,25,.3);
           backdrop-filter: blur(10px);
         }
-        .ciu-login-mobile-brand { display: none; align-items: center; gap: 12px; margin-bottom: 30px; }
+        .ciu-login-mobile-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 30px; }
         .ciu-login-heading { margin-bottom: 28px; }
         .ciu-login-mobile-brand .ciu-login-university { color: #173b2b; }
         .ciu-login-mobile-brand .ciu-login-university span { color: #687d72; }
