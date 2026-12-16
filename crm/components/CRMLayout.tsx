@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getEffectiveModules, type CrmModule, type CrmRole } from "@/lib/permissions";
 
@@ -378,7 +378,7 @@ export default function CRMLayout({
         ["--ciu-lime" as string]: branding.secondaryColor,
         ["--ciu-lime-soft" as string]: "color-mix(in srgb, " + branding.secondaryColor + " 12%, white)",
         ["--ciu-mint" as string]: "color-mix(in srgb, " + branding.secondaryColor + " 8%, white)",
-      } as React.CSSProperties}
+      } as CSSProperties}
     >
       {mobileOpen && !horizontal && (
         <button
