@@ -12,8 +12,12 @@ Deno.serve(async(req:Request)=>{
   const month=Number(b.intake_month)||null,year=Number(b.intake_year)||null;
   if(!name||!phone||b.consent!==true) return json({error:"Please provide your name, telephone number and consent."},400);
   if(email&&!/^\S+@\S+\.\S+$/.test(email)) return json({error:"Please enter a valid email address."},400);
-  if(month&&![2,4,8,11].includes(month)) return json({error:"Please select a valid intake month."},400);
-  if(year&&(year<2026||year>2040)) return json({error:"Please enter a valid intake year."},400);
+  if(!month||!year) return json({error:"Please select your intended intake month and year."},400);
+  if(![2,4,8,11].includes(month)) return json({error:"Please select a valid intake month."},400);
+  if(year<2026||year>2040) return json({error:"Please enter a valid intake year."},400);
+  const nowParts=new Intl.DateTimeFormat("en-US",{timeZone:"Africa/Kampala",year:"numeric",month:"numeric"}).formatToParts(new Date());
+  const currentYear=Number(nowParts.find(p=>p.type==="year")?.value),currentMonth=Number(nowParts.find(p=>p.type==="month")?.value);
+  if(year*12+month < currentYear*12+currentMonth) return json({error:"That intake has already passed. Please choose the current or next available intake."},400);
   const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"); if(!url||!key)return json({error:"Inquiry service is not configured."},500);
   const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
   let query=db.from("leads").select("id,name,phone,email,product_service,intake_year,intake_month").limit(1);
