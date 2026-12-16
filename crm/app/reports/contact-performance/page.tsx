@@ -151,7 +151,18 @@ export default function ContactPerformanceReportPage() {
       const key = item.outcome?.trim() || "No outcome recorded";
       outcomes[key] = (outcomes[key] || 0) + 1;
     }
-    return { rows, calls: calls.length, answeredCalls: answered.length, unansweredCalls: calls.length - answered.length, uniqueStudents, outcomes, interactions: filtered, workingDay, holiday: override?.title || "" };
+    const leadStages = new Map<string, string[]>();
+    for (const item of filtered) {
+      const lead = leadOf(item);
+      if (!item.lead_id || !lead) continue;
+      const stageValues = [normalize(lead.status), normalize(lead.follow_up_status)];
+      leadStages.set(item.lead_id, [...(leadStages.get(item.lead_id) || []), ...stageValues]);
+    }
+    const hasStage = (stages: string[]) => [...leadStages.entries()].filter(([, values]) => values.some(value => stages.includes(value))).length;
+    const applications = hasStage(["applied", "application submitted", "paid application fee", "admitted", "acceptance fee paid", "paid acceptance fee", "enrolled"]);
+    const admitted = hasStage(["admitted", "enrolled"]);
+    const enrolled = hasStage(["enrolled"]);
+    return { rows, calls: calls.length, answeredCalls: answered.length, unansweredCalls: calls.length - answered.length, uniqueStudents, outcomes, applications, admitted, enrolled, interactions: filtered, workingDay, holiday: override?.title || "" };
   }, [staff, interactions, calendar, absences, selectedDate, period, selectedIntake, selectedStaff]);
 
   const exportCsv = () => {
@@ -198,7 +209,7 @@ export default function ContactPerformanceReportPage() {
     {error && <div role="alert" style={{ background: "#fff8f7", border: "1px solid #f0ceca", color: "#922d25", padding: 14, borderRadius: 10, marginBottom: 16 }}>{error}</div>}
     {loading ? <div style={cardStyle}>Loading call outcomes and recruitment performance…</div> : !error && <>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(165px,1fr))", gap: 12, marginBottom: 18 }}>
-        {[{ label: "Call attempts", value: report.calls }, { label: "Answered calls", value: report.answeredCalls }, { label: "Unanswered calls", value: report.unansweredCalls }, { label: "Unique students reached", value: report.uniqueStudents }].map(item => <div key={item.label} style={cardStyle}><div style={{ color: "#708278", fontSize: 11 }}>{item.label}</div><div style={{ marginTop: 8, fontSize: 28, fontWeight: 850, color: "#145848" }}>{item.value}</div></div>)}
+        {[{ label: "Call attempts", value: report.calls }, { label: "Answered calls", value: report.answeredCalls }, { label: "Unanswered calls", value: report.unansweredCalls }, { label: "Unique students reached", value: report.uniqueStudents }, { label: "Leads at application stage or beyond", value: report.applications }, { label: "Admitted or enrolled", value: report.admitted }, { label: "Enrolled", value: report.enrolled }].map(item => <div key={item.label} style={cardStyle}><div style={{ color: "#708278", fontSize: 11 }}>{item.label}</div><div style={{ marginTop: 8, fontSize: 28, fontWeight: 850, color: "#145848" }}>{item.value}</div></div>)}
       </div>
       <nav style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
         {[{ value: "summary", label: "Management summary" }, { value: "outcomes", label: "Call outcomes" }, { value: "details", label: "Detailed call register" }].map(item => <button key={item.value} type="button" onClick={() => setView(item.value as typeof view)} style={{ border: "1px solid " + (view === item.value ? "#106053" : "#d5e2d9"), borderRadius: 9, padding: "10px 13px", background: view === item.value ? "#eaf5ef" : "#fff", color: "#174f40", fontWeight: 800 }}>{item.label}</button>)}
