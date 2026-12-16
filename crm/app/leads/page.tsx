@@ -1446,7 +1446,21 @@ export default function LeadsPage() {
             <button type="button" onClick={() => setOutcomeFilter("")} aria-pressed={!outcomeFilter} className={`lead-outcomes-total ${!outcomeFilter ? "lead-outcomes-total-active" : ""}`}>{leadOutcomeBreakdown.total.toLocaleString()} leads</button>
           </div>
           <div className="lead-outcomes-primary">
-            {leadOutcomeBreakdown.items.filter((item) => ["Pending", "Interested", "Follow up later", "Not interested", "Financial issues", "Lost Leads", "Dropped"].includes(item.label)).map((item) => {
+            {leadOutcomeBreakdown.items.filter((item) => [
+              "Pending",
+              "Interested",
+              "Follow up later",
+              "Not interested",
+              "Financial issues",
+              "Lost Leads",
+              "Dropped",
+              "Admitted",
+              "Applied",
+              "Application Submitted",
+              "Paid Application Fee",
+              "Acceptance Fee Paid",
+              "Enrolled",
+            ].includes(item.label)).map((item) => {
               const active = outcomeFilter === item.label;
               return (
                 <button key={item.label} type="button" onClick={() => setOutcomeFilter(active ? "" : item.label)} aria-pressed={active} aria-label={`Filter to ${item.count} leads with outcome ${item.label}`} className={`lead-outcome-chip ${active ? "lead-outcome-chip-active" : ""}`}>
@@ -1455,24 +1469,6 @@ export default function LeadsPage() {
               );
             })}
           </div>
-          <details className="lead-outcomes-secondary" open={showAllOutcomes || ["Called", "WhatsApped", "Email sent", "Ineffective Data", "Unreachable", "No Answer", "Wrong Number", "Other / unrecognized outcome"].includes(outcomeFilter)} onToggle={(event) => setShowAllOutcomes(event.currentTarget.open)}>
-            <summary>Other contact outcomes <span>{showAllOutcomes ? "Collapse extra stages" : "Expand for more stages"}</span></summary>
-            <div className="lead-outcomes-secondary-grid">
-              {leadOutcomeBreakdown.items.filter((item) => !["Pending", "Interested", "Follow up later", "Not interested", "Financial issues", "Lost Leads", "Dropped"].includes(item.label)).map((item) => {
-                const active = outcomeFilter === item.label;
-                return (
-                  <button key={item.label} type="button" onClick={() => setOutcomeFilter(active ? "" : item.label)} aria-pressed={active} aria-label={`Filter to ${item.count} leads with outcome ${item.label}`} className={`lead-outcome-chip ${active ? "lead-outcome-chip-active" : ""}`}>
-                    <span>{item.label}</span><strong>{item.count.toLocaleString()}</strong>
-                  </button>
-                );
-              })}
-              {leadOutcomeBreakdown.unrecorded > 0 && (
-                <button type="button" onClick={() => setOutcomeFilter(outcomeFilter === "Other / unrecognized outcome" ? "" : "Other / unrecognized outcome")} aria-pressed={outcomeFilter === "Other / unrecognized outcome"} className={`lead-outcome-chip lead-outcome-chip-warning ${outcomeFilter === "Other / unrecognized outcome" ? "lead-outcome-chip-active" : ""}`}>
-                  <span>Other / unrecognized outcome</span><strong>{leadOutcomeBreakdown.unrecorded.toLocaleString()}</strong>
-                </button>
-              )}
-            </div>
-          </details>
         </section>
 
         {/* ERROR */}
@@ -2603,10 +2599,6 @@ export default function LeadsPage() {
           .lead-outcome-chip strong { display:grid; place-items:center; flex-shrink:0; min-width:22px; height:22px; padding:0 5px; border-radius:999px; background:#edf3f0; color:#5f756c; font-size:10px; font-variant-numeric:tabular-nums; }
           .lead-outcome-chip-active { border-color:#00695c; background:#00695c; color:#fff; }
           .lead-outcome-chip-active strong { background:rgba(255,255,255,.18); color:#fff; }
-          .lead-outcomes-secondary { margin-top:10px; border-top:1px solid #edf2ee; padding-top:9px; }
-          .lead-outcomes-secondary summary { display:flex; align-items:center; justify-content:space-between; gap:10px; color:#48635b; font-size:12px; font-weight:750; cursor:pointer; }
-          .lead-outcomes-secondary summary span { color:#7a8a82; font-size:11px; font-weight:500; }
-          .lead-outcomes-secondary-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:7px; margin-top:10px; }
           .lead-outcome-chip-warning { border-color:#f0d7a5; background:#fffbeb; color:#805b14; }
           .lead-outcome-chip-warning strong { background:#fef3c7; color:#805b14; }
           @media (max-width: 700px) {
@@ -2615,7 +2607,6 @@ export default function LeadsPage() {
             .leads-intake-bar { align-items:stretch; }
             .leads-intake-bar select { width:100% !important; }
             .lead-outcomes-primary { grid-template-columns:repeat(2,minmax(0,1fr)); }
-            .lead-outcomes-secondary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
           }
 
           @media (max-width: 1000px) {
