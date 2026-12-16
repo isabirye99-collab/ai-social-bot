@@ -4889,3 +4889,40 @@ button, input, select, textarea {
 [data-navigation-orientation] .border-sky-200 {
   border-color: color-mix(in srgb, var(--ciu-accent, #36a6c5) 28%, white) !important;
 }
+
+
+/* Shared campus image belongs on the page heading itself, not as a separate strip above it. */
+.ciu-shared-banner-active .ciu-page-inner > .ciu-hero,
+.ciu-shared-banner-active .ciu-page-inner > header:first-child,
+.ciu-shared-banner-active .ciu-page-inner > div:first-child > header:first-child,
+.ciu-shared-banner-active .ciu-page-inner > div:first-child > div:first-child > header:first-child,
+.ciu-shared-banner-active .ciu-page-inner > div:first-child > .ciu-hero,
+.ciu-shared-banner-active .ciu-page-inner > .leads-hero,
+.ciu-shared-banner-active .ciu-page-inner > div:first-child > .leads-hero {
+  background-image: var(--ciu-shared-banner-image) !important;
+  background-size: cover !important;
+  background-position: center 42% !important;
+  background-repeat: no-repeat !important;
+  color: #fff !important;
+  border-color: rgba(139, 198, 63, .75) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 8px 24px rgba(0, 63, 44, .12) !important;
+}
+.ciu-shared-banner-active .ciu-page-inner > .ciu-hero h1,
+.ciu-shared-banner-active .ciu-page-inner > .ciu-hero p,
+.ciu-shared-banner-active .ciu-page-inner > header:first-child h1,
+.ciu-shared-banner-active .ciu-page-inner > header:first-child p,
+.ciu-shared-banner-active .ciu-page-inner > div:first-child > header:first-child h1,
+.ciu-shared-banner-active .ciu-page-inner > div:first-child > header:first-child p,
+.ciu-shared-banner-active .ciu-page-inner > div:first-child > div:first-child > header:first-child h1,
+.ciu-shared-banner-active .ciu-page-inner > div:first-child > div:first-child > header:first-child p,
+.ciu-shared-banner-active .ciu-page-inner > .leads-hero h1,
+.ciu-shared-banner-active .ciu-page-inner > .leads-hero p {
+  color: #fff !important;
+}
+.ciu-shared-banner-active .ciu-page-inner > .ciu-hero::before,
+.ciu-shared-banner-active .ciu-page-inner > .ciu-hero::after,
+.ciu-shared-banner-active .ciu-page-inner > .leads-hero::before,
+.ciu-shared-banner-active .ciu-page-inner > .leads-hero::after {
+  display: none !important;
+}
