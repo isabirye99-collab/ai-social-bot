@@ -4961,3 +4961,101 @@ main.ciu-shared-banner-active > div > div:first-child:has(> div > h1) p {
 .ciu-shared-banner-active .ciu-shared-hero .ciu-banner-actions a {
   color: #075442 !important;
 }
+
+
+/* ============================================================
+   CIU CRM unified workspace design system
+   Inspired by the Alumni Daily Work Centre reference.
+   Scoped to authenticated CRM pages; preserves page behaviour.
+   ============================================================ */
+.ciu-shared-banner-active {
+  --ciu-ui-ink: #1c3329;
+  --ciu-ui-muted: #718078;
+  --ciu-ui-green: #006b59;
+  --ciu-ui-green-dark: #075442;
+  --ciu-ui-lime: #8bc63f;
+  --ciu-ui-border: #e4ebe6;
+  --ciu-ui-surface: #ffffff;
+  --ciu-ui-soft: #f3f9f3;
+  --ciu-ui-shadow: 0 2px 10px rgba(23, 50, 44, .045);
+  color: var(--ciu-ui-ink);
+}
+.ciu-shared-banner-active table {
+  width: 100%;
+  color: var(--ciu-ui-ink);
+  background: var(--ciu-ui-surface);
+  border-color: var(--ciu-ui-border);
+  border-spacing: 0;
+  border-radius: 12px;
+  box-shadow: var(--ciu-ui-shadow);
+}
+.ciu-shared-banner-active table thead th {
+  background: #f0f7ee !important;
+  color: #315746 !important;
+  border-bottom: 1px solid #dfe9df !important;
+  font-weight: 750 !important;
+  letter-spacing: .01em;
+  white-space: normal;
+}
+.ciu-shared-banner-active table th,
+.ciu-shared-banner-active table td {
+  border-color: #e8eee9;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.ciu-shared-banner-active table tbody tr {
+  transition: background-color .15s ease;
+}
+.ciu-shared-banner-active table tbody tr:hover {
+  background-color: #f4faf4 !important;
+}
+.ciu-shared-banner-active table tbody tr:last-child td {
+  border-bottom-color: transparent;
+}
+.ciu-shared-banner-active .ciu-table-scroll,
+.ciu-shared-banner-active [class*="table-scroll"],
+.ciu-shared-banner-active [class*="overflow-x-auto"] {
+  scrollbar-color: #b8d6bd #f2f7f2;
+  scrollbar-width: thin;
+}
+.ciu-shared-banner-active [class*="rounded-2xl"][class*="border"],
+.ciu-shared-banner-active [class*="rounded-xl"][class*="border"]:not(button):not(a) {
+  border-color: #e4ebe6;
+}
+.ciu-shared-banner-active [class*="shadow-sm"],
+.ciu-shared-banner-active [class*="shadow-md"] {
+  --tw-shadow-color: rgba(23, 50, 44, .055);
+}
+.ciu-shared-banner-active [role="tablist"] {
+  gap: 8px;
+}
+.ciu-shared-banner-active [role="tab"] {
+  border-radius: 10px;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
+}
+.ciu-shared-banner-active button:focus-visible,
+.ciu-shared-banner-active a:focus-visible,
+.ciu-shared-banner-active input:focus-visible,
+.ciu-shared-banner-active select:focus-visible,
+.ciu-shared-banner-active textarea:focus-visible {
+  outline: 2px solid #8bc63f;
+  outline-offset: 2px;
+}
+.ciu-shared-banner-active input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.ciu-shared-banner-active select,
+.ciu-shared-banner-active textarea {
+  border-color: #dce7df;
+  border-radius: 9px;
+}
+.ciu-shared-banner-active input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+.ciu-shared-banner-active select:focus,
+.ciu-shared-banner-active textarea:focus {
+  border-color: #72ad7c;
+  box-shadow: 0 0 0 3px rgba(139, 198, 63, .14);
+}
+@media (max-width: 768px) {
+  .ciu-shared-banner-active table th,
+  .ciu-shared-banner-active table td {
+    padding: 10px 9px;
+  }
+}
