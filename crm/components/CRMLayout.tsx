@@ -475,7 +475,7 @@ export default function CRMLayout({
         )}
 
         <main className="min-h-screen">
-          {!["/alumni", "/partnerships", "/settings", "/login"].some((route) => pathname === route || pathname.startsWith(route + "/")) && (
+          {!["/alumni", "/login"].some((route) => pathname === route || pathname.startsWith(route + "/")) && (
             <div
               aria-hidden="true"
               className="ciu-shared-module-banner"
