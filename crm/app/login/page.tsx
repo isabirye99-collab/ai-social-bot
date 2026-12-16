@@ -29,6 +29,15 @@ export default function Login() {
         const localLogo = window.localStorage.getItem("ciu_crm_logo");
         if (active && localName?.trim()) setCrmName(localName.trim());
         if (active && localLogo?.trim()) setLogo(localLogo);
+        // Read the Settings cache first so the campus photo appears even if the
+        // database request is delayed or temporarily unavailable.
+        const cachedPreferences = window.localStorage.getItem("ciu_crm_preferences");
+        if (cachedPreferences) {
+          try {
+            const parsed = JSON.parse(cachedPreferences) as { bannerImageDataUrl?: string };
+            if (active && parsed.bannerImageDataUrl) setBannerImage(parsed.bannerImageDataUrl);
+          } catch { /* Ignore invalid cached branding preferences. */ }
+        }
         const { data, error } = await supabase
           .from("crm_settings")
           .select("logo_data_url, preferences")
@@ -52,14 +61,6 @@ export default function Login() {
         }
         if (settings.preferences?.bannerImageDataUrl) {
           setBannerImage(settings.preferences.bannerImageDataUrl);
-        } else {
-          const cachedPreferences = window.localStorage.getItem("ciu_crm_preferences");
-          if (cachedPreferences) {
-            try {
-              const parsed = JSON.parse(cachedPreferences) as { bannerImageDataUrl?: string };
-              if (parsed.bannerImageDataUrl) setBannerImage(parsed.bannerImageDataUrl);
-            } catch { /* Ignore invalid cached branding preferences. */ }
-          }
         }
       } catch {
         // Branding is optional; keep login available if settings cannot be loaded.
@@ -101,11 +102,10 @@ export default function Login() {
           font-family: Inter, Arial, sans-serif;
         }
         .ciu-login-brand-panel {
-          display: none;
+          display: none !important;
           min-height: 100vh;
           position: relative;
           overflow: hidden;
-          display: flex;
           flex-direction: column;
           justify-content: space-between;
           padding: clamp(34px, 5vw, 72px);
@@ -178,7 +178,7 @@ export default function Login() {
           box-shadow: 0 24px 70px rgba(0,35,25,.3);
           backdrop-filter: blur(10px);
         }
-        .ciu-login-mobile-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 30px; }
+        .ciu-login-mobile-brand { display: none; align-items: center; gap: 12px; margin-bottom: 30px; }
         .ciu-login-heading { margin-bottom: 28px; }
         .ciu-login-mobile-brand .ciu-login-university { color: #173b2b; }
         .ciu-login-mobile-brand .ciu-login-university span { color: #687d72; }
