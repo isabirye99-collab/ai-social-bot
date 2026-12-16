@@ -4877,3 +4877,15 @@ button, input, select, textarea {
 [data-navigation-orientation] [class*="text-[#087b68]"] {
   color: var(--brand) !important;
 }
+
+
+/* Configurable information/accent color selected in Settings → Branding. */
+[data-navigation-orientation] .ciu-info-accent,
+[data-navigation-orientation] .text-cyan-600,
+[data-navigation-orientation] .text-sky-600 {
+  color: var(--ciu-accent, #36a6c5);
+}
+[data-navigation-orientation] .border-cyan-200,
+[data-navigation-orientation] .border-sky-200 {
+  border-color: color-mix(in srgb, var(--ciu-accent, #36a6c5) 28%, white) !important;
+}
