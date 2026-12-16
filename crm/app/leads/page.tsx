@@ -913,7 +913,7 @@ export default function LeadsPage() {
         const eligible = eligibleSalespeople
           .map((person) => ({ person, count: plannedCounts.get(assignmentKey(person.id, candidate.intake_year, candidate.intake_month)) || 0 }))
           .filter((item) => item.count < 400)
-          .sort((a, b) => a.count - b.count || a.person.full_name.localeCompare(b.person.full_name));
+          .sort((a, b) => a.count - b.count || String(a.person.full_name || "").localeCompare(String(b.person.full_name || "")));
         if (!eligible.length) {
           throw new Error("The upload cannot be assigned safely: all active salespeople are at the 400-lead limit for intake " + candidate.intake_month + "/" + candidate.intake_year + ". Reduce the upload or activate more sales capacity, then try again.");
         }
