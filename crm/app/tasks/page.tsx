@@ -3025,7 +3025,7 @@ useEffect(() => {
       >
         {/* HEADER */}
 <div
-  className="ciu-tasks-hero"
+  className="ciu-tasks-hero ciu-shared-hero"
   style={{
     display: "flex",
     justifyContent: "space-between",
@@ -3050,7 +3050,7 @@ useEffect(() => {
         fontSize: "26px",
         lineHeight: 1.25,
         fontWeight: 700,
-        color: "#202b26",
+        color: "#ffffff",
         letterSpacing: "-0.03em",
       }}
     >
@@ -3060,7 +3060,7 @@ useEffect(() => {
     <p
       style={{
         margin: "9px 0 0",
-        color: "#64756b",
+        color: "#ffffff",
         fontSize: "14px",
         lineHeight: 1.6,
       }}
