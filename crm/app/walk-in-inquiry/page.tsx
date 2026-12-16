@@ -2,8 +2,16 @@
 import { FormEvent, useState } from "react";
 
 const months = [{m:2,n:"February"},{m:4,n:"April"},{m:8,n:"August"},{m:11,n:"November"}];
+function getNextIntake() {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Kampala", year: "numeric", month: "numeric" }).formatToParts(new Date());
+  const year = Number(parts.find(p => p.type === "year")?.value);
+  const month = Number(parts.find(p => p.type === "month")?.value);
+  const next = months.find(item => item.m >= month);
+  return next ? { year, month: next.m } : { year: year + 1, month: 2 };
+}
 export default function WalkInInquiryPage() {
-  const [form,setForm] = useState({name:"",phone:"",email:"",programme:"",intake_month:"",intake_year:String(new Date().getFullYear()),notes:"",consent:false,website:""});
+  const nextIntake = getNextIntake();
+  const [form,setForm] = useState({name:"",phone:"",email:"",programme:"",intake_month:String(nextIntake.month),intake_year:String(nextIntake.year),notes:"",consent:false,website:""});
   const [saving,setSaving] = useState(false); const [done,setDone] = useState(false); const [error,setError] = useState("");
   const set = (k:string,v:string|boolean) => setForm(p=>({...p,[k]:v}));
   async function submit(e:FormEvent) {
@@ -25,8 +33,8 @@ export default function WalkInInquiryPage() {
       <label style={label}>Telephone number *<input required maxLength={50} value={form.phone} onChange={e=>set("phone",e.target.value)} style={field}/></label>
       <label style={label}>Email address<input type="email" maxLength={254} value={form.email} onChange={e=>set("email",e.target.value)} style={field}/></label>
       <label style={label}>Programme of interest<input maxLength={200} value={form.programme} onChange={e=>set("programme",e.target.value)} style={field}/></label>
-      <label style={label}>Intake month<select value={form.intake_month} onChange={e=>set("intake_month",e.target.value)} style={field}><option value="">Select intake</option>{months.map(x=><option key={x.m} value={x.m}>{x.n}</option>)}</select></label>
-      <label style={label}>Intake year<input type="number" min="2026" max="2040" value={form.intake_year} onChange={e=>set("intake_year",e.target.value)} style={field}/></label>
+      <label style={label}>Intake month<select required value={form.intake_month} onChange={e=>set("intake_month",e.target.value)} style={field}>{months.map(x=><option key={x.m} value={x.m}>{x.n}</option>)}</select></label>
+      <label style={label}>Intake year<input required type="number" min={nextIntake.year} max="2040" value={form.intake_year} onChange={e=>set("intake_year",e.target.value)} style={field}/></label>
       <label style={{...label,gridColumn:"1 / -1"}}>What would you like to know? <textarea maxLength={2000} rows={4} value={form.notes} onChange={e=>set("notes",e.target.value)} style={field}/></label>
       <input aria-hidden="true" tabIndex={-1} autoComplete="off" value={form.website} onChange={e=>set("website",e.target.value)} style={{position:"absolute",left:"-10000px",width:1,height:1}}/>
       <label style={{display:"flex",alignItems:"flex-start",gap:9,fontWeight:400,fontSize:13,lineHeight:1.5,gridColumn:"1 / -1"}}><input type="checkbox" required checked={form.consent} onChange={e=>set("consent",e.target.checked)}/>I agree that CIU may use these details to respond to my inquiry and contact me about admissions.</label>
