@@ -51,6 +51,7 @@ const DEFAULT_BRANDING: Required<BrandingPreferences> = {
   navigationOrientation: "vertical",
   primaryColor: "#00695c",
   secondaryColor: "#8bc63f",
+  bannerImageDataUrl: "",
 };
 
 function isOrientation(value: unknown): value is Orientation {
