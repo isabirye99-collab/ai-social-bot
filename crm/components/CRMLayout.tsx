@@ -474,18 +474,14 @@ export default function CRMLayout({
           </header>
         )}
 
-        <main className="min-h-screen">
-          {!["/alumni", "/login"].some((route) => pathname === route || pathname.startsWith(route + "/")) && (
-            <div
-              aria-hidden="true"
-              className="ciu-shared-module-banner"
-              style={{
-                backgroundImage: bannerImage
-                  ? `linear-gradient(90deg, rgba(0,83,59,.90) 0%, rgba(0,95,68,.62) 54%, rgba(0,95,68,.20) 100%), url("${bannerImage}")`
-                  : "linear-gradient(110deg, #00543d 0%, #00695c 60%, #4d8b70 100%)",
-              }}
-            />
-          )}
+        <main
+          className={!["/alumni", "/login"].some((route) => pathname === route || pathname.startsWith(route + "/")) ? "min-h-screen ciu-shared-banner-active" : "min-h-screen"}
+          style={!["/alumni", "/login"].some((route) => pathname === route || pathname.startsWith(route + "/")) ? ({
+            ["--ciu-shared-banner-image" as string]: bannerImage
+              ? `linear-gradient(90deg, rgba(0,83,59,.90) 0%, rgba(0,95,68,.70) 54%, rgba(0,95,68,.25) 100%), url("${bannerImage}")`
+              : "linear-gradient(110deg, #00543d 0%, #00695c 60%, #4d8b70 100%)",
+          } as React.CSSProperties) : undefined}
+        >
           {children}
         </main>
       </div>
