@@ -4929,3 +4929,40 @@ button, input, select, textarea {
 .ciu-shared-banner-active .ciu-page-inner > .leads-hero::after {
   display: none !important;
 }
+
+
+/* Reliable shared banner selectors: CRM pages use different heading wrappers, so
+   target the first page-level heading/card rather than relying on a nonexistent
+   .ciu-page-inner wrapper. */
+main.ciu-shared-banner-active > main > header:first-child,
+main.ciu-shared-banner-active > main > div:first-child:has(h1),
+main.ciu-shared-banner-active > main > section:first-child:has(h1),
+main.ciu-shared-banner-active > main > div:first-child > header:first-child,
+main.ciu-shared-banner-active > main > div:first-child > div:first-child:has(> h1),
+main.ciu-shared-banner-active > main > div:first-child > div:first-child:has(> div > h1),
+main.ciu-shared-banner-active > main > div:first-child > div:first-child > div:first-child:has(> h1),
+main.ciu-shared-banner-active > main > div:first-child > div:first-child > div:first-child:has(> div > h1) {
+  background-image: var(--ciu-shared-banner-image) !important;
+  background-size: cover !important;
+  background-position: center 42% !important;
+  background-repeat: no-repeat !important;
+  background-color: #00634b !important;
+  border: 1px solid rgba(139, 198, 63, .8) !important;
+  border-left: 5px solid #8bc63f !important;
+  border-radius: 14px !important;
+  box-shadow: 0 8px 24px rgba(0, 63, 44, .12) !important;
+  min-height: 112px;
+  padding: 22px 26px !important;
+  color: #fff !important;
+  overflow: hidden;
+}
+main.ciu-shared-banner-active > main > header:first-child h1,
+main.ciu-shared-banner-active > main > header:first-child p,
+main.ciu-shared-banner-active > main > div:first-child:has(h1) h1,
+main.ciu-shared-banner-active > main > div:first-child:has(h1) p,
+main.ciu-shared-banner-active > main > section:first-child:has(h1) h1,
+main.ciu-shared-banner-active > main > section:first-child:has(h1) p,
+main.ciu-shared-banner-active > main > div:first-child > header:first-child h1,
+main.ciu-shared-banner-active > main > div:first-child > header:first-child p {
+  color: #fff !important;
+}
