@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type SavedSettings = {
   logo_data_url?: string | null;
-  preferences?: { crmName?: string; primaryColor?: string } | null;
+  preferences?: { crmName?: string; primaryColor?: string; bannerImageDataUrl?: string } | null;
 };
 
 export default function Login() {
@@ -19,6 +19,7 @@ export default function Login() {
   const [logo, setLogo] = useState("/ciu-seal-color.svg");
   const [crmName, setCrmName] = useState("CIU Business CRM");
   const [primaryColor, setPrimaryColor] = useState("#00695c");
+  const [bannerImage, setBannerImage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -49,6 +50,17 @@ export default function Login() {
         if (settings.preferences?.primaryColor) {
           setPrimaryColor(settings.preferences.primaryColor);
         }
+        if (settings.preferences?.bannerImageDataUrl) {
+          setBannerImage(settings.preferences.bannerImageDataUrl);
+        } else {
+          const cachedPreferences = window.localStorage.getItem("ciu_crm_preferences");
+          if (cachedPreferences) {
+            try {
+              const parsed = JSON.parse(cachedPreferences) as { bannerImageDataUrl?: string };
+              if (parsed.bannerImageDataUrl) setBannerImage(parsed.bannerImageDataUrl);
+            } catch { /* Ignore invalid cached branding preferences. */ }
+          }
+        }
       } catch {
         // Branding is optional; keep login available if settings cannot be loaded.
       }
@@ -72,17 +84,24 @@ export default function Login() {
   }
 
   return (
-    <main className="ciu-login-page" style={{ "--login-green": primaryColor } as React.CSSProperties}>
+    <main className="ciu-login-page" style={{ "--login-green": primaryColor, backgroundImage: bannerImage ? `linear-gradient(rgba(0, 76, 57, .72), rgba(0, 76, 57, .78)), url("${bannerImage}")` : "linear-gradient(135deg, #075442, #0c7962)" } as React.CSSProperties}>
       <style jsx>{`
         .ciu-login-page {
           min-height: 100vh;
           display: grid;
-          grid-template-columns: minmax(360px, 0.92fr) minmax(440px, 1.08fr);
-          background: #fff;
+          place-items: center;
+          padding: clamp(18px, 4vh, 42px) 18px;
+          box-sizing: border-box;
+          background-color: #075442;
+          background-size: cover;
+          background-position: center;
+          background-repeat: no-repeat;
+          background-attachment: fixed;
           color: #172b22;
           font-family: Inter, Arial, sans-serif;
         }
         .ciu-login-brand-panel {
+          display: none;
           min-height: 100vh;
           position: relative;
           overflow: hidden;
@@ -149,12 +168,20 @@ export default function Login() {
         .ciu-login-brand-footer { color: #71857a; font-size: 11px; }
         .ciu-login-form-side {
           display: flex; align-items: center; justify-content: center;
-          padding: clamp(26px, 5vw, 76px); background:
-            #ffffff;
+          width: 100%; min-height: 0; padding: 0; background: transparent;
         }
-        .ciu-login-form-wrap { width: 100%; max-width: 450px; }
-        .ciu-login-mobile-brand { display: none; }
-        .ciu-login-heading { margin-bottom: 34px; }
+        .ciu-login-form-wrap {
+          width: 100%; max-width: 470px; box-sizing: border-box;
+          padding: clamp(28px, 4vw, 44px);
+          border: 1px solid rgba(255,255,255,.7); border-radius: 22px;
+          background: rgba(255,255,255,.97);
+          box-shadow: 0 24px 70px rgba(0,35,25,.3);
+          backdrop-filter: blur(10px);
+        }
+        .ciu-login-mobile-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 30px; }
+        .ciu-login-heading { margin-bottom: 28px; }
+        .ciu-login-mobile-brand .ciu-login-university { color: #173b2b; }
+        .ciu-login-mobile-brand .ciu-login-university span { color: #687d72; }
         .ciu-login-heading .overline { color: var(--login-green); font-size: 11px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
         .ciu-login-heading h2 { margin: 13px 0 9px; color: #172b22; font-size: clamp(29px, 3vw, 37px); line-height: 1.15; letter-spacing: -.04em; font-weight: 850; }
         .ciu-login-heading p { margin: 0; color: #748078; font-size: 14px; line-height: 1.65; }
@@ -218,19 +245,15 @@ export default function Login() {
           }
         }
         @media (max-width: 850px) {
-          .ciu-login-page { grid-template-columns: 1fr; }
-          .ciu-login-brand-panel { display: none; }
-          .ciu-login-form-side { min-height: 100vh; padding: 30px 22px; }
+          .ciu-login-page { padding: 20px 14px; background-attachment: scroll; }
+          .ciu-login-form-side { min-height: 0; padding: 0; }
           .ciu-login-form-wrap { max-width: 460px; }
-          .ciu-login-mobile-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 42px; }
-          .ciu-login-mobile-brand .ciu-login-logo { border-color: #e4ebe6; box-shadow: 0 4px 15px rgba(23,50,44,.06); }
-          .ciu-login-mobile-brand .ciu-login-university { color: #173b2b; }
-          .ciu-login-mobile-brand .ciu-login-university span { color: #687d72; }
         }
         @media (max-width: 420px) {
-          .ciu-login-form-side { padding: 24px 18px; }
-          .ciu-login-heading { margin-bottom: 27px; }
-          .ciu-login-mobile-brand { margin-bottom: 34px; }
+          .ciu-login-page { padding: 12px; }
+          .ciu-login-form-wrap { padding: 24px 20px; border-radius: 18px; }
+          .ciu-login-heading { margin-bottom: 24px; }
+          .ciu-login-mobile-brand { margin-bottom: 26px; }
           .ciu-login-heading h2 { font-size: 30px; }
         }
       `}</style>
