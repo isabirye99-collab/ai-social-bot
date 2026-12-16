@@ -4891,57 +4891,14 @@ button, input, select, textarea {
 }
 
 
-/* Shared campus image belongs on the page heading itself, not as a separate strip above it. */
-.ciu-shared-banner-active .ciu-page-inner > .ciu-hero,
-.ciu-shared-banner-active header.ciu-animate-in,
-.ciu-shared-banner-active .ciu-page-inner > header:first-child,
-.ciu-shared-banner-active .ciu-page-inner > div:first-child > header:first-child,
-.ciu-shared-banner-active .ciu-page-inner > div:first-child > div:first-child > header:first-child,
-.ciu-shared-banner-active .ciu-page-inner > div:first-child > .ciu-hero,
-.ciu-shared-banner-active .ciu-page-inner > .leads-hero,
-.ciu-shared-banner-active .ciu-page-inner > div:first-child > .leads-hero {
-  background-image: var(--ciu-shared-banner-image) !important;
-  background-size: cover !important;
-  background-position: center 42% !important;
-  background-repeat: no-repeat !important;
-  color: #fff !important;
-  border-color: rgba(139, 198, 63, .75) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 8px 24px rgba(0, 63, 44, .12) !important;
-}
-.ciu-shared-banner-active header.ciu-animate-in h1,
-.ciu-shared-banner-active header.ciu-animate-in p,
-.ciu-shared-banner-active .ciu-page-inner > .ciu-hero h1,
-.ciu-shared-banner-active .ciu-page-inner > .ciu-hero p,
-.ciu-shared-banner-active .ciu-page-inner > header:first-child h1,
-.ciu-shared-banner-active .ciu-page-inner > header:first-child p,
-.ciu-shared-banner-active .ciu-page-inner > div:first-child > header:first-child h1,
-.ciu-shared-banner-active .ciu-page-inner > div:first-child > header:first-child p,
-.ciu-shared-banner-active .ciu-page-inner > div:first-child > div:first-child > header:first-child h1,
-.ciu-shared-banner-active .ciu-page-inner > div:first-child > div:first-child > header:first-child p,
-.ciu-shared-banner-active .ciu-page-inner > .leads-hero h1,
-.ciu-shared-banner-active .ciu-page-inner > .leads-hero p {
-  color: #fff !important;
-}
-.ciu-shared-banner-active .ciu-page-inner > .ciu-hero::before,
-.ciu-shared-banner-active .ciu-page-inner > .ciu-hero::after,
-.ciu-shared-banner-active .ciu-page-inner > .leads-hero::before,
-.ciu-shared-banner-active .ciu-page-inner > .leads-hero::after {
-  display: none !important;
-}
 
-
-/* Reliable shared banner selectors: CRM pages use different heading wrappers, so
-   target the first page-level heading/card rather than relying on a nonexistent
-   .ciu-page-inner wrapper. */
-main.ciu-shared-banner-active > main > header:first-child,
-main.ciu-shared-banner-active > main > div:first-child:has(h1),
-main.ciu-shared-banner-active > main > section:first-child:has(h1),
-main.ciu-shared-banner-active > main > div:first-child > header:first-child,
-main.ciu-shared-banner-active > main > div:first-child > div:first-child:has(> h1),
-main.ciu-shared-banner-active > main > div:first-child > div:first-child:has(> div > h1),
-main.ciu-shared-banner-active > main > div:first-child > div:first-child > div:first-child:has(> h1),
-main.ciu-shared-banner-active > main > div:first-child > div:first-child > div:first-child:has(> div > h1) {
+/* Single, reusable banner treatment. Apply only to the actual heading container,
+   never to nested wrappers, so the campus image and title appear once. */
+.ciu-shared-banner-active .ciu-shared-hero,
+.ciu-shared-banner-active .ciu-hero,
+.ciu-shared-banner-active .ciu-partnerships-heading,
+.ciu-shared-banner-active .ciu-tasks-hero,
+.ciu-shared-banner-active .leads-hero {
   background-image: var(--ciu-shared-banner-image) !important;
   background-size: cover !important;
   background-position: center 42% !important;
@@ -4951,37 +4908,22 @@ main.ciu-shared-banner-active > main > div:first-child > div:first-child > div:f
   border-left: 5px solid #8bc63f !important;
   border-radius: 14px !important;
   box-shadow: 0 8px 24px rgba(0, 63, 44, .12) !important;
-  min-height: 112px;
-  padding: 22px 26px !important;
-  color: #fff !important;
-  overflow: hidden;
-}
-main.ciu-shared-banner-active > main > header:first-child h1,
-main.ciu-shared-banner-active > main > header:first-child p,
-main.ciu-shared-banner-active > main > div:first-child:has(h1) h1,
-main.ciu-shared-banner-active > main > div:first-child:has(h1) p,
-main.ciu-shared-banner-active > main > section:first-child:has(h1) h1,
-main.ciu-shared-banner-active > main > section:first-child:has(h1) p,
-main.ciu-shared-banner-active > main > div:first-child > header:first-child h1,
-main.ciu-shared-banner-active > main > div:first-child > header:first-child p {
   color: #fff !important;
 }
-
-
-/* Explicit shared-banner coverage for the settings and legacy hero components. */
-main.ciu-shared-banner-active .ciu-hero,
-main.ciu-shared-banner-active .ciu-settings-page .ciu-page-inner > .ciu-hero,
-main.ciu-shared-banner-active .ciu-partnerships-heading {
-  background-image: var(--ciu-shared-banner-image) !important;
-  background-size: cover !important;
-  background-position: center 42% !important;
-  background-repeat: no-repeat !important;
-  background-color: #00634b !important;
+.ciu-shared-banner-active .ciu-shared-hero h1,
+.ciu-shared-banner-active .ciu-shared-hero p,
+.ciu-shared-banner-active .ciu-shared-hero .ciu-banner-eyebrow,
+.ciu-shared-banner-active .ciu-hero h1,
+.ciu-shared-banner-active .ciu-hero p,
+.ciu-shared-banner-active .ciu-partnerships-heading h1,
+.ciu-shared-banner-active .ciu-partnerships-heading p,
+.ciu-shared-banner-active .ciu-tasks-hero h1,
+.ciu-shared-banner-active .ciu-tasks-hero p,
+.ciu-shared-banner-active .leads-hero h1,
+.ciu-shared-banner-active .leads-hero p {
   color: #fff !important;
 }
-main.ciu-shared-banner-active .ciu-hero h1,
-main.ciu-shared-banner-active .ciu-hero p,
-main.ciu-shared-banner-active .ciu-partnerships-heading h1,
-main.ciu-shared-banner-active .ciu-partnerships-heading p {
-  color: #fff !important;
+.ciu-shared-banner-active .ciu-shared-hero .ciu-banner-actions button,
+.ciu-shared-banner-active .ciu-shared-hero .ciu-banner-actions a {
+  color: #075442 !important;
 }
