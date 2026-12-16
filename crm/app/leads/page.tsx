@@ -859,6 +859,7 @@ export default function LeadsPage() {
         const defaultMonth = isNovember ? 11 : 2;
         const intakeYear = explicitYear >= 2020 && explicitYear <= 2100 ? explicitYear : programme ? defaultYear : null;
         const intakeMonth = [2, 4, 8, 11].includes(explicitMonth) ? explicitMonth : programme ? defaultMonth : null;
+        if (!intakeYear || !intakeMonth) { invalid++; return; }
         candidates.push({ name, phone, email: email || null, ciu_number: v(ci) || null, product_service: programme, intake_year: intakeYear, intake_month: intakeMonth, original_intake_year: intakeYear, original_intake_month: intakeMonth, status: csvLeadStatusMap[raw] || "new", follow_up_status: raw ? raw.replace(/_/g, " ") : "Pending", next_follow_up_at: null, assigned_to: null });
       });
       if (!candidates.length) throw new Error("No valid leads found. Name and Phone are required.");
@@ -877,35 +878,48 @@ export default function LeadsPage() {
         existing.push(...batch);
         if (batch.length < pageSize) break;
       }
-      // Imports by managers/admins must be assigned to active salespeople, never to the admin who uploaded the file.
-      // Salespeople importing their own list retain ownership of those imported leads.
-      if (currentRole === "salesperson") {
-        candidates.forEach((candidate) => { candidate.assigned_to = currentUserId || null; });
-      } else {
-        const { data: activeSalespeople, error: activeSalespeopleError } = await supabase
-          .from("profiles")
-          .select("id, full_name")
-          .eq("role", "salesperson")
-          .eq("is_active", true)
-          .order("full_name", { ascending: true });
-        if (activeSalespeopleError) throw activeSalespeopleError;
-        if (!activeSalespeople?.length) {
-          throw new Error("No active salesperson is available to receive imported leads.");
-        }
-        const assignmentCounts = new Map<string, number>();
-        activeSalespeople.forEach((person) => assignmentCounts.set(person.id, 0));
+      // Imports may only be assigned to active salespeople. Enforce the 400-lead cap separately for each intake.
+      const { data: activeSalespeople, error: activeSalespeopleError } = await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .eq("role", "salesperson")
+        .eq("is_active", true)
+        .order("full_name", { ascending: true });
+      if (activeSalespeopleError) throw activeSalespeopleError;
+      if (!activeSalespeople?.length) throw new Error("No active salesperson is available to receive imported leads.");
+      const eligibleSalespeople = currentRole === "salesperson"
+        ? activeSalespeople.filter((person) => person.id === currentUserId)
+        : activeSalespeople;
+      if (!eligibleSalespeople.length) {
+        throw new Error("Your account is not an active salesperson. Ask an administrator to assign this upload.");
+      }
+      const assignmentCounts = new Map<string, number>();
+      const intakeKey = (year: unknown, month: unknown) => String(year || "") + "-" + String(month || "");
+      const assignmentKey = (personId: string, year: unknown, month: unknown) => personId + ":" + intakeKey(year, month);
+      eligibleSalespeople.forEach((person) => {
         existing.forEach((lead) => {
-          if (lead.assigned_to && assignmentCounts.has(lead.assigned_to)) {
-            assignmentCounts.set(lead.assigned_to, (assignmentCounts.get(lead.assigned_to) || 0) + 1);
+          if (lead.assigned_to === person.id && lead.intake_year && lead.intake_month) {
+            const key = assignmentKey(person.id, lead.intake_year, lead.intake_month);
+            assignmentCounts.set(key, (assignmentCounts.get(key) || 0) + 1);
           }
         });
-        candidates.forEach((candidate) => {
-          const selected = activeSalespeople.reduce((best, person) =>
-            (assignmentCounts.get(person.id) || 0) < (assignmentCounts.get(best.id) || 0) ? person : best
-          , activeSalespeople[0]);
-          candidate.assigned_to = selected.id;
-          assignmentCounts.set(selected.id, (assignmentCounts.get(selected.id) || 0) + 1);
-        });
+      });
+      // Fail before saving anything if any intake has insufficient eligible capacity.
+      const plannedCounts = new Map(assignmentCounts);
+      for (const candidate of candidates) {
+        if (!candidate.intake_year || !candidate.intake_month) {
+          throw new Error("Every imported lead must have an intake year and month. Add Intake Year and Intake Month columns, or include a programme that can be mapped to an intake.");
+        }
+        const eligible = eligibleSalespeople
+          .map((person) => ({ person, count: plannedCounts.get(assignmentKey(person.id, candidate.intake_year, candidate.intake_month)) || 0 }))
+          .filter((item) => item.count < 400)
+          .sort((a, b) => a.count - b.count || a.person.full_name.localeCompare(b.person.full_name));
+        if (!eligible.length) {
+          throw new Error("The upload cannot be assigned safely: all active salespeople are at the 400-lead limit for intake " + candidate.intake_month + "/" + candidate.intake_year + ". Reduce the upload or activate more sales capacity, then try again.");
+        }
+        const selected = eligible[0].person;
+        candidate.assigned_to = selected.id;
+        plannedCounts.set(assignmentKey(selected.id, candidate.intake_year, candidate.intake_month), eligible[0].count + 1);
       }
       const normalize = (value: unknown) => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
       const digits = (value: unknown) => String(value || "").replace(/\D/g, "");
@@ -940,6 +954,37 @@ export default function LeadsPage() {
     } finally {
       setUploadingCsv(false);
     }
+  }
+
+  async function ensureImportedLeadHasTask(lead: { id: string; name: string | null; assigned_to: string | null; intake_year: number | null; intake_month: number | null; status: string | null; follow_up_status: string | null }) {
+    const normalizedStatus = String(lead.status || "").toLowerCase();
+    const normalizedFollowUp = String(lead.follow_up_status || "").toLowerCase().trim();
+    const confirmedEnrollmentStages = ["applied", "admitted", "application submitted", "enrolled", "paid application fee", "acceptance fee paid"];
+    if (normalizedStatus === "converted" && confirmedEnrollmentStages.includes(normalizedFollowUp)) return;
+    const { data: activeTasks, error: taskLookupError } = await supabase
+      .from("tasks")
+      .select("id")
+      .eq("lead_id", lead.id)
+      .eq("status", "pending")
+      .is("partnership_mou_id", null)
+      .is("partnership_mou_review_id", null)
+      .limit(1);
+    if (taskLookupError) throw new Error("Lead saved, but its active task could not be checked: " + taskLookupError.message);
+    if (activeTasks?.length) return;
+    const { error: taskError } = await supabase.from("tasks").insert({
+      title: "Follow up with " + (lead.name || "Student"),
+      description: "Follow up on this imported lead. Verify contact details and current interest, then update the lead record after contact. Do not change recruitment stage unless confirmed.",
+      task_type: "call",
+      lead_id: lead.id,
+      assigned_to: lead.assigned_to,
+      due_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      status: "pending",
+      priority: "medium",
+      intake_year: lead.intake_year,
+      intake_month: lead.intake_month,
+      created_by: currentUserId || null,
+    });
+    if (taskError) throw new Error("Lead saved, but its follow-up task could not be created: " + taskError.message);
   }
 
   async function finishLeadCsvImport(items: LeadCsvReviewItem[], invalid = csvInvalidCount) {
@@ -990,7 +1035,11 @@ export default function LeadsPage() {
           }
           merged++;
         } else {
-          const { error: insertError } = await supabase.from("leads").insert(item.candidate);
+          const { data: createdLead, error: insertError } = await supabase
+            .from("leads")
+            .insert(item.candidate)
+            .select("id,name,assigned_to,intake_year,intake_month,status,follow_up_status")
+            .single();
           if (insertError?.code === "23505") {
             skipped++;
             console.warn("Skipped duplicate lead during CSV import:", item.candidate.name, insertError.message);
@@ -998,6 +1047,7 @@ export default function LeadsPage() {
           }
           if (insertError) throw new Error("Could not import lead \"" + String(item.candidate.name || "Unnamed") + "\": " + insertError.message + (insertError.code ? " (code " + insertError.code + ")" : ""));
           inserted++;
+          await ensureImportedLeadHasTask(createdLead);
         }
       }
       setShowCsvReview(false);
