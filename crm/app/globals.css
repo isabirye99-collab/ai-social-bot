@@ -5118,3 +5118,21 @@ main.ciu-shared-banner-active header:has(h1) button:not([class*="bg-"]) {
 .ciu-shared-banner-active :is(button, a)[class*="rounded-lg"][class*="border"]:hover {
   border-color: #b8d6bd;
 }
+
+
+/* Simplify module photo banners: remove the small uppercase eyebrow label,
+   keep the main title/description, and give the text comfortable inset spacing. */
+main.ciu-shared-banner-active header:has(h1) {
+  padding: 24px 28px !important;
+}
+main.ciu-shared-banner-active header:has(h1) p[class*="uppercase"][class*="tracking"] {
+  display: none !important;
+}
+main.ciu-shared-banner-active header:has(h1) h1 {
+  margin-top: 0 !important;
+}
+@media (max-width: 640px) {
+  main.ciu-shared-banner-active header:has(h1) {
+    padding: 18px 18px !important;
+  }
+}
