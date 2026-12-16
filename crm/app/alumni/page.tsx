@@ -221,7 +221,7 @@ export default function AlumniPage() {
 
   return <div className="ciu-page ciu-alumni-page" style={{ padding: "18px clamp(16px,3vw,34px) 44px", color: "#173d34", fontFamily: 'Inter, "Segoe UI", Roboto, Arial, sans-serif', fontSize: 14, lineHeight: 1.5, WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale" }}>
 {activeTab === "work" && (
-    <section aria-label="Alumni Daily Work Centre" style={{ position: "relative", overflow: "hidden", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 18, alignItems: "center", minHeight: 122, padding: "22px 28px", borderRadius: 15, marginBottom: 20, color: "#fff", backgroundImage: bannerImage ? `linear-gradient(90deg, rgba(0,83,59,.94) 0%, rgba(0,95,68,.78) 47%, rgba(0,95,68,.18) 100%), url("${bannerImage}")` : "linear-gradient(110deg, #00543d 0%, #00695c 60%, #4d8b70 100%)", backgroundPosition: "center 48%", backgroundSize: "cover" }}>
+    <>\n     <section aria-label="Alumni Daily Work Centre" style={{ position: "relative", overflow: "hidden", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 18, alignItems: "center", minHeight: 122, padding: "22px 28px", borderRadius: 15, marginBottom: 20, color: "#fff", backgroundImage: bannerImage ? `linear-gradient(90deg, rgba(0,83,59,.94) 0%, rgba(0,95,68,.78) 47%, rgba(0,95,68,.18) 100%), url("${bannerImage}")` : "linear-gradient(110deg, #00543d 0%, #00695c 60%, #4d8b70 100%)", backgroundPosition: "center 48%", backgroundSize: "cover" }}>
         <div style={{ borderLeft: "6px solid #65d54b", paddingLeft: 22, position: "relative", zIndex: 1 }}>
           <h2 style={{ margin: 0, fontSize: "clamp(22px, 2.4vw, 30px)", lineHeight: 1.2, fontWeight: 850, color: "#fff" }}>Alumni Daily Work Centre</h2>
           <p style={{ margin: "7px 0 0", color: "rgba(255,255,255,.94)", fontSize: 14 }}>Manage alumni follow-ups, engagements, events, mentorship and referrals.</p>
@@ -288,7 +288,7 @@ export default function AlumniPage() {
           ))}
         </div>
       </section>
-    )}
+         </>\n)}
     {activeTab === "directory" && (
     <nav aria-label="Alumni workspace tabs" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16, padding: 6, border: "1px solid #e1e9e3", borderRadius: 12, background: "#f7faf8" }}>
       <button type="button" onClick={() => setActiveTab("work")} style={{ border: "1px solid transparent", borderRadius: 8, padding: "10px 14px", background: brand, color: "#fff", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>← Daily Work</button>
