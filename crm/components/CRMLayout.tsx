@@ -77,6 +77,7 @@ export default function CRMLayout({
   const [userEmail, setUserEmail] = useState("");
   const [role, setRole] = useState<CrmRole | null>(null);
   const [modulePermissions, setModulePermissions] = useState<string[] | null>(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -230,6 +231,15 @@ export default function CRMLayout({
     pathname.startsWith("/short-courses/apply");
 
   if (pathname === "/login") return <>{children}</>;
+
+  // Hide the authenticated shell immediately while sign-out redirects to login.
+  if (isSigningOut) {
+    return (
+      <div role="status" aria-live="polite" style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#075442", color: "#ffffff", fontFamily: "Inter, Arial, sans-serif", fontSize: 15, fontWeight: 700 }}>
+        Signing out securely…
+      </div>
+    );
+  }
 
   if (isPublicFormRoute) {
     return (
@@ -406,9 +416,11 @@ export default function CRMLayout({
             <button
               type="button"
               onClick={async () => {
+                setIsSigningOut(true);
                 const supabase = createClient();
                 const { error } = await supabase.auth.signOut();
                 if (error) {
+                  setIsSigningOut(false);
                   alert(error.message);
                   return;
                 }
@@ -433,9 +445,11 @@ export default function CRMLayout({
               </div>
             </div>
             <button type="button" onClick={async () => {
+              setIsSigningOut(true);
               const supabase = createClient();
               const { error } = await supabase.auth.signOut();
               if (error) {
+                setIsSigningOut(false);
                 alert(error.message);
                 return;
               }
