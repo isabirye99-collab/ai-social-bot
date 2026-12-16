@@ -4826,3 +4826,54 @@ button, input, select, textarea {
 [data-navigation-orientation] [class*="bg-[#e8f6d8]"] {
   background-color: var(--brand-light) !important;
 }
+
+
+/* Shared photographic banner used by every module without its own work-centre hero. */
+.ciu-shared-module-banner {
+  width: 100%;
+  height: 112px;
+  background-position: center 48%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  border-bottom: 3px solid var(--accent, #8bc63f);
+  box-shadow: 0 4px 16px rgba(23, 50, 44, .07);
+}
+@media (max-width: 700px) {
+  .ciu-shared-module-banner {
+    height: 76px;
+    background-position: center;
+  }
+}
+
+/* Extend Settings branding to the green utility variants used across older modules. */
+[data-navigation-orientation] .bg-emerald-500,
+[data-navigation-orientation] .bg-emerald-600,
+[data-navigation-orientation] .bg-green-600,
+[data-navigation-orientation] .bg-green-700 {
+  background-color: var(--brand) !important;
+}
+[data-navigation-orientation] .hover\\:bg-emerald-600:hover,
+[data-navigation-orientation] .hover\\:bg-emerald-700:hover,
+[data-navigation-orientation] .hover\\:bg-green-700:hover {
+  background-color: var(--brand-dark) !important;
+}
+[data-navigation-orientation] .text-emerald-500,
+[data-navigation-orientation] .text-emerald-600,
+[data-navigation-orientation] .text-green-600,
+[data-navigation-orientation] .text-green-700 {
+  color: var(--brand) !important;
+}
+[data-navigation-orientation] .border-emerald-400,
+[data-navigation-orientation] .border-emerald-500,
+[data-navigation-orientation] .border-green-500 {
+  border-color: var(--brand) !important;
+}
+[data-navigation-orientation] [class*="bg-[#00856a]"],
+[data-navigation-orientation] [class*="bg-[#087b68]"],
+[data-navigation-orientation] [class*="bg-[#075442]"] {
+  background-color: var(--brand) !important;
+}
+[data-navigation-orientation] [class*="text-[#00856a]"],
+[data-navigation-orientation] [class*="text-[#087b68]"] {
+  color: var(--brand) !important;
+}
