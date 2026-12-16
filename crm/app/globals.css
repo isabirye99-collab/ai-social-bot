@@ -4892,6 +4892,35 @@ button, input, select, textarea {
 
 
 
+/* Restore banner coverage for modules whose legacy heading markup uses different classes. */
+main.ciu-shared-banner-active > div > header:first-child,
+main.ciu-shared-banner-active > div > .ciu-page-inner > header:first-child,
+main.ciu-shared-banner-active > div > .ciu-page-inner > .ciu-hero,
+main.ciu-shared-banner-active .ciu-settings-page > .ciu-page-inner > .ciu-hero,
+main.ciu-shared-banner-active > div > div:first-child:has(> h1),
+main.ciu-shared-banner-active > div > div:first-child:has(> div > h1) {
+  background-image: var(--ciu-shared-banner-image) !important;
+  background-size: cover !important;
+  background-position: center 42% !important;
+  background-repeat: no-repeat !important;
+  background-color: #00634b !important;
+  border: 1px solid rgba(139, 198, 63, .8) !important;
+  border-left: 5px solid #8bc63f !important;
+  border-radius: 14px !important;
+  box-shadow: 0 8px 24px rgba(0, 63, 44, .12) !important;
+  color: #fff !important;
+}
+main.ciu-shared-banner-active > div > header:first-child h1,
+main.ciu-shared-banner-active > div > header:first-child p,
+main.ciu-shared-banner-active > div > .ciu-page-inner > .ciu-hero h1,
+main.ciu-shared-banner-active > div > .ciu-page-inner > .ciu-hero p,
+main.ciu-shared-banner-active > div > div:first-child:has(> h1) h1,
+main.ciu-shared-banner-active > div > div:first-child:has(> h1) p,
+main.ciu-shared-banner-active > div > div:first-child:has(> div > h1) h1,
+main.ciu-shared-banner-active > div > div:first-child:has(> div > h1) p {
+  color: #fff !important;
+}
+
 /* Single, reusable banner treatment. Apply only to the actual heading container,
    never to nested wrappers, so the campus image and title appear once. */
 .ciu-shared-banner-active header.ciu-animate-in,
