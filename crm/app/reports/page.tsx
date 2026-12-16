@@ -66,19 +66,11 @@ export default function ReportsPage() {
   if (loading) return <main className="ciu-page" style={{ padding: 32, color: "#173d34" }}><div style={{ ...styles.panel, padding: 24 }}>Preparing your reports and access permissions…</div></main>;
 
   return <main className="ciu-consistent-workspace ciu-page ciu-report-centre" style={{ padding: "28px clamp(16px,3vw,34px) 48px", color: "#173d34" }}>
-    <header style={{ ...styles.panel, overflow: "hidden", marginBottom: 22, background: "#ffffff", border: "1px solid #e3ebe5", borderRadius: 16, boxShadow: "0 5px 20px rgba(19,62,45,.035)" }}>
-      <div style={{ padding: "24px clamp(18px,3vw,30px)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 22, flexWrap: "wrap" }}>
-        <div style={{ maxWidth: 660, color: "#173d34" }}>
-          <div style={{ fontSize: 10, fontWeight: 850, letterSpacing: 2, color: "#16715b" }}>CLARKE INTERNATIONAL UNIVERSITY · CRM</div>
-          <h1 style={{ fontSize: "clamp(27px,3vw,36px)", lineHeight: 1.12, margin: "10px 0", fontWeight: 850, color: "#173d34" }}>Reports Centre</h1>
-          <p style={{ margin: 0, maxWidth: 600, fontSize: 13, lineHeight: 1.7, color: "#718078" }}>A central place to open reports from the CRM work areas you are authorised to access.</p>
-        </div>
-        <div style={{ background: "#f3f9f5", border: "1px solid #dfede3", color: "#145848", borderRadius: 12, padding: "15px 18px", minWidth: 170 }}>
-          <div style={{ fontSize: 10, fontWeight: 850, letterSpacing: 1 }}>SIGNED IN AS</div>
-          <div style={{ fontSize: 16, fontWeight: 850, marginTop: 6 }}>{profile?.full_name || "CRM user"}</div>
-          <div style={{ fontSize: 11, marginTop: 4, textTransform: "capitalize" }}>{role.replaceAll("_", " ") || "Staff"}</div>
-          <div style={{ fontSize: 10, marginTop: 9, color: "#527267" }}>{modules.length} module permissions active</div>
-        </div>
+    <header className="ciu-shared-hero" style={{ overflow: "hidden", marginBottom: 22, padding: "24px clamp(18px,3vw,30px)", minHeight: 140 }}>
+      <div style={{ maxWidth: 720 }}>
+        <div className="ciu-banner-eyebrow" style={{ fontSize: 10, fontWeight: 850, letterSpacing: 2 }}>CLARKE INTERNATIONAL UNIVERSITY · CRM</div>
+        <h1 style={{ fontSize: "clamp(27px,3vw,36px)", lineHeight: 1.12, margin: "10px 0", fontWeight: 850 }}>Reports Centre</h1>
+        <p style={{ margin: 0, maxWidth: 600, fontSize: 13, lineHeight: 1.7 }}>A central place to open reports from the CRM work areas you are authorised to access.</p>
       </div>
     </header>
 
