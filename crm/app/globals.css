@@ -4966,3 +4966,22 @@ main.ciu-shared-banner-active > main > div:first-child > header:first-child h1,
 main.ciu-shared-banner-active > main > div:first-child > header:first-child p {
   color: #fff !important;
 }
+
+
+/* Explicit shared-banner coverage for the settings and legacy hero components. */
+main.ciu-shared-banner-active .ciu-hero,
+main.ciu-shared-banner-active .ciu-settings-page .ciu-page-inner > .ciu-hero,
+main.ciu-shared-banner-active .ciu-partnerships-heading {
+  background-image: var(--ciu-shared-banner-image) !important;
+  background-size: cover !important;
+  background-position: center 42% !important;
+  background-repeat: no-repeat !important;
+  background-color: #00634b !important;
+  color: #fff !important;
+}
+main.ciu-shared-banner-active .ciu-hero h1,
+main.ciu-shared-banner-active .ciu-hero p,
+main.ciu-shared-banner-active .ciu-partnerships-heading h1,
+main.ciu-shared-banner-active .ciu-partnerships-heading p {
+  color: #fff !important;
+}
