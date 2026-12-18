@@ -28,3 +28,54 @@ alter table public.strategy_budget_expenses enable row level security;
 drop policy if exists strategy_budget_expenses_staff_access on public.strategy_budget_expenses;
 create policy strategy_budget_expenses_staff_access on public.strategy_budget_expenses
   for all to authenticated using (private.is_strategy_staff()) with check (private.is_strategy_staff());
+
+-- Enforce review/payment separation in the database, not only in the UI.
+create or replace function public.guard_strategy_budget_expense_workflow()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  actor_role text;
+begin
+  select p.role::text into actor_role
+  from public.profiles p
+  where p.id = auth.uid() and p.is_active = true;
+
+  if tg_op = 'INSERT' then
+    if new.status not in ('draft','submitted') then
+      raise exception 'New expenses must be draft or submitted for review.';
+    end if;
+    return new;
+  end if;
+
+  if new.status is distinct from old.status then
+    if old.status = 'submitted' and new.status in ('approved','rejected') then
+      if coalesce(actor_role, '') not in ('manager','admin','super_admin','finance') then
+        raise exception 'Only Finance or an authorised manager can review expenses.';
+      end if;
+      new.reviewed_by := auth.uid();
+      new.reviewed_at := now();
+    elsif old.status = 'approved' and new.status = 'paid' then
+      if coalesce(actor_role, '') not in ('manager','admin','super_admin','finance') then
+        raise exception 'Only Finance or an authorised manager can record payment.';
+      end if;
+      new.paid_by := auth.uid();
+      new.paid_at := now();
+    else
+      raise exception 'Invalid expense status transition.';
+    end if;
+  elsif old.status <> 'draft' then
+    raise exception 'Submitted expenses cannot be edited; use the review workflow.';
+  end if;
+
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists strategy_budget_expenses_workflow_guard on public.strategy_budget_expenses;
+create trigger strategy_budget_expenses_workflow_guard
+before insert or update on public.strategy_budget_expenses
+for each row execute function public.guard_strategy_budget_expense_workflow();
