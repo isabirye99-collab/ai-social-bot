@@ -60,14 +60,16 @@ export default function StrategyExpenditurePage() {
     const rows = expenses.filter(e => e.budget_item_id === item.id);
     const paid = rows.filter(e => e.status === "paid").reduce((n,e) => n + Number(e.amount), 0);
     const committed = rows.filter(e => e.status === "approved").reduce((n,e) => n + Number(e.amount), 0);
-    return { planned: t.planned + Number(item.planned_amount || 0), paid: t.paid + paid, committed: t.committed + committed, available: t.available + Number(item.planned_amount || 0) - paid - committed };
-  }, { planned: 0, paid: 0, committed: 0, available: 0 }), [selectedItems, expenses]);
+    const legacy = Number(item.actual_spent || 0);
+    return { planned: t.planned + Number(item.planned_amount || 0), legacy: t.legacy + legacy, paid: t.paid + paid, committed: t.committed + committed, available: t.available + Number(item.planned_amount || 0) - legacy - paid - committed };
+  }, { planned: 0, legacy: 0, paid: 0, committed: 0, available: 0 }), [selectedItems, expenses]);
   const lineStats = (item: BudgetItem) => {
     const rows = expenses.filter(e => e.budget_item_id === item.id);
     const paid = rows.filter(e => e.status === "paid").reduce((n,e) => n + Number(e.amount), 0);
     const committed = rows.filter(e => e.status === "approved").reduce((n,e) => n + Number(e.amount), 0);
     const pending = rows.filter(e => e.status === "submitted").reduce((n,e) => n + Number(e.amount), 0);
-    return { paid, committed, pending, available: Number(item.planned_amount || 0) - paid - committed };
+    const legacy = Number(item.actual_spent || 0);
+    return { legacy, paid, committed, pending, available: Number(item.planned_amount || 0) - legacy - paid - committed };
   };
   const chosenItem = selectedItems.find(x => x.id === itemId);
   const chosenAllocations = allocations.filter(a => a.budget_item_id === itemId && intakes.some(i => i.id === a.intake_plan_id && i.plan_id === planId));
@@ -116,8 +118,8 @@ export default function StrategyExpenditurePage() {
     </header>
     {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {[["Planned budget", budgetTotals.planned], ["Actual paid", budgetTotals.paid], ["Approved, unpaid", budgetTotals.committed], ["Available after commitments", budgetTotals.available]].map(([title, value]) => <article key={String(title)} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{title}</p><p className="mt-2 text-lg font-bold text-slate-900">{money(Number(value))}</p></article>)}
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      {[["Planned budget", budgetTotals.planned], ["Legacy/manual spend", budgetTotals.legacy], ["Verified paid", budgetTotals.paid], ["Approved, unpaid", budgetTotals.committed], ["Available balance", budgetTotals.available]].map(([title, value]) => <article key={String(title)} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{title}</p><p className="mt-2 text-lg font-bold text-slate-900">{money(Number(value))}</p></article>)}
     </div>
     <section className="rounded-xl border border-slate-200 bg-white p-4">
       <h2 className="text-base font-semibold text-slate-900">Record an expense</h2><p className="mt-1 text-xs text-slate-500">New entries are submitted for review. Attach a document by recording its file/reference here; upload storage can be added separately.</p>
@@ -137,7 +139,7 @@ export default function StrategyExpenditurePage() {
     </section>
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h2 className="font-semibold text-slate-900">Budget line balances</h2><p className="mt-1 text-xs text-slate-500">Actual paid comes only from transactions marked Paid. Submitted expenses are pending; approved expenses reserve budget.</p></div><span className="text-xs text-slate-500">{selectedItems.length} lines</span></div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-xs"><thead className="bg-slate-50 text-slate-600"><tr>{["Category / budget line","Approved/planned budget","Paid","Approved unpaid","Submitted","Available"].map(x => <th key={x} className="px-3 py-3 font-semibold">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{selectedItems.map(item => { const s = lineStats(item); return <tr key={item.id}><td className="px-3 py-3"><p className="font-semibold text-slate-800">{item.item_name}</p><p className="mt-1 text-slate-500">{item.category}</p></td><td className="px-3 py-3">{money(Number(item.planned_amount))}</td><td className="px-3 py-3 text-emerald-800">{money(s.paid)}</td><td className="px-3 py-3">{money(s.committed)}</td><td className="px-3 py-3 text-amber-700">{money(s.pending)}</td><td className={"px-3 py-3 font-semibold " + (s.available < 0 ? "text-rose-700" : "text-slate-800")}>{money(s.available)}{s.available < 0 ? " · Over budget" : ""}</td></tr>; })}</tbody></table></div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-xs"><thead className="bg-slate-50 text-slate-600"><tr>{["Category / budget line","Planned budget","Legacy/manual spend","Verified paid","Approved unpaid","Submitted","Available"].map(x => <th key={x} className="px-3 py-3 font-semibold">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{selectedItems.map(item => { const s = lineStats(item); return <tr key={item.id}><td className="px-3 py-3"><p className="font-semibold text-slate-800">{item.item_name}</p><p className="mt-1 text-slate-500">{item.category}</p></td><td className="px-3 py-3">{money(Number(item.planned_amount))}</td><td className="px-3 py-3 text-amber-800">{money(s.legacy)}</td><td className="px-3 py-3 text-emerald-800">{money(s.paid)}</td><td className="px-3 py-3">{money(s.committed)}</td><td className="px-3 py-3 text-amber-700">{money(s.pending)}</td><td className={"px-3 py-3 font-semibold " + (s.available < 0 ? "text-rose-700" : "text-slate-800")}>{money(s.available)}{s.available < 0 ? " · Over budget" : ""}</td></tr>; })}</tbody></table></div>
     </section>
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h2 className="font-semibold text-slate-900">Expense register</h2><p className="mt-1 text-xs text-slate-500">Keep a traceable record of every submission, approval and payment.</p></div><select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="all">All statuses</option>{["draft","submitted","approved","paid","rejected"].map(s => <option key={s} value={s}>{label(s)}</option>)}</select></div>
