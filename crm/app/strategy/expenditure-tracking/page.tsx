@@ -35,6 +35,7 @@ export default function StrategyExpenditurePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [quickSpend, setQuickSpend] = useState<Record<string, { spent: boolean; amount: string }>>({});
 
   const load = useCallback(async () => {
     setError("");
@@ -48,7 +49,10 @@ export default function StrategyExpenditurePage() {
     const issue = p.error || b.error || ip.error || a.error || e.error;
     if (issue) { setError("Could not load expenditure tracking. Apply the latest CRM Supabase migration and confirm your Strategy access. " + issue.message); return; }
     const planRows = (p.data || []) as Plan[];
-    setPlans(planRows); setItems((b.data || []) as BudgetItem[]); setIntakes((ip.data || []) as IntakePlan[]);
+    setPlans(planRows); setIntakes((ip.data || []) as IntakePlan[]);
+    const budgetRows = (b.data || []) as BudgetItem[];
+    setItems(budgetRows);
+    setQuickSpend(current => { const next = { ...current }; for (const item of budgetRows) if (!(item.id in next)) next[item.id] = { spent: Number(item.actual_spent || 0) > 0, amount: Number(item.actual_spent || 0) > 0 ? String(item.actual_spent) : "" }; return next; });
     setAllocations((a.data || []) as Allocation[]); setExpenses((e.data || []) as Expense[]);
     setPlanId(current => planRows.some(x => x.id === current) ? current : (planRows[0]?.id || ""));
   }, [supabase]);
@@ -73,6 +77,22 @@ export default function StrategyExpenditurePage() {
   };
   const chosenItem = selectedItems.find(x => x.id === itemId);
   const chosenAllocations = allocations.filter(a => a.budget_item_id === itemId && intakes.some(i => i.id === a.intake_plan_id && i.plan_id === planId));
+
+  async function saveQuickSpend() {
+    setError(""); setNotice("");
+    const rows = selectedItems.filter(item => quickSpend[item.id]?.spent);
+    if (!rows.length) { setError("Tick Spent? beside at least one budget line and enter its amount."); return; }
+    const invalid = rows.find(item => !Number.isFinite(Number(quickSpend[item.id]?.amount)) || Number(quickSpend[item.id]?.amount) <= 0);
+    if (invalid) { setError("Enter a valid amount greater than zero for every budget line marked spent."); return; }
+    setBusy(true);
+    for (const item of rows) {
+      const { error: saveError } = await supabase.from("strategy_budget_items").update({ actual_spent: Number(quickSpend[item.id].amount) }).eq("id", item.id).eq("plan_id", planId);
+      if (saveError) { setBusy(false); setError("Could not save " + item.item_name + ": " + saveError.message + ". No further lines were processed."); return; }
+    }
+    setBusy(false);
+    setNotice("Quick spend amounts saved to " + rows.length + " budget line(s). These are manual totals, not itemised payment records.");
+    await load();
+  }
 
   async function addExpense(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setNotice("");
@@ -121,6 +141,11 @@ export default function StrategyExpenditurePage() {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
       {[["Planned budget", budgetTotals.planned], ["Legacy/manual spend", budgetTotals.legacy], ["Verified paid", budgetTotals.paid], ["Approved, unpaid", budgetTotals.committed], ["Available balance", budgetTotals.available]].map(([title, value]) => <article key={String(title)} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{title}</p><p className="mt-2 text-lg font-bold text-slate-900">{money(Number(value))}</p></article>)}
     </div>
+    <section className="overflow-hidden rounded-xl border border-emerald-200 bg-white">
+      <div className="border-b border-emerald-100 bg-emerald-50 p-4"><h2 className="font-semibold text-slate-900">Quick entry — mark what has already been spent</h2><p className="mt-1 text-sm text-slate-700">See every budget line together. Tick the items you have spent on, enter the total spent against each line, then save once. Existing amounts are prefilled and preserved unless changed. This records a line-level total, not individual receipts.</p></div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-600"><tr><th className="px-4 py-3">Spent?</th><th className="px-4 py-3">Budget item</th><th className="px-4 py-3">Planned budget</th><th className="px-4 py-3">Amount spent (UGX)</th></tr></thead><tbody className="divide-y divide-slate-100">{selectedItems.map(item => { const draft = quickSpend[item.id] || { spent: false, amount: "" }; return <tr key={item.id}><td className="px-4 py-3"><input type="checkbox" aria-label={"Mark " + item.item_name + " as spent"} checked={draft.spent} onChange={e => setQuickSpend(current => ({ ...current, [item.id]: { ...(current[item.id] || { amount: "" }), spent: e.target.checked } }))} className="h-4 w-4 accent-emerald-800" /></td><td className="px-4 py-3"><p className="font-medium text-slate-900">{item.item_name}</p><p className="text-xs text-slate-500">{item.category}</p></td><td className="px-4 py-3">{money(Number(item.planned_amount))}</td><td className="px-4 py-3"><input type="number" min="0" step="1" disabled={!draft.spent} value={draft.amount} onChange={e => setQuickSpend(current => ({ ...current, [item.id]: { ...(current[item.id] || { spent: false }), amount: e.target.value } }))} placeholder="Enter amount" className="w-full max-w-56 rounded-lg border border-slate-300 px-3 py-2 disabled:bg-slate-100" /></td></tr>; })}</tbody></table></div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 p-4"><p className="text-xs text-slate-500">Only checked lines are saved. Unchecked lines are left unchanged.</p><button type="button" onClick={() => void saveQuickSpend()} disabled={busy || selectedItems.length === 0} className="rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Save all spent amounts"}</button></div>
+    </section>
     <section className="rounded-xl border border-slate-200 bg-white p-4">
       <h2 className="text-base font-semibold text-slate-900">Record an expense</h2><p className="mt-1 text-xs text-slate-500">New entries are submitted for review. Attach a document by recording its file/reference here; upload storage can be added separately.</p>
       <form onSubmit={addExpense} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
