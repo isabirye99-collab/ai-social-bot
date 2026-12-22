@@ -15,6 +15,9 @@ Notifications.setNotificationHandler({
 });
 
 export async function registerForPushNotifications(userId: string) {
+  if (Platform.OS !== "ios" && Platform.OS !== "android") {
+    return { ok: false, message: "Push notifications are supported in the Android and iOS mobile app." };
+  }
   if (!Device.isDevice) {
     return { ok: false, message: "Push notifications require a physical device." };
   }
