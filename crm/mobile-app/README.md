@@ -35,17 +35,15 @@ The app is a first implementation and still needs a build/test cycle against CIU
 
 ## Push delivery backend
 
-The mobile push pipeline is implemented as additive migration `../supabase/migrations/202612220002_mobile_notification_queue.sql` plus Edge Function `../supabase/functions/send-mobile-notifications/index.ts`. The migration queues generic alerts when a lead or task is assigned. The function claims queued items, looks up each assignee's registered Expo tokens, sends Expo push messages, and retries transient failures.
+The mobile push pipeline uses additive migrations `../supabase/migrations/202612220002_mobile_notification_queue.sql` and `../supabase/migrations/202612220003_mobile_notification_dispatch.sql`, plus Edge Function `../supabase/functions/send-mobile-notifications/index.ts`. Assignments to a lead or task enqueue a generic alert and dispatch it through Supabase `pg_net`. The function validates a Vault-held secret, claims queued items, looks up the assignee's registered Expo tokens, sends Expo push messages, and retries transient failures. The function was invoked from the database and returned HTTP 200 with an empty queue.
 
-Before enabling this in production:
-1. Review and apply both mobile migrations in order through the university's approved Supabase migration process.
-2. Deploy the Edge Function with the project's Supabase CLI and configure `MOBILE_PUSH_CRON_SECRET` as a long, random secret. The function has gateway JWT verification disabled in config because it validates this separate secret itself; never expose that secret in the app or website.
-3. Set the same secret in the trusted scheduler that invokes the function with POST and `Authorization: Bearer <secret>`. Schedule it at an appropriate interval, for example every minute, after validating load and billing implications.
-4. Set the Expo project ID and configure `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the Expo EAS build environment. The URL and publishable key must match the existing CIU CRM Supabase project; never use a service-role key in the app.
-5. Test assignment notifications on real Android and iOS devices, including revoked permission, invalid token, and retry scenarios.
+Production setup status:
+1. The additive migrations and Edge Function are deployed to the CIU CRM Supabase project.
+2. Immediate dispatch is driven by the queue insert trigger. A cron fallback is configured, although the project did not report scheduled cron runs during verification.
+3. Link an Expo EAS project to build native packages. The URL and publishable key already point to the existing CIU CRM project; never use a service-role key in the app.
+4. Test assignment notifications on real Android and iOS devices, including revoked permission, invalid token, and retry scenarios.
 
-The mobile push-token and notification-queue migrations and the notification Edge Function have been applied/deployed to the CIU CRM Supabase project. The EAS native app builds still require the Expo account token and iOS distribution credentials.
-
+The push backend is configured, but end-to-end device delivery is not yet verified because a native app build has not been installed on a physical device.
 ## Automated checks and builds
 
 - Repository workflow `.github/workflows/ciu-mobile-check.yml` validates the app and exports Android/iOS bundles on changes.
