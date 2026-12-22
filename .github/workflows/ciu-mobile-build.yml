@@ -71,7 +71,6 @@ jobs:
       - name: Build selected platform(s)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        env:
           BUILD_PLATFORM: ${{ inputs.platform || 'android' }}
           BUILD_PROFILE: ${{ inputs.profile || 'preview' }}
         run: npx eas-cli@latest build --platform "$BUILD_PLATFORM" --profile "$BUILD_PROFILE" --non-interactive --wait
