@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
+import * as Notifications from "expo-notifications";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./src/lib/supabase";
 import { registerForPushNotifications } from "./src/lib/notifications";
@@ -175,6 +176,20 @@ export default function App() {
   useEffect(() => {
     if (session?.user.id) void loadData(session.user.id);
   }, [session?.user.id, loadData]);
+
+  useEffect(() => {
+    const openDestination = (response: Notifications.NotificationResponse | null) => {
+      if (!response) return;
+      const destination = response.notification.request.content.data?.screen;
+      if (destination === "Leads" || destination === "Tasks") {
+        setTab(destination);
+      }
+    };
+
+    const subscription = Notifications.addNotificationResponseReceivedListener(openDestination);
+    void Notifications.getLastNotificationResponseAsync().then(openDestination);
+    return () => subscription.remove();
+  }, []);
 
   async function signIn() {
     if (!email.trim() || !password) {
