@@ -29,7 +29,7 @@ Deno.serve(async (request: Request) => {
     return json({ error: "POST required" }, 405);
   }
 
-  const providedSecret = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  const providedSecret = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!providedSecret) return json({ error: "Unauthorized" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
