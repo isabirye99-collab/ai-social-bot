@@ -73,15 +73,31 @@ export default function App() {
 
   const loadData = useCallback(async (userId: string) => {
     setLoadingData(true);
-    const [profileResult, leadsResult, tasksResult] = await Promise.all([
-      supabase.from("profiles").select("full_name, role").eq("id", userId).maybeSingle(),
-      supabase.from("leads").select("id, ciu_number, name, phone, email, product_service, status, follow_up_status, next_follow_up_at, assigned_to, created_at").order("created_at", { ascending: false }).limit(100),
-      supabase.from("tasks").select("id, title, description, task_type, lead_id, assigned_to, due_at, status, priority, created_at").order("due_at", { ascending: true }).limit(100),
-    ]);
-    if (profileResult.data) setProfile(profileResult.data as Profile);
+    const profileResult = await supabase.from("profiles").select("full_name, role").eq("id", userId).maybeSingle();
+    const loadedProfile = (profileResult.data || { full_name: null, role: null }) as Profile;
+    setProfile(loadedProfile);
+
+    let leadsQuery = supabase
+      .from("leads")
+      .select("id, ciu_number, name, phone, email, product_service, status, follow_up_status, next_follow_up_at, assigned_to, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    let tasksQuery = supabase
+      .from("tasks")
+      .select("id, title, description, task_type, lead_id, assigned_to, due_at, status, priority, created_at")
+      .order("due_at", { ascending: true })
+      .limit(100);
+
+    // Match the existing CRM's salesperson scoping. Supabase RLS remains the security boundary.
+    if (loadedProfile.role === "salesperson") {
+      leadsQuery = leadsQuery.eq("assigned_to", userId);
+      tasksQuery = tasksQuery.eq("assigned_to", userId);
+    }
+
+    const [leadsResult, tasksResult] = await Promise.all([leadsQuery, tasksQuery]);
     if (!leadsResult.error) setLeads((leadsResult.data || []) as Lead[]);
     if (!tasksResult.error) setTasks((tasksResult.data || []) as Task[]);
-    if (leadsResult.error || tasksResult.error) {
+    if (profileResult.error || leadsResult.error || tasksResult.error) {
       setNotice("Some CRM data could not load. Check your connection and your account's CRM permissions.");
     } else {
       setNotice("");
