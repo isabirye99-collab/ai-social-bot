@@ -1,4 +1,5 @@
 name: Build CIU CRM for Android and iOS
+# Uses the exact Settings logo, with a square copy reserved for native icon requirements.
 
 on:
   push:
