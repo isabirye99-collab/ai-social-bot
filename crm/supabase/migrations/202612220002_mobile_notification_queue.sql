@@ -97,3 +97,54 @@ $$;
 
 revoke all on function public.claim_mobile_notification_batch(integer) from public, anon, authenticated;
 grant execute on function public.claim_mobile_notification_batch(integer) to service_role;
+
+
+-- Verify the scheduled sender using a random secret held only in Supabase Vault.
+create or replace function public.verify_mobile_push_cron_secret(p_secret text)
+returns boolean
+language sql
+security definer
+set search_path = public, vault, pg_catalog
+as $$
+  select p_secret is not null and exists (
+    select 1
+    from vault.decrypted_secrets
+    where name = 'ciu_crm_mobile_push_cron_secret'
+      and decrypted_secret = p_secret
+  );
+$$;
+
+revoke all on function public.verify_mobile_push_cron_secret(text) from public, anon, authenticated;
+grant execute on function public.verify_mobile_push_cron_secret(text) to service_role;
+
+-- Create a strong secret once; the value itself is never written to source control.
+select vault.create_secret(
+  replace(gen_random_uuid()::text || gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
+  'ciu_crm_mobile_push_cron_secret',
+  'Private bearer secret used by the CIU CRM mobile push dispatcher'
+)
+where not exists (
+  select 1 from vault.secrets where name = 'ciu_crm_mobile_push_cron_secret'
+);
+
+-- Poll the queue once per minute. The secret is read from Vault at execution time.
+select cron.schedule(
+  'ciu-crm-mobile-push-dispatch',
+  '* * * * *',
+  $cron$
+    select net.http_post(
+      url := 'https://bcneaztsabazualwxaoi.supabase.co/functions/v1/send-mobile-notifications',
+      headers := jsonb_build_object(
+        'Content-Type', 'application/json',
+        'Authorization', 'Bearer ' || (
+          select decrypted_secret
+          from vault.decrypted_secrets
+          where name = 'ciu_crm_mobile_push_cron_secret'
+          limit 1
+        )
+      ),
+      body := '{}'::jsonb,
+      timeout_milliseconds := 10000
+    );
+  $cron$
+);
