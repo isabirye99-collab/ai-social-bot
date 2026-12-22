@@ -20,7 +20,11 @@
         "USE_BIOMETRIC",
         "USE_FINGERPRINT",
         "POST_NOTIFICATIONS"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "../public/ciu-seal-color.svg",
+        "backgroundColor": "#07543d"
+      }
     },
     "plugins": [
       "expo-secure-store",
@@ -40,6 +44,12 @@
     ],
     "extra": {
       "eas": {}
+    },
+    "icon": "../public/ciu-seal-color.svg",
+    "splash": {
+      "image": "../public/ciu-seal-color.svg",
+      "resizeMode": "contain",
+      "backgroundColor": "#07543d"
     }
   }
 }
