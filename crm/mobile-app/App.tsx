@@ -355,7 +355,7 @@ export default function App() {
         <View><Text style={styles.eyebrow}>CLARKE INTERNATIONAL UNIVERSITY</Text><Text style={styles.topTitle}>Hello{profile.full_name ? ", " + profile.full_name.split(" ")[0] : ""}</Text></View>
         <View style={styles.avatar}><Text style={styles.avatarText}>{(profile.full_name || "CIU").split(" ").map(part => part[0]).slice(0,2).join("").toUpperCase()}</Text></View>
       </View>
-      <View style={styles.tabs}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {([
           ...(getEffectiveModules(profile.role, profile.module_permissions).includes("dashboard") ? ["Home" as Tab] : []),
           ...(getEffectiveModules(profile.role, profile.module_permissions).includes("leads") ? ["Leads" as Tab] : []),
@@ -368,7 +368,7 @@ export default function App() {
             <Text style={[styles.tabText, tab === item && styles.tabTextActive]}>{item}</Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
       {notice ? <Pressable style={styles.notice} onPress={() => setNotice("")}><Text style={styles.noticeText}>{notice}  ×</Text></Pressable> : null}
       {loadingData ? <View style={styles.centerContent}><ActivityIndicator size="large" color={GREEN} /><Text style={styles.muted}>Syncing your CRM…</Text></View> : null}
       {!loadingData && tab === "Home" ? (
@@ -380,8 +380,8 @@ export default function App() {
             <Metric label="Open tasks" value={String(activeTasks.length)} />
             <Metric label="Overdue tasks" value={String(overdueTasks.length)} />
             <Metric label="Completed tasks" value={String(tasks.filter(task => task.status === "completed").length)} />
-            <Metric label="Call inquiries" value={String(interactions.filter(item => item.channel.toLowerCase().includes("call")).length)} />
-            <Metric label="WhatsApp inquiries" value={String(interactions.filter(item => item.channel.toLowerCase().includes("whatsapp")).length)} />
+            <Metric label="Recent calls" value={String(interactions.filter(item => item.channel.toLowerCase().includes("call")).length)} />
+            <Metric label="Recent WhatsApp" value={String(interactions.filter(item => item.channel.toLowerCase().includes("whatsapp")).length)} />
           </View>
           <View style={styles.panel}>
             <View style={styles.panelHead}><Text style={styles.panelTitle}>Upcoming tasks</Text><Pressable onPress={() => setTab("Tasks")}><Text style={styles.link}>View all</Text></Pressable></View>
@@ -485,7 +485,7 @@ const styles = StyleSheet.create({
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: GREEN_PALE, alignItems: "center", justifyContent: "center" },
   avatarText: { color: GREEN_DARK, fontWeight: "900" },
   tabs: { flexDirection: "row", paddingHorizontal: 8, paddingVertical: 8, backgroundColor: "#fff", gap: 4 },
-  tab: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  tab: { minWidth: 72, paddingHorizontal: 8, minHeight: 44, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   tabActive: { backgroundColor: GREEN_PALE },
   tabText: { color: MUTED, fontWeight: "700", fontSize: 12 },
   tabTextActive: { color: GREEN_DARK },
