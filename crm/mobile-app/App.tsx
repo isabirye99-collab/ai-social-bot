@@ -22,7 +22,7 @@ import { supabase } from "./src/lib/supabase";
 import { getEffectiveModules } from "../lib/permissions";
 import { registerForPushNotifications } from "./src/lib/notifications";
 
-type Tab = "Home" | "Leads" | "Tasks" | "Settings";
+type Tab = "Home" | "Leads" | "Tasks" | "Calls" | "WhatsApp" | "Settings";
 type Lead = {
   id: string;
   ciu_number: string | null;
@@ -48,6 +48,18 @@ type Task = {
   priority: string | null;
   created_at: string;
 };
+type Interaction = {
+  id: string;
+  channel: string;
+  reason: string;
+  response: string;
+  notes: string | null;
+  outcome: string;
+  contacted_at: string;
+  follow_up_at: string | null;
+  assigned_to: string | null;
+  lead_id: string | null;
+};
 type Profile = { full_name: string | null; role: string | null; is_active?: boolean | null; must_change_password?: boolean | null; module_permissions?: string[] | null };
 
 const GREEN = "#08734f";
@@ -68,6 +80,7 @@ export default function App() {
   const [profile, setProfile] = useState<Profile>({ full_name: null, role: null });
   const [leads, setLeads] = useState<Lead[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [interactions, setInteractions] = useState<Interaction[]>([]);
   const [search, setSearch] = useState("");
   const [loadingData, setLoadingData] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
@@ -134,6 +147,18 @@ export default function App() {
       else dataError = true;
     } else {
       setTasks([]);
+    }
+
+    if (modules.includes("call_centre") || modules.includes("whatsapp")) {
+      const interactionResult = await supabase
+        .from("engagement_interactions")
+        .select("id, channel, reason, response, notes, outcome, contacted_at, follow_up_at, assigned_to, lead_id")
+        .order("contacted_at", { ascending: false })
+        .limit(100);
+      if (!interactionResult.error) setInteractions((interactionResult.data || []) as Interaction[]);
+      else dataError = true;
+    } else {
+      setInteractions([]);
     }
 
     if (profileResult.error || dataError) {
@@ -335,6 +360,8 @@ export default function App() {
           ...(getEffectiveModules(profile.role, profile.module_permissions).includes("dashboard") ? ["Home" as Tab] : []),
           ...(getEffectiveModules(profile.role, profile.module_permissions).includes("leads") ? ["Leads" as Tab] : []),
           ...(getEffectiveModules(profile.role, profile.module_permissions).includes("tasks") ? ["Tasks" as Tab] : []),
+          ...(getEffectiveModules(profile.role, profile.module_permissions).includes("call_centre") ? ["Calls" as Tab] : []),
+          ...(getEffectiveModules(profile.role, profile.module_permissions).includes("whatsapp") ? ["WhatsApp" as Tab] : []),
           "Settings" as Tab,
         ]).map(item => (
           <Pressable key={item} onPress={() => { setTab(item); setSearch(""); }} style={[styles.tab, tab === item && styles.tabActive]}>
@@ -353,6 +380,8 @@ export default function App() {
             <Metric label="Open tasks" value={String(activeTasks.length)} />
             <Metric label="Overdue tasks" value={String(overdueTasks.length)} />
             <Metric label="Completed tasks" value={String(tasks.filter(task => task.status === "completed").length)} />
+            <Metric label="Call inquiries" value={String(interactions.filter(item => item.channel.toLowerCase().includes("call")).length)} />
+            <Metric label="WhatsApp inquiries" value={String(interactions.filter(item => item.channel.toLowerCase().includes("whatsapp")).length)} />
           </View>
           <View style={styles.panel}>
             <View style={styles.panelHead}><Text style={styles.panelTitle}>Upcoming tasks</Text><Pressable onPress={() => setTab("Tasks")}><Text style={styles.link}>View all</Text></Pressable></View>
@@ -376,6 +405,15 @@ export default function App() {
       {!loadingData && tab === "Tasks" ? (
         <FlatList data={tasks} keyExtractor={item => item.id} contentContainerStyle={styles.listContent} renderItem={({item}) => <TaskRow task={item} onComplete={completeTask} />} ListEmptyComponent={<Text style={styles.empty}>No tasks found for this account.</Text>} />
       ) : null}
+      {!loadingData && (tab === "Calls" || tab === "WhatsApp") ? (
+        <FlatList
+          data={interactions.filter(item => tab === "Calls" ? item.channel.toLowerCase().includes("call") : item.channel.toLowerCase().includes("whatsapp"))}
+          keyExtractor={item => item.id}
+          contentContainerStyle={styles.listContent}
+          renderItem={({item}) => <InteractionRow interaction={item} />}
+          ListEmptyComponent={<Text style={styles.empty}>No {tab === "Calls" ? "incoming call" : "incoming WhatsApp"} inquiries found.</Text>}
+        />
+      ) : null}
       {!loadingData && tab === "Settings" ? (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.panel}><Text style={styles.panelTitle}>Account</Text><Text style={styles.accountName}>{profile.full_name || session.user.email}</Text><Text style={styles.muted}>{profile.role || "CRM user"}</Text><Text style={styles.smallNote}>Signed in as {session.user.email}</Text></View>
@@ -395,6 +433,24 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 function LeadRow({ lead }: { lead: Lead }) {
   return <View style={styles.rowCard}><View style={styles.rowMain}><Text style={styles.rowTitle}>{lead.name || "Unnamed lead"}</Text><Text style={styles.rowSub}>{lead.ciu_number || "No CIU number"}{lead.product_service ? " · " + lead.product_service : ""}</Text><Text style={styles.rowSub}>{lead.phone || lead.email || "No contact details"}</Text></View><View style={styles.statusPill}><Text style={styles.statusText}>{lead.follow_up_status || lead.status || "Pending"}</Text></View></View>;
+}
+
+function InteractionRow({ interaction }: { interaction: Interaction }) {
+  const date = interaction.contacted_at
+    ? new Date(interaction.contacted_at).toLocaleString("en-UG", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "Date unavailable";
+  return (
+    <View style={styles.rowCard}>
+      <View style={styles.rowMain}>
+        <Text style={styles.rowTitle}>{interaction.reason || "Student inquiry"}</Text>
+        <Text style={styles.rowSub}>{date} · {(interaction.response || "pending").replace(/_/g, " ")}</Text>
+        <Text style={styles.rowSub}>Outcome: {(interaction.outcome || "in progress").replace(/_/g, " ")}</Text>
+        {interaction.notes ? <Text style={styles.interactionNotes} numberOfLines={3}>{interaction.notes}</Text> : null}
+        {interaction.follow_up_at ? <Text style={styles.rowSub}>Follow-up: {new Date(interaction.follow_up_at).toLocaleString("en-UG", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</Text> : null}
+      </View>
+      <View style={styles.statusPill}><Text style={styles.statusText}>{interaction.channel.toLowerCase().includes("whatsapp") ? "WhatsApp" : "Incoming call"}</Text></View>
+    </View>
+  );
 }
 
 function TaskRow({ task, onComplete }: { task: Task; onComplete: (task: Task) => void }) {
@@ -448,6 +504,7 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1, gap: 4 },
   rowTitle: { color: INK, fontWeight: "800", fontSize: 14 },
   rowSub: { color: MUTED, fontSize: 11, lineHeight: 15 },
+  interactionNotes: { color: INK, fontSize: 12, lineHeight: 17, marginTop: 4 },
   statusPill: { backgroundColor: GREEN_PALE, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 20, maxWidth: 120 },
   statusText: { color: GREEN_DARK, fontSize: 10, fontWeight: "800" },
   doneButton: { backgroundColor: GREEN, paddingHorizontal: 12, minHeight: 42, borderRadius: 10, alignItems: "center", justifyContent: "center" },
