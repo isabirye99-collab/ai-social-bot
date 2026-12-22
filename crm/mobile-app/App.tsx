@@ -20,7 +20,7 @@ import * as Notifications from "expo-notifications";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./src/lib/supabase";
 import { getEffectiveModules } from "../lib/permissions";
-import { registerForPushNotifications } from "./src/lib/notifications";
+import { registerForPushNotifications, unregisterForPushNotifications } from "./src/lib/notifications";
 
 type Tab = "Home" | "Leads" | "Tasks" | "Calls" | "WhatsApp" | "Settings";
 type Lead = {
@@ -84,6 +84,7 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [loadingData, setLoadingData] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notice, setNotice] = useState("");
 
   const loadData = useCallback(async (userId: string) => {
@@ -173,7 +174,11 @@ export default function App() {
     let active = true;
     async function start() {
       const enabled = (await SecureStore.getItemAsync("ciu_biometric_enabled")) === "true";
-      if (active) setBiometricEnabled(enabled);
+      const pushEnabled = (await SecureStore.getItemAsync("ciu_notifications_enabled")) === "true";
+      if (active) {
+        setBiometricEnabled(enabled);
+        setNotificationsEnabled(pushEnabled);
+      }
       const { data } = await supabase.auth.getSession();
       if (!active) return;
       if (data.session && enabled) {
@@ -279,8 +284,24 @@ export default function App() {
     if (!session) return;
     const result = await registerForPushNotifications(session.user.id);
     setNotice(result.message);
-    if (result.ok) Alert.alert("Notifications", result.message);
-    else Alert.alert("Notifications need setup", result.message);
+    if (result.ok) {
+      await SecureStore.setItemAsync("ciu_notifications_enabled", "true");
+      setNotificationsEnabled(true);
+      Alert.alert("Notifications", result.message);
+    } else {
+      Alert.alert("Notifications need setup", result.message);
+    }
+  }
+
+  async function disableNotifications() {
+    if (!session) return;
+    const result = await unregisterForPushNotifications(session.user.id);
+    setNotice(result.message);
+    if (result.ok) {
+      await SecureStore.deleteItemAsync("ciu_notifications_enabled");
+      setNotificationsEnabled(false);
+    }
+    Alert.alert("Notifications", result.message);
   }
 
   async function signOut() {
@@ -424,7 +445,7 @@ export default function App() {
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.panel}><Text style={styles.panelTitle}>Account</Text><Text style={styles.accountName}>{profile.full_name || session.user.email}</Text><Text style={styles.muted}>{profile.role || "CRM user"}</Text><Text style={styles.smallNote}>Signed in as {session.user.email}</Text></View>
           <View style={styles.panel}><Text style={styles.panelTitle}>Device security</Text><Text style={styles.muted}>Use the phone's fingerprint reader or Face ID to unlock this saved session.</Text>{!biometricEnabled ? <Pressable style={styles.primaryButton} onPress={enableBiometrics}><Text style={styles.primaryButtonText}>Enable fingerprint / Face ID</Text></Pressable> : <><Text style={styles.successText}>Biometric unlock is enabled on this device.</Text><Pressable style={styles.secondaryButton} onPress={disableBiometrics}><Text style={styles.secondaryButtonText}>Disable biometric unlock</Text></Pressable></>}</View>
-          <View style={styles.panel}><Text style={styles.panelTitle}>Notifications</Text><Text style={styles.muted}>Allow CIU CRM to send task and recruitment alerts to this device.</Text><Pressable style={styles.primaryButton} onPress={enableNotifications}><Text style={styles.primaryButtonText}>Enable push notifications</Text></Pressable></View>
+          <View style={styles.panel}><Text style={styles.panelTitle}>Notifications</Text><Text style={styles.muted}>Allow CIU CRM to send task and recruitment alerts to this device.</Text>{!notificationsEnabled ? <Pressable style={styles.primaryButton} onPress={enableNotifications}><Text style={styles.primaryButtonText}>Enable push notifications</Text></Pressable> : <><Text style={styles.successText}>Push notifications are enabled for this device.</Text><Pressable style={styles.secondaryButton} onPress={disableNotifications}><Text style={styles.secondaryButtonText}>Disable notifications on this device</Text></Pressable></>}</View>
           <Pressable style={styles.signOutButton} onPress={signOut}><Text style={styles.signOutText}>Sign out</Text></Pressable>
         </ScrollView>
       ) : null}
