@@ -22,7 +22,7 @@
         "POST_NOTIFICATIONS"
       ],
       "adaptiveIcon": {
-        "foregroundImage": "../public/ciu-seal-color.svg",
+        "foregroundImage": "./assets/ciu-seal.png",
         "backgroundColor": "#07543d"
       }
     },
@@ -45,9 +45,9 @@
     "extra": {
       "eas": {}
     },
-    "icon": "../public/ciu-seal-color.svg",
+    "icon": "./assets/ciu-seal.png",
     "splash": {
-      "image": "../public/ciu-seal-color.svg",
+      "image": "./assets/ciu-seal.png",
       "resizeMode": "contain",
       "backgroundColor": "#07543d"
     }
