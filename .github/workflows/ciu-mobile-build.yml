@@ -1,6 +1,15 @@
 name: Build CIU CRM for Android and iOS
 
 on:
+  push:
+    branches:
+      - deploy/ciu-crm-updated
+    paths:
+      - "crm/mobile-app/App.tsx"
+      - "crm/mobile-app/app.json"
+      - "crm/mobile-app/app.config.js"
+      - "crm/mobile-app/assets/ciu-logo.png"
+      - ".github/workflows/ciu-mobile-build.yml"
   workflow_dispatch:
     inputs:
       platform:
@@ -62,4 +71,7 @@ jobs:
       - name: Build selected platform(s)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx eas-cli@latest build --platform "${{ inputs.platform }}" --profile "${{ inputs.profile }}" --non-interactive --wait
+        env:
+          BUILD_PLATFORM: ${{ inputs.platform || 'android' }}
+          BUILD_PROFILE: ${{ inputs.profile || 'preview' }}
+        run: npx eas-cli@latest build --platform "$BUILD_PLATFORM" --profile "$BUILD_PROFILE" --non-interactive --wait
