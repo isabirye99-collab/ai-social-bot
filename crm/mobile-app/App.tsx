@@ -5,6 +5,7 @@ import {
   FlatList,
   KeyboardAvoidingView,
   ImageBackground,
+  Image,
   Platform,
   Pressable,
   SafeAreaView,
@@ -18,7 +19,6 @@ import {
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 import * as Notifications from "expo-notifications";
-import { SvgXml } from "react-native-svg";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./src/lib/supabase";
 import { getEffectiveModules } from "./src/lib/permissions";
@@ -71,9 +71,6 @@ const INK = "#172b22";
 const MUTED = "#687970";
 const LINE = "#e2eae5";
 
-// Bundled vector fallback so the university seal renders correctly on native devices.
-const CIU_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800"><circle cx="400" cy="400" r="350" fill="#075f52"/><circle cx="400" cy="400" r="245" fill="#b8d0c8" stroke="#fff" stroke-width="16"/><path d="M400 237 L535 280 Q555 295 537 312 Q516 328 537 354 L525 401 Q498 510 400 583 Q302 510 275 401 L263 354 Q284 328 263 312 Q245 295 265 280 Z" fill="#075f52" stroke="#fff" stroke-width="10"/><text x="400" y="360" fill="#fff" font-family="Arial,sans-serif" font-size="91" font-weight="800" text-anchor="middle">CIU</text><path d="M398 462 C382 506 336 539 357 576 C371 600 392 612 400 621 C389 589 419 557 420 527 C421 500 410 478 398 462Z" fill="#8dc63f"/><path d="M425 515 C448 547 429 575 410 596 C404 577 416 557 425 515Z" fill="#8dc63f"/><path d="M424 523 C428 555 408 576 399 597 C394 572 414 550 424 523Z" fill="#fff"/><text x="400" y="710" fill="#fff" font-family="Arial,sans-serif" font-size="34" font-weight="800" text-anchor="middle">LEAD · INNOVATE · TRANSFORM</text></svg>`;
-
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [booting, setBooting] = useState(true);
@@ -92,6 +89,7 @@ export default function App() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notice, setNotice] = useState("");
   const [loginBackground, setLoginBackground] = useState<string | null>(null);
+  const [loginLogo, setLoginLogo] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -100,7 +98,8 @@ export default function App() {
         // Public login must work on a fresh install without an authenticated
         // session or previously cached browser settings.
         const { data } = await supabase.rpc("get_public_crm_branding");
-        const settings = data as { preferences?: { bannerImageDataUrl?: string | null } } | null;
+        const settings = data as { logo_data_url?: string | null; preferences?: { bannerImageDataUrl?: string | null } } | null;
+        if (active && settings?.logo_data_url) setLoginLogo(settings.logo_data_url);
         if (active && settings?.preferences?.bannerImageDataUrl) {
           setLoginBackground(settings.preferences.bannerImageDataUrl);
         }
@@ -387,7 +386,7 @@ export default function App() {
         <ImageBackground source={loginBackground ? { uri: loginBackground } : undefined} imageStyle={styles.loginBackgroundImage} style={styles.loginWrap}>
         <KeyboardAvoidingView style={styles.loginInner} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={styles.loginBrand}>
-            <View style={styles.logo}><SvgXml xml={CIU_LOGO} width="100%" height="100%" /></View>
+            {loginLogo ? <View style={styles.logo}><Image source={{ uri: loginLogo }} style={styles.logoImage} resizeMode="contain" /></View> : null}
             <Text style={styles.loginTitle}>CIU CRM</Text>
             <Text style={styles.loginSub}>Clarke International University</Text>
           </View>
@@ -529,6 +528,7 @@ const styles = StyleSheet.create({
   loginInner: { flex: 1, justifyContent: "center" },
   loginBackgroundImage: { opacity: 0.38 },
   loginBrand: { alignItems: "center", marginBottom: 26 },
+  logoImage: { width: "100%", height: "100%" },
   logo: { width: 96, height: 96, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", overflow: "hidden", marginBottom: 14, padding: 2 },
   loginTitle: { color: "#fff", fontWeight: "900", fontSize: 30 },
   loginSub: { color: "#d7f2e3", fontSize: 13, marginTop: 6 },
