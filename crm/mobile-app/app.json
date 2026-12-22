@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "CIU CRM",
+    "slug": "ciu-crm-mobile",
+    "scheme": "ciucrm",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ug.ac.ciu.crm",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Use Face ID to securely unlock your CIU CRM session."
+      }
+    },
+    "android": {
+      "package": "ug.ac.ciu.crm",
+      "permissions": ["USE_BIOMETRIC", "USE_FINGERPRINT", "POST_NOTIFICATIONS"]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow CIU CRM to use Face ID to unlock your session."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#08734f",
+          "defaultChannel": "ciu-crm-updates"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "SET_EAS_PROJECT_ID"
+      }
+    }
+  }
+}
