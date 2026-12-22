@@ -66,3 +66,24 @@ export async function registerForPushNotifications(userId: string) {
   }
   return { ok: true, message: "Notifications are enabled on this device." };
 }
+
+export async function unregisterForPushNotifications(userId: string) {
+  const projectId =
+    process.env.EXPO_PUBLIC_EAS_PROJECT_ID ||
+    Constants.expoConfig?.extra?.eas?.projectId;
+  if (!projectId || projectId === "SET_EAS_PROJECT_ID") {
+    return { ok: false, message: "The app's Expo project ID is not configured." };
+  }
+  try {
+    const tokenResult = await Notifications.getExpoPushTokenAsync({ projectId });
+    const { error } = await supabase
+      .from("mobile_push_tokens")
+      .delete()
+      .eq("user_id", userId)
+      .eq("expo_push_token", tokenResult.data);
+    if (error) return { ok: false, message: "Could not disable notifications for this device." };
+    return { ok: true, message: "Push notifications are disabled for this device. You can also revoke system permission in phone settings." };
+  } catch {
+    return { ok: false, message: "Could not identify this device's push token. Revoke notification permission in phone settings if needed." };
+  }
+}
