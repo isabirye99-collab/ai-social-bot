@@ -97,14 +97,19 @@ export default function App() {
       try {
         // Public login must work on a fresh install without an authenticated
         // session or previously cached browser settings.
-        const { data } = await supabase.rpc("get_public_crm_branding");
+        const { data, error } = await supabase.rpc("get_public_crm_branding");
+        if (error) throw error;
         const settings = data as { logo_data_url?: string | null; preferences?: { bannerImageDataUrl?: string | null } } | null;
         if (active && settings?.logo_data_url) setLoginLogo(settings.logo_data_url);
         if (active && settings?.preferences?.bannerImageDataUrl) {
           setLoginBackground(settings.preferences.bannerImageDataUrl);
         }
-      } catch {
-        // Keep the branded green fallback when custom login artwork is unavailable.
+        if (active && !settings?.logo_data_url) {
+          setNotice("The official CIU logo was not returned by the branding service. Please contact the CRM administrator.");
+        }
+      } catch (error) {
+        console.warn("Could not load CIU CRM login branding", error);
+        if (active) setNotice("Unable to load the CIU logo. Check your internet connection and try again.");
       }
     }
     void loadBranding();
@@ -386,7 +391,21 @@ export default function App() {
         <ImageBackground source={loginBackground ? { uri: loginBackground } : undefined} imageStyle={styles.loginBackgroundImage} style={styles.loginWrap}>
         <KeyboardAvoidingView style={styles.loginInner} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={styles.loginBrand}>
-            {loginLogo ? <View style={styles.logo}><Image source={{ uri: loginLogo }} style={styles.logoImage} resizeMode="contain" /></View> : null}
+            <View style={styles.logo}>
+              {loginLogo ? (
+                <Image
+                  source={{ uri: loginLogo }}
+                  style={styles.logoImage}
+                  resizeMode="contain"
+                  onError={(event) => {
+                    console.warn("CIU logo image failed to render", event.nativeEvent.error);
+                    setNotice("The configured CIU logo could not be displayed. Please contact the CRM administrator.");
+                  }}
+                />
+              ) : (
+                <Text style={styles.logoFallback}>CIU</Text>
+              )}
+            </View>
             <Text style={styles.loginTitle}>CIU CRM</Text>
             <Text style={styles.loginSub}>Clarke International University</Text>
           </View>
@@ -529,6 +548,7 @@ const styles = StyleSheet.create({
   loginBackgroundImage: { opacity: 0.38 },
   loginBrand: { alignItems: "center", marginBottom: 26 },
   logoImage: { width: "100%", height: "100%" },
+  logoFallback: { color: GREEN_DARK, fontSize: 25, fontWeight: "900" },
   logo: { width: 96, height: 96, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", overflow: "hidden", marginBottom: 14, padding: 2 },
   loginTitle: { color: "#fff", fontWeight: "900", fontSize: 30 },
   loginSub: { color: "#d7f2e3", fontSize: 13, marginTop: 6 },
