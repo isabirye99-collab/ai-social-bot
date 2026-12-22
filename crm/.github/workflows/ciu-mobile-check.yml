@@ -1,0 +1,49 @@
+name: CIU CRM mobile validation
+
+on:
+  push:
+    branches:
+      - deploy/ciu-crm-updated
+    paths:
+      - "crm/mobile-app/**"
+      - "crm/public/manifest.webmanifest"
+      - "crm/public/sw.js"
+      - "crm/public/ciu-crm-app-icon.svg"
+      - "crm/components/MobileInstallPrompt.tsx"
+      - "crm/app/layout.tsx"
+      - ".github/workflows/ciu-mobile-check.yml"
+  pull_request:
+    paths:
+      - "crm/mobile-app/**"
+      - "crm/public/manifest.webmanifest"
+      - "crm/public/sw.js"
+      - "crm/components/MobileInstallPrompt.tsx"
+      - "crm/app/layout.tsx"
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crm/mobile-app
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crm/mobile-app/package.json
+      - name: Install dependencies
+        run: npm install
+      - name: Check Expo package compatibility
+        run: npx expo install --check
+      - name: Run Expo Doctor
+        run: npx expo-doctor
+      - name: Export Android and iOS bundles
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key
+        run: npx expo export --platform all
