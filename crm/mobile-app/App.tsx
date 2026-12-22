@@ -399,11 +399,17 @@ export default function App() {
                   resizeMode="contain"
                   onError={(event) => {
                     console.warn("CIU logo image failed to render", event.nativeEvent.error);
-                    setNotice("The configured CIU logo could not be displayed. Please contact the CRM administrator.");
+                    setNotice("Using the bundled CIU logo because the settings image could not be displayed.");
+                    setLoginLogo(null);
                   }}
                 />
               ) : (
-                <Text style={styles.logoFallback}>CIU</Text>
+                <Image
+                  source={require("./assets/ciu-logo.png")}
+                  style={styles.logoImage}
+                  resizeMode="contain"
+                  accessibilityLabel="Clarke International University logo"
+                />
               )}
             </View>
             <Text style={styles.loginTitle}>CIU CRM</Text>
