@@ -9,6 +9,7 @@ on:
       - "crm/mobile-app/app.json"
       - "crm/mobile-app/app.config.js"
       - "crm/mobile-app/assets/ciu-logo.png"
+      - "crm/mobile-app/scripts/prepare-assets.cjs"
       - ".github/workflows/ciu-mobile-build.yml"
   workflow_dispatch:
     inputs:

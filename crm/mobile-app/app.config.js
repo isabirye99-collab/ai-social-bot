@@ -1,9 +1,9 @@
 module.exports = ({ config }) => ({
   ...config,
-  icon: "./assets/ciu-logo.png",
+  icon: "./assets/ciu-logo-square.png",
   splash: {
     ...config.splash,
-    image: "./assets/ciu-logo.png",
+    image: "./assets/ciu-logo-square.png",
     resizeMode: "contain",
     backgroundColor: "#ffffff"
   },
@@ -11,7 +11,7 @@ module.exports = ({ config }) => ({
     ...config.android,
     adaptiveIcon: {
       ...config.android?.adaptiveIcon,
-      foregroundImage: "./assets/ciu-logo.png",
+      foregroundImage: "./assets/ciu-logo-square.png",
       backgroundColor: "#ffffff"
     }
   }
