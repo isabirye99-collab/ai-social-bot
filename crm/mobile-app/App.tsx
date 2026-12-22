@@ -276,6 +276,7 @@ export default function App() {
           <View style={styles.loginCard}>
             <Text style={styles.heading}>Welcome back</Text>
             <Text style={styles.muted}>Sign in with your existing CRM account.</Text>
+            {notice ? <Text style={styles.loginNotice}>{notice}</Text> : null}
             <Text style={styles.label}>Email address</Text>
             <TextInput autoCapitalize="none" keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} placeholder="name@ciu.ac.ug" style={styles.input} accessibilityLabel="Email address" />
             <Text style={styles.label}>Password</Text>
@@ -384,6 +385,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.55 },
   muted: { color: MUTED, fontSize: 13, lineHeight: 19 },
   smallNote: { color: MUTED, fontSize: 11, lineHeight: 16, marginTop: 8 },
+  loginNotice: { color: "#a42d2d", fontSize: 12, lineHeight: 17, backgroundColor: "#fff0f0", borderRadius: 9, padding: 10 },
   topbar: { backgroundColor: "#fff", paddingHorizontal: 18, paddingTop: 12, paddingBottom: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: 1, borderBottomColor: LINE },
   eyebrow: { color: GREEN, fontWeight: "800", fontSize: 9, letterSpacing: 1 },
   topTitle: { color: INK, fontWeight: "900", fontSize: 23, marginTop: 5 },
