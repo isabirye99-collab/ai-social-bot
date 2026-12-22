@@ -44,10 +44,10 @@ Before enabling this in production:
 4. Set the Expo project ID and configure `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the Expo EAS build environment. The URL and publishable key must match the existing CIU CRM Supabase project; never use a service-role key in the app.
 5. Test assignment notifications on real Android and iOS devices, including revoked permission, invalid token, and retry scenarios.
 
-The migration files and function are committed but have not been applied or deployed to the live Supabase project. No live database changes were made by adding these source files.
+The mobile push-token and notification-queue migrations and the notification Edge Function have been applied/deployed to the CIU CRM Supabase project. The EAS native app builds still require the Expo account token and iOS distribution credentials.
 
 ## Automated checks and builds
 
 - Repository workflow `.github/workflows/ciu-mobile-check.yml` validates the app and exports Android/iOS bundles on changes.
-- Manual workflow `.github/workflows/ciu-mobile-build.yml` uses an `EXPO_TOKEN` GitHub Actions secret and EAS Build. Configure the Supabase public environment values in the linked EAS project first.
+- Manual workflow `.github/workflows/ciu-mobile-build.yml` uses an `EXPO_TOKEN` GitHub Actions secret and EAS Build. The default preview profile builds installable test packages; iOS installation requires valid Apple provisioning. Production profile targets store distribution.
 - Store distribution requires the university's Google Play Console and Apple Developer accounts. An iOS App Store build requires Apple signing credentials; direct iPhone installation has additional provisioning requirements.
