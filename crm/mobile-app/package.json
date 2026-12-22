@@ -9,7 +9,13 @@
     "ios": "expo start --ios",
     "typecheck": "tsc --noEmit",
     "eas:build:android": "eas build --platform android",
-    "eas:build:ios": "eas build --platform ios"
+    "eas:build:ios": "eas build --platform ios",
+    "prepare:assets": "node scripts/prepare-assets.cjs",
+    "prestart": "npm run prepare:assets",
+    "preandroid": "npm run prepare:assets",
+    "preios": "npm run prepare:assets",
+    "preeas:build:android": "npm run prepare:assets",
+    "preeas:build:ios": "npm run prepare:assets"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
