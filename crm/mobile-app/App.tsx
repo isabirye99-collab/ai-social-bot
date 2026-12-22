@@ -133,16 +133,17 @@ export default function App() {
           return;
         }
         setSession(data.session);
-        await loadData(data.session.user.id);
       } else if (data.session) {
         setSession(data.session);
-        await loadData(data.session.user.id);
       }
       setBooting(false);
     }
     void start();
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
+    // Do not mirror INITIAL_SESSION into React state here: that would bypass
+    // the biometric gate on app launch. Startup explicitly unlocks the saved
+    // session above; this listener only clears a session after a real sign-out.
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") setSession(null);
     });
     return () => {
       active = false;
