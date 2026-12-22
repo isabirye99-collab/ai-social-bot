@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -10,12 +11,19 @@ type InstallPromptEvent = Event & {
 const DISMISSED_KEY = "ciu_crm_install_prompt_dismissed";
 
 export default function MobileInstallPrompt() {
+  const pathname = usePathname();
   const [promptEvent, setPromptEvent] = useState<InstallPromptEvent | null>(null);
   const [visible, setVisible] = useState(false);
   const [iosInstructions, setIosInstructions] = useState(false);
   const [standalone, setStandalone] = useState(false);
 
   useEffect(() => {
+    const isPublicRoute = pathname === "/login" || pathname === "/lead-capture" || pathname.startsWith("/lead-capture/") || pathname === "/walk-in-inquiry" || pathname.startsWith("/walk-in-inquiry/");
+    if (isPublicRoute) {
+      setVisible(false);
+      return;
+    }
+
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -59,7 +67,7 @@ export default function MobileInstallPrompt() {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onAppInstalled);
     };
-  }, []);
+  }, [pathname]);
 
   async function install() {
     if (!promptEvent) {
