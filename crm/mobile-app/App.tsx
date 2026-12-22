@@ -404,12 +404,7 @@ export default function App() {
                   }}
                 />
               ) : (
-                <Image
-                  source={require("./assets/ciu-logo.png")}
-                  style={styles.logoImage}
-                  resizeMode="contain"
-                  accessibilityLabel="Clarke International University logo"
-                />
+                <Text style={styles.logoFallback} accessibilityLabel="Clarke International University logo">CIU</Text>
               )}
             </View>
             <Text style={styles.loginTitle}>CIU CRM</Text>
