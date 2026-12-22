@@ -38,11 +38,10 @@ export default function Login() {
             if (active && parsed.bannerImageDataUrl) setBannerImage(parsed.bannerImageDataUrl);
           } catch { /* Ignore invalid cached branding preferences. */ }
         }
-        const { data, error } = await supabase
-          .from("crm_settings")
-          .select("logo_data_url, preferences")
-          .eq("id", 1)
-          .maybeSingle();
+        // The login page is public, so normal table reads can be blocked by
+        // crm_settings row-level security on a new phone/browser. Use a narrowly
+        // scoped RPC that returns only public branding fields.
+        const { data, error } = await supabase.rpc("get_public_crm_branding");
         if (error || !data || !active) return;
         const settings = data as SavedSettings;
         // Use the centrally configured CIU logo from Settings first, then the
