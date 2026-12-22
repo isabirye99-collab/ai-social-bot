@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Clarke International University CRM",
+  "short_name": "CIU CRM",
+  "description": "Secure mobile access to the Clarke International University CRM.",
+  "lang": "en-UG",
+  "start_url": "/dashboard?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f8f6",
+  "theme_color": "#08734f",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/ciu-crm-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
