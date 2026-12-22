@@ -19,6 +19,7 @@ import * as SecureStore from "expo-secure-store";
 import * as Notifications from "expo-notifications";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./src/lib/supabase";
+import { getEffectiveModules } from "../lib/permissions";
 import { registerForPushNotifications } from "./src/lib/notifications";
 
 type Tab = "Home" | "Leads" | "Tasks" | "Settings";
@@ -47,7 +48,7 @@ type Task = {
   priority: string | null;
   created_at: string;
 };
-type Profile = { full_name: string | null; role: string | null; is_active?: boolean | null; must_change_password?: boolean | null };
+type Profile = { full_name: string | null; role: string | null; is_active?: boolean | null; must_change_password?: boolean | null; module_permissions?: string[] | null };
 
 const GREEN = "#08734f";
 const GREEN_DARK = "#07543d";
@@ -76,7 +77,7 @@ export default function App() {
     setLoadingData(true);
     const profileResult = await supabase
       .from("profiles")
-      .select("full_name, role, is_active, must_change_password")
+      .select("full_name, role, is_active, must_change_password, module_permissions")
       .eq("id", userId)
       .maybeSingle();
     const loadedProfile = profileResult.data as Profile | null;
@@ -116,10 +117,26 @@ export default function App() {
       tasksQuery = tasksQuery.eq("assigned_to", userId);
     }
 
-    const [leadsResult, tasksResult] = await Promise.all([leadsQuery, tasksQuery]);
-    if (!leadsResult.error) setLeads((leadsResult.data || []) as Lead[]);
-    if (!tasksResult.error) setTasks((tasksResult.data || []) as Task[]);
-    if (profileResult.error || leadsResult.error || tasksResult.error) {
+    const modules = getEffectiveModules(loadedProfile.role, loadedProfile.module_permissions);
+    let dataError = false;
+
+    if (modules.includes("leads")) {
+      const leadsResult = await leadsQuery;
+      if (!leadsResult.error) setLeads((leadsResult.data || []) as Lead[]);
+      else dataError = true;
+    } else {
+      setLeads([]);
+    }
+
+    if (modules.includes("tasks")) {
+      const tasksResult = await tasksQuery;
+      if (!tasksResult.error) setTasks((tasksResult.data || []) as Task[]);
+      else dataError = true;
+    } else {
+      setTasks([]);
+    }
+
+    if (profileResult.error || dataError) {
       setNotice("Some CRM data could not load. Check your connection and your account's CRM permissions.");
     } else {
       setNotice("");
@@ -314,7 +331,12 @@ export default function App() {
         <View style={styles.avatar}><Text style={styles.avatarText}>{(profile.full_name || "CIU").split(" ").map(part => part[0]).slice(0,2).join("").toUpperCase()}</Text></View>
       </View>
       <View style={styles.tabs}>
-        {(["Home", "Leads", "Tasks", "Settings"] as Tab[]).map(item => (
+        {([
+          ...(getEffectiveModules(profile.role, profile.module_permissions).includes("dashboard") ? ["Home" as Tab] : []),
+          ...(getEffectiveModules(profile.role, profile.module_permissions).includes("leads") ? ["Leads" as Tab] : []),
+          ...(getEffectiveModules(profile.role, profile.module_permissions).includes("tasks") ? ["Tasks" as Tab] : []),
+          "Settings" as Tab,
+        ]).map(item => (
           <Pressable key={item} onPress={() => { setTab(item); setSearch(""); }} style={[styles.tab, tab === item && styles.tabActive]}>
             <Text style={[styles.tabText, tab === item && styles.tabTextActive]}>{item}</Text>
           </Pressable>
