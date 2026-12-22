@@ -97,9 +97,13 @@ export default function App() {
     let active = true;
     async function loadBranding() {
       try {
-        const { data } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
-        const preferences = data?.preferences as { bannerImageDataUrl?: string | null } | null;
-        if (active && preferences?.bannerImageDataUrl) setLoginBackground(preferences.bannerImageDataUrl);
+        // Public login must work on a fresh install without an authenticated
+        // session or previously cached browser settings.
+        const { data } = await supabase.rpc("get_public_crm_branding");
+        const settings = data as { preferences?: { bannerImageDataUrl?: string | null } } | null;
+        if (active && settings?.preferences?.bannerImageDataUrl) {
+          setLoginBackground(settings.preferences.bannerImageDataUrl);
+        }
       } catch {
         // Keep the branded green fallback when custom login artwork is unavailable.
       }
