@@ -39,6 +39,8 @@ jobs:
           cache-dependency-path: crm/mobile-app/package.json
       - name: Install dependencies
         run: npm install
+      - name: Prepare CIU seal PNG
+        run: npm run prepare:assets
       - name: Run Expo Doctor
         run: npx expo-doctor
       - name: Export Android and iOS bundles
