@@ -269,6 +269,12 @@ export default function App() {
     Alert.alert("Biometric unlock enabled", "Next time you open CIU CRM, verify with your device security.");
   }
 
+  async function disableBiometrics() {
+    await SecureStore.deleteItemAsync("ciu_biometric_enabled");
+    setBiometricEnabled(false);
+    Alert.alert("Biometric unlock disabled", "Your CRM session will no longer require fingerprint or Face ID on app launch.");
+  }
+
   async function enableNotifications() {
     if (!session) return;
     const result = await registerForPushNotifications(session.user.id);
@@ -417,7 +423,7 @@ export default function App() {
       {!loadingData && tab === "Settings" ? (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.panel}><Text style={styles.panelTitle}>Account</Text><Text style={styles.accountName}>{profile.full_name || session.user.email}</Text><Text style={styles.muted}>{profile.role || "CRM user"}</Text><Text style={styles.smallNote}>Signed in as {session.user.email}</Text></View>
-          <View style={styles.panel}><Text style={styles.panelTitle}>Device security</Text><Text style={styles.muted}>Use the phone's fingerprint reader or Face ID to unlock this saved session.</Text><Pressable style={styles.primaryButton} onPress={enableBiometrics}><Text style={styles.primaryButtonText}>{biometricEnabled ? "Verify biometric settings" : "Enable fingerprint / Face ID"}</Text></Pressable>{biometricEnabled ? <Text style={styles.successText}>Biometric unlock is enabled on this device.</Text> : null}</View>
+          <View style={styles.panel}><Text style={styles.panelTitle}>Device security</Text><Text style={styles.muted}>Use the phone's fingerprint reader or Face ID to unlock this saved session.</Text>{!biometricEnabled ? <Pressable style={styles.primaryButton} onPress={enableBiometrics}><Text style={styles.primaryButtonText}>Enable fingerprint / Face ID</Text></Pressable> : <><Text style={styles.successText}>Biometric unlock is enabled on this device.</Text><Pressable style={styles.secondaryButton} onPress={disableBiometrics}><Text style={styles.secondaryButtonText}>Disable biometric unlock</Text></Pressable></>}</View>
           <View style={styles.panel}><Text style={styles.panelTitle}>Notifications</Text><Text style={styles.muted}>Allow CIU CRM to send task and recruitment alerts to this device.</Text><Pressable style={styles.primaryButton} onPress={enableNotifications}><Text style={styles.primaryButtonText}>Enable push notifications</Text></Pressable></View>
           <Pressable style={styles.signOutButton} onPress={signOut}><Text style={styles.signOutText}>Sign out</Text></Pressable>
         </ScrollView>
@@ -517,6 +523,8 @@ const styles = StyleSheet.create({
   noticeText: { color: "#72570a", fontSize: 12 },
   accountName: { color: INK, fontSize: 18, fontWeight: "800" },
   successText: { color: GREEN, fontSize: 12, fontWeight: "700", marginTop: 7 },
+  secondaryButton: { minHeight: 44, borderRadius: 11, borderWidth: 1, borderColor: LINE, alignItems: "center", justifyContent: "center", backgroundColor: "#fff", paddingHorizontal: 12, marginTop: 8 },
+  secondaryButtonText: { color: GREEN_DARK, fontWeight: "800", fontSize: 12 },
   signOutButton: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: "#d9b7b7", alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
   signOutText: { color: "#a42d2d", fontWeight: "800" },
   refreshButton: { borderWidth: 1, borderColor: LINE, backgroundColor: "#fff", minHeight: 46, borderRadius: 12, alignItems: "center", justifyContent: "center" },
