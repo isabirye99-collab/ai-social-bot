@@ -52,7 +52,7 @@ jobs:
       - name: Link or create the Expo project
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx eas-cli@latest init --non-interactive
+        run: npx eas-cli@latest init --force --non-interactive
       - name: Check project configuration
         run: |
           node -e 'const p=require("./app.json"); if(!p.expo.extra?.eas?.projectId) { console.error("EAS project ID was not written by eas init"); process.exit(1); }'
