@@ -4,6 +4,7 @@ import {
   Alert,
   FlatList,
   KeyboardAvoidingView,
+  ImageBackground,
   Platform,
   Pressable,
   SafeAreaView,
@@ -17,9 +18,10 @@ import {
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 import * as Notifications from "expo-notifications";
+import { SvgXml } from "react-native-svg";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./src/lib/supabase";
-import { getEffectiveModules } from "../lib/permissions";
+import { getEffectiveModules } from "./src/lib/permissions";
 import { registerForPushNotifications, unregisterForPushNotifications } from "./src/lib/notifications";
 
 type Tab = "Home" | "Leads" | "Tasks" | "Calls" | "WhatsApp" | "Settings";
@@ -69,6 +71,9 @@ const INK = "#172b22";
 const MUTED = "#687970";
 const LINE = "#e2eae5";
 
+// Bundled vector fallback so the university seal renders correctly on native devices.
+const CIU_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800"><circle cx="400" cy="400" r="350" fill="#075f52"/><circle cx="400" cy="400" r="245" fill="#b8d0c8" stroke="#fff" stroke-width="16"/><path d="M400 237 L535 280 Q555 295 537 312 Q516 328 537 354 L525 401 Q498 510 400 583 Q302 510 275 401 L263 354 Q284 328 263 312 Q245 295 265 280 Z" fill="#075f52" stroke="#fff" stroke-width="10"/><text x="400" y="360" fill="#fff" font-family="Arial,sans-serif" font-size="91" font-weight="800" text-anchor="middle">CIU</text><path d="M398 462 C382 506 336 539 357 576 C371 600 392 612 400 621 C389 589 419 557 420 527 C421 500 410 478 398 462Z" fill="#8dc63f"/><path d="M425 515 C448 547 429 575 410 596 C404 577 416 557 425 515Z" fill="#8dc63f"/><path d="M424 523 C428 555 408 576 399 597 C394 572 414 550 424 523Z" fill="#fff"/><text x="400" y="710" fill="#fff" font-family="Arial,sans-serif" font-size="34" font-weight="800" text-anchor="middle">LEAD · INNOVATE · TRANSFORM</text></svg>`;
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [booting, setBooting] = useState(true);
@@ -86,6 +91,22 @@ export default function App() {
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notice, setNotice] = useState("");
+  const [loginBackground, setLoginBackground] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function loadBranding() {
+      try {
+        const { data } = await supabase.from("crm_settings").select("preferences").eq("id", 1).maybeSingle();
+        const preferences = data?.preferences as { bannerImageDataUrl?: string | null } | null;
+        if (active && preferences?.bannerImageDataUrl) setLoginBackground(preferences.bannerImageDataUrl);
+      } catch {
+        // Keep the branded green fallback when custom login artwork is unavailable.
+      }
+    }
+    void loadBranding();
+    return () => { active = false; };
+  }, []);
 
   const loadData = useCallback(async (userId: string) => {
     setLoadingData(true);
@@ -255,6 +276,14 @@ export default function App() {
     }
     setSession(data.session);
     setPassword("");
+    Alert.alert(
+      "Secure your CIU CRM",
+      "Would you like to enable fingerprint or Face ID for quicker, secure access next time?",
+      [
+        { text: "Not now", style: "cancel" },
+        { text: "Enable biometrics", onPress: () => { void enableBiometrics(); } },
+      ]
+    );
   }
 
   async function enableBiometrics() {
@@ -351,9 +380,10 @@ export default function App() {
     return (
       <SafeAreaView style={styles.screen}>
         <StatusBar barStyle="light-content" />
-        <KeyboardAvoidingView style={styles.loginWrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ImageBackground source={loginBackground ? { uri: loginBackground } : undefined} imageStyle={styles.loginBackgroundImage} style={styles.loginWrap}>
+        <KeyboardAvoidingView style={styles.loginInner} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={styles.loginBrand}>
-            <View style={styles.logo}><Text style={styles.logoText}>CIU</Text></View>
+            <View style={styles.logo}><SvgXml xml={CIU_LOGO} width="100%" height="100%" /></View>
             <Text style={styles.loginTitle}>CIU CRM</Text>
             <Text style={styles.loginSub}>Clarke International University</Text>
           </View>
@@ -371,6 +401,7 @@ export default function App() {
             <Text style={styles.smallNote}>Your existing CIU CRM access rules apply. Contact your CRM administrator if you cannot sign in.</Text>
           </View>
         </KeyboardAvoidingView>
+        </ImageBackground>
       </SafeAreaView>
     );
   }
@@ -491,9 +522,10 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#f5f8f6", gap: 12 },
   centerContent: { padding: 28, alignItems: "center", gap: 12 },
   loginWrap: { flex: 1, justifyContent: "center", padding: 22, backgroundColor: GREEN_DARK },
+  loginInner: { flex: 1, justifyContent: "center" },
+  loginBackgroundImage: { opacity: 0.38 },
   loginBrand: { alignItems: "center", marginBottom: 26 },
-  logo: { width: 76, height: 76, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", marginBottom: 14 },
-  logoText: { color: GREEN, fontWeight: "900", fontSize: 24, letterSpacing: -1 },
+  logo: { width: 96, height: 96, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", overflow: "hidden", marginBottom: 14, padding: 2 },
   loginTitle: { color: "#fff", fontWeight: "900", fontSize: 30 },
   loginSub: { color: "#d7f2e3", fontSize: 13, marginTop: 6 },
   loginCard: { backgroundColor: "#fff", padding: 22, borderRadius: 22, gap: 11 },
