@@ -1,0 +1,55 @@
+name: Build CIU CRM for Android and iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        required: true
+        type: choice
+        options:
+          - all
+          - android
+          - ios
+        default: all
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crm/mobile-app
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crm/mobile-app/package.json
+      - name: Install dependencies
+        run: npm install
+      - name: Expo Doctor
+        run: npx expo-doctor
+      - name: Authenticate with Expo
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Add EXPO_TOKEN as a repository Actions secret before running this workflow."
+            exit 1
+          fi
+          npx eas-cli@latest whoami
+      - name: Link or create the Expo project
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx eas-cli@latest init --non-interactive
+      - name: Check project configuration
+        run: |
+          node -e 'const p=require("./app.json"); if(!p.expo.extra?.eas?.projectId) { console.error("EAS project ID was not written by eas init"); process.exit(1); }'
+          echo "Configure EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in the linked Expo project's EAS environment before releasing."
+      - name: Build selected platform(s)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx eas-cli@latest build --platform "${{ inputs.platform }}" --profile production --non-interactive
