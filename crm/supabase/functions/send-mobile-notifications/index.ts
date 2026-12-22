@@ -29,11 +29,8 @@ Deno.serve(async (request: Request) => {
     return json({ error: "POST required" }, 405);
   }
 
-  const expectedSecret = Deno.env.get("MOBILE_PUSH_CRON_SECRET");
-  const providedSecret = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!expectedSecret || !providedSecret || providedSecret !== expectedSecret) {
-    return json({ error: "Unauthorized" }, 401);
-  }
+  const providedSecret = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  if (!providedSecret) return json({ error: "Unauthorized" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -44,6 +41,15 @@ Deno.serve(async (request: Request) => {
   const supabase = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  // The high-entropy scheduler secret lives only in Supabase Vault.
+  const { data: secretIsValid, error: secretError } = await supabase.rpc(
+    "verify_mobile_push_cron_secret",
+    { p_secret: providedSecret },
+  );
+  if (secretError || secretIsValid !== true) {
+    return json({ error: "Unauthorized" }, 401);
+  }
 
   const { data: queue, error: claimError } = await supabase.rpc(
     "claim_mobile_notification_batch",
