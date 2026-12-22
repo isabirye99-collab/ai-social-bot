@@ -22,8 +22,8 @@
         "POST_NOTIFICATIONS"
       ],
       "adaptiveIcon": {
-        "foregroundImage": "./assets/ciu-seal.png",
-        "backgroundColor": "#07543d"
+        "foregroundImage": "./assets/ciu-logo.png",
+        "backgroundColor": "#ffffff"
       }
     },
     "plugins": [
@@ -45,11 +45,11 @@
     "extra": {
       "eas": {}
     },
-    "icon": "./assets/ciu-seal.png",
+    "icon": "./assets/ciu-logo.png",
     "splash": {
-      "image": "./assets/ciu-seal.png",
+      "image": "./assets/ciu-logo.png",
       "resizeMode": "contain",
-      "backgroundColor": "#07543d"
+      "backgroundColor": "#ffffff"
     }
   }
 }
