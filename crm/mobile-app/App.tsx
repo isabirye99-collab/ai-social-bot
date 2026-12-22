@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
-import { Session } from "@supabase/supabase-js";
+import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./src/lib/supabase";
 import { registerForPushNotifications } from "./src/lib/notifications";
 
@@ -46,7 +46,7 @@ type Task = {
   priority: string | null;
   created_at: string;
 };
-type Profile = { full_name: string | null; role: string | null };
+type Profile = { full_name: string | null; role: string | null; is_active?: boolean | null; must_change_password?: boolean | null };
 
 const GREEN = "#08734f";
 const GREEN_DARK = "#07543d";
@@ -73,8 +73,29 @@ export default function App() {
 
   const loadData = useCallback(async (userId: string) => {
     setLoadingData(true);
-    const profileResult = await supabase.from("profiles").select("full_name, role").eq("id", userId).maybeSingle();
-    const loadedProfile = (profileResult.data || { full_name: null, role: null }) as Profile;
+    const profileResult = await supabase
+      .from("profiles")
+      .select("full_name, role, is_active, must_change_password")
+      .eq("id", userId)
+      .maybeSingle();
+    const loadedProfile = profileResult.data as Profile | null;
+
+    if (
+      profileResult.error ||
+      !loadedProfile ||
+      loadedProfile.is_active !== true ||
+      loadedProfile.must_change_password === true
+    ) {
+      setLoadingData(false);
+      setNotice(
+        loadedProfile?.must_change_password
+          ? "Please sign in to the CIU CRM website and complete your required password change before using the mobile app."
+          : "This CRM account is unavailable. Contact your CRM administrator."
+      );
+      await supabase.auth.signOut();
+      return;
+    }
+
     setProfile(loadedProfile);
 
     let leadsQuery = supabase
