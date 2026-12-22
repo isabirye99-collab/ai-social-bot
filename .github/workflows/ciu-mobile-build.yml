@@ -56,7 +56,7 @@ jobs:
       - name: Check project configuration
         run: |
           node -e 'const p=require("./app.json"); if(!p.expo.extra?.eas?.projectId) { console.error("EAS project ID was not written by eas init"); process.exit(1); }'
-          echo "Configure EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in the linked Expo project's EAS environment before releasing."
+          echo "The app uses the existing CIU CRM Supabase project public client configuration."
       - name: Build selected platform(s)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
