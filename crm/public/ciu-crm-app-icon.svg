@@ -1,6 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#07543d"/>
-  <circle cx="256" cy="224" r="124" fill="#ffffff"/>
-  <path d="M310 176c-17-17-35-25-57-25-45 0-77 33-77 78s32 78 77 78c22 0 42-8 58-25l-30-30c-7 8-16 12-27 12-20 0-34-15-34-35s14-35 34-35c11 0 20 4 27 12z" fill="#08734f"/>
-  <text x="256" y="414" text-anchor="middle" font-family="Arial,sans-serif" font-size="54" font-weight="800" fill="#ffffff">CIU CRM</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Clarke International University CRM">
+  <rect width="512" height="512" rx="96" fill="#07543d"/>
+  <circle cx="256" cy="205" r="148" fill="#ffffff"/>
+  <circle cx="256" cy="205" r="132" fill="#075f52"/>
+  <circle cx="256" cy="205" r="98" fill="#b8d0c8" stroke="#ffffff" stroke-width="6"/>
+  <path d="M256 131 L302 146 Q311 151 305 159 Q298 166 305 175 L301 193 Q289 232 256 257 Q223 232 211 193 L207 175 Q214 166 207 159 Q201 151 210 146 Z" fill="#075f52" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+  <text x="256" y="181" fill="#ffffff" font-family="Arial,sans-serif" font-size="31" font-weight="800" text-anchor="middle">CIU</text>
+  <path d="M255 193 C245 212 232 224 240 239 C245 247 253 252 256 256 C253 242 265 228 263 215 C263 206 259 198 255 193Z" fill="#8dc63f"/>
+  <path d="M265 213 C276 225 268 239 260 247 C258 237 263 228 265 213Z" fill="#ffffff"/>
+  <text x="256" y="393" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="800" fill="#ffffff">CIU CRM</text>
 </svg>
