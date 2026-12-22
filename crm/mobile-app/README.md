@@ -35,7 +35,7 @@ The app is a first implementation and still needs a build/test cycle against CIU
 
 ## Push delivery backend
 
-The mobile push pipeline uses additive migrations `../supabase/migrations/202612220002_mobile_notification_queue.sql` and `../supabase/migrations/202612220003_mobile_notification_dispatch.sql`, plus Edge Function `../supabase/functions/send-mobile-notifications/index.ts`. Assignments to a lead or task enqueue a generic alert and dispatch it through Supabase `pg_net`. The function validates a Vault-held secret, claims queued items, looks up the assignee's registered Expo tokens, sends Expo push messages, and retries transient failures. The function was invoked from the database and returned HTTP 200 with an empty queue.
+The mobile push pipeline uses additive migrations `../supabase/migrations/202612220001_mobile_push_tokens.sql`, `../supabase/migrations/202612220002_mobile_notification_queue.sql`, `../supabase/migrations/202612220003_mobile_notification_dispatch.sql`, and `../supabase/migrations/202612220004_mobile_notification_recovery.sql`, plus Edge Function `../supabase/functions/send-mobile-notifications/index.ts`. Assignments to a lead or task enqueue a generic alert and dispatch it through Supabase `pg_net`. The function validates a Vault-held secret, claims queued items, looks up the assignee's registered Expo tokens, sends Expo push messages, and retries transient failures. The function was invoked from the database and returned HTTP 200 with an empty queue.
 
 Production setup status:
 1. The additive migrations and Edge Function are deployed to the CIU CRM Supabase project.
