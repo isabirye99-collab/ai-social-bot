@@ -155,18 +155,20 @@ Deno.serve(async (request: Request) => {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown push service error";
-      for (const item of items) {
-        if (item.attempts < 5) {
+      const affectedQueueIds = [...new Set(chunk.map((message) => message._queueId))];
+      for (const id of affectedQueueIds) {
+        const item = items.find((candidate) => candidate.id === id);
+        if (item && item.attempts < 5) {
           await supabase.from("mobile_notification_queue")
             .update({ status: "queued", last_error: message, available_at: new Date(Date.now() + item.attempts * 60_000).toISOString() })
-            .eq("id", item.id);
+            .eq("id", id);
         } else {
           await supabase.from("mobile_notification_queue")
             .update({ status: "failed", last_error: message })
-            .eq("id", item.id);
+            .eq("id", id);
         }
       }
-      failed += chunk.length;
+      failed += affectedQueueIds.length;
     }
   }
 
