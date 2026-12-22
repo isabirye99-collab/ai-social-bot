@@ -1,18 +1,18 @@
 module.exports = ({ config }) => ({
   ...config,
-  icon: "./assets/ciu-seal.png",
+  icon: "./assets/ciu-logo.png",
   splash: {
     ...config.splash,
-    image: "./assets/ciu-seal.png",
+    image: "./assets/ciu-logo.png",
     resizeMode: "contain",
-    backgroundColor: "#07543d"
+    backgroundColor: "#ffffff"
   },
   android: {
     ...config.android,
     adaptiveIcon: {
       ...config.android?.adaptiveIcon,
-      foregroundImage: "./assets/ciu-seal.png",
-      backgroundColor: "#07543d"
+      foregroundImage: "./assets/ciu-logo.png",
+      backgroundColor: "#ffffff"
     }
   }
 });
