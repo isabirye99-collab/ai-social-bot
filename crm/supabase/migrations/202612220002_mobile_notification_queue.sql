@@ -1,3 +1,7 @@
+-- Enable the Supabase-supported scheduler and outbound HTTP extension for push dispatch.
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
 -- CIU CRM mobile notification queue and assignment triggers.
 -- Additive only. This migration has not been applied to the live database.
 
