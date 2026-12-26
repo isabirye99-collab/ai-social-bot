@@ -16,22 +16,22 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [loading, setLoading] = useState(false);
-  const [logo, setLogo] = useState("/ciu-seal-color.svg");
-  const [crmName, setCrmName] = useState("CIU Business CRM");
-  const [primaryColor, setPrimaryColor] = useState("#00695c");
+  const [logo, setLogo] = useState("/johden-logo.svg");
+  const [crmName, setCrmName] = useState("Johden Business CRM");
+  const [primaryColor, setPrimaryColor] = useState("#D7192D");
   const [bannerImage, setBannerImage] = useState("");
 
   useEffect(() => {
     let active = true;
     async function loadBranding() {
       try {
-        const localName = window.localStorage.getItem("ciu_crm_name");
-        const localLogo = window.localStorage.getItem("ciu_crm_logo");
+        const localName = window.localStorage.getItem("johden_crm_name");
+        const localLogo = window.localStorage.getItem("johden_crm_logo");
         if (active && localName?.trim()) setCrmName(localName.trim());
         if (active && localLogo?.trim()) setLogo(localLogo);
         // Read the Settings cache first so the campus photo appears even if the
         // database request is delayed or temporarily unavailable.
-        const cachedPreferences = window.localStorage.getItem("ciu_crm_preferences");
+        const cachedPreferences = window.localStorage.getItem("johden_crm_preferences");
         if (cachedPreferences) {
           try {
             const parsed = JSON.parse(cachedPreferences) as { bannerImageDataUrl?: string };
@@ -44,16 +44,16 @@ export default function Login() {
         const { data, error } = await supabase.rpc("get_public_crm_branding");
         if (error || !data || !active) return;
         const settings = data as SavedSettings;
-        // Use the centrally configured CIU logo from Settings first, then the
+        // Use the centrally configured Johden logo from Settings first, then the
         // locally cached copy, and only then the bundled fallback seal.
         if (settings.logo_data_url?.trim()) {
           setLogo(settings.logo_data_url);
-          window.localStorage.setItem("ciu_crm_logo", settings.logo_data_url);
+          window.localStorage.setItem("johden_crm_logo", settings.logo_data_url);
         }
         if (settings.preferences?.crmName?.trim()) {
           const name = settings.preferences.crmName.trim();
           setCrmName(name);
-          window.localStorage.setItem("ciu_crm_name", name);
+          window.localStorage.setItem("johden_crm_name", name);
         }
         if (settings.preferences?.primaryColor) {
           setPrimaryColor(settings.preferences.primaryColor);
@@ -84,7 +84,7 @@ export default function Login() {
   }
 
   return (
-    <main className="ciu-login-page" style={{ "--login-green": primaryColor, backgroundImage: bannerImage ? `linear-gradient(rgba(0, 76, 57, .72), rgba(0, 76, 57, .78)), url("${bannerImage}")` : "linear-gradient(135deg, #075442, #0c7962)" } as React.CSSProperties}>
+    <main className="ciu-login-page" style={{ "--login-green": primaryColor, backgroundImage: bannerImage ? `linear-gradient(rgba(40, 40, 42, .72), rgba(40, 40, 42, .78)), url("${bannerImage}")` : "linear-gradient(135deg, #28282A, #D7192D)" } as React.CSSProperties}>
       <style jsx>{`
         .ciu-login-page {
           min-height: 100vh;
@@ -92,7 +92,7 @@ export default function Login() {
           place-items: center;
           padding: clamp(18px, 4vh, 42px) 18px;
           box-sizing: border-box;
-          background-color: #075442;
+          background-color: #28282A;
           background-size: cover;
           background-position: center;
           background-repeat: no-repeat;
@@ -257,33 +257,33 @@ export default function Login() {
         }
       `}</style>
 
-      <section className="ciu-login-brand-panel" aria-label="Clarke International University">
+      <section className="ciu-login-brand-panel" aria-label="Johden Business Consultancy Services">
         <div className="ciu-login-brand-top">
           <div className="ciu-login-logo">
-            {logo ? <img src={logo} alt="Clarke International University logo" /> : "CIU"}
+            {logo ? <img src={logo} alt="Johden Business Consultancy Services logo" /> : "Johden"}
           </div>
-          <div className="ciu-login-university">Clarke International University<span>Business & Admissions CRM</span></div>
+          <div className="ciu-login-university">Johden Business Consultancy Services<span>Customer & Business CRM</span></div>
         </div>
         <div className="ciu-login-brand-content">
           <div className="ciu-login-eyebrow">One connected workspace</div>
           <h1>Great work starts with <em>the right connection.</em></h1>
-          <p>Manage leads, admissions, follow-ups and relationships across CIU from one secure workspace.</p>
+          <p>Manage customers, leads, follow-ups and business relationships in one secure workspace.</p>
           <div className="ciu-login-points">
             <span>Lead management</span>
             <span>Admissions follow-up</span>
             <span>Team collaboration</span>
           </div>
         </div>
-        <div className="ciu-login-brand-footer">Clarke International University · Secure staff access</div>
+        <div className="ciu-login-brand-footer">Johden Business Consultancy Services · Secure staff access</div>
       </section>
 
       <section className="ciu-login-form-side">
         <div className="ciu-login-form-wrap">
           <div className="ciu-login-mobile-brand">
             <div className="ciu-login-logo">
-              {logo ? <img src={logo} alt="Clarke International University logo" /> : "CIU"}
+              {logo ? <img src={logo} alt="Johden Business Consultancy Services logo" /> : "Johden"}
             </div>
-            <div className="ciu-login-university">Clarke International University<span>Business & Admissions CRM</span></div>
+            <div className="ciu-login-university">Johden Business Consultancy Services<span>Customer & Business CRM</span></div>
           </div>
           <div className="ciu-login-heading">
             <div className="overline">Staff portal</div>
@@ -312,7 +312,7 @@ export default function Login() {
 
           <div className="ciu-login-security">Your account is protected by secure sign-in</div>
           <div className="ciu-login-divider" />
-          <div className="ciu-login-bottom">Need access? Contact your CRM administrator.<br />© {new Date().getFullYear()} Clarke International University</div>
+          <div className="ciu-login-bottom">Need access? Contact your CRM administrator.<br />© {new Date().getFullYear()} Johden Business Consultancy Services</div>
         </div>
       </section>
     </main>
