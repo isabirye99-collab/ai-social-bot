@@ -43,16 +43,16 @@ const nav: NavItem[] = [
   { label: "Settings", href: "/settings", module: "settings" },
 ];
 
-const LOGO_KEY = "ciu_crm_logo";
-const PREFERENCES_KEY = "ciu_crm_preferences";
+const LOGO_KEY = "johden_crm_logo";
+const PREFERENCES_KEY = "johden_crm_preferences";
 const DEFAULT_BRANDING: Required<BrandingPreferences> = {
-  crmName: "CIU Business CRM",
-  organizationName: "Clarke International University",
-  tagline: "Lead Â· Innovate Â· Transform",
+  crmName: "Johden Business CRM",
+  organizationName: "Johden Business Consultancy Services",
+  tagline: "Customer Growth · Business Control",
   navigationOrientation: "vertical",
-  primaryColor: "#00695c",
-  secondaryColor: "#8bc63f",
-  accentColor: "#36a6c5",
+  primaryColor: "#D7192D",
+  secondaryColor: "#F58220",
+  accentColor: "#F58220",
   bannerImageDataUrl: "",
 };
 
@@ -70,7 +70,7 @@ export default function CRMLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const [logo, setLogo] = useState("/ciu-seal-color.svg");
+  const [logo, setLogo] = useState("/johden-logo.svg");
   const [bannerImage, setBannerImage] = useState("");
   const [branding, setBranding] = useState<Required<BrandingPreferences>>(DEFAULT_BRANDING);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -242,10 +242,10 @@ export default function CRMLayout({
           minHeight: "100vh",
           display: "grid",
           placeItems: "center",
-          backgroundColor: "#075442",
+          backgroundColor: "#28282A",
           backgroundImage: bannerImage
             ? `linear-gradient(rgba(0, 76, 57, 0.58), rgba(0, 76, 57, 0.58)), url("${bannerImage}")`
-            : "linear-gradient(135deg, #075442, #087b68)",
+            : "linear-gradient(135deg, #28282A, #D7192D)",
           backgroundSize: "cover",
           backgroundPosition: "center",
           color: "#ffffff",
@@ -261,9 +261,9 @@ export default function CRMLayout({
 
   if (isPublicFormRoute) {
     return (
-      <div style={{ minHeight: "100vh", background: "#f5f8f6" }}>
+      <div style={{ minHeight: "100vh", background: "#F7F6F6" }}>
         <header
-          aria-label="Clarke International University"
+          aria-label="Johden Business Consultancy Services"
           style={{
             minHeight: 112,
             display: "flex",
@@ -275,7 +275,7 @@ export default function CRMLayout({
           }}
         >
           <img
-            src={logo || "/ciu-seal-color.svg"}
+            src={logo || "/johden-logo.svg"}
             alt="Clarke International University logo"
             style={{ display: "block", width: 82, height: 82, objectFit: "contain" }}
           />
@@ -317,7 +317,7 @@ export default function CRMLayout({
       </div>
       <div className="min-w-0">
         <div className="truncate text-base font-bold" style={{ color: "#173b2b" }}>{branding.crmName}</div>
-        <div className="truncate text-xs font-medium" style={{ color: "#6b7f74" }}>
+        <div className="truncate text-xs font-medium" style={{ color: "#6D6568" }}>
           {branding.tagline}
         </div>
       </div>
@@ -338,10 +338,10 @@ export default function CRMLayout({
           onClick={() => setMobileOpen(false)}
           className={`${horizontal
             ? "shrink-0 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-semibold transition-all"
-            : "flex items-center rounded-xl px-4 py-3 text-sm font-semibold transition-all"} ${isActive(item.href) ? "text-[#123f35]" : horizontal ? "text-slate-600 hover:text-emerald-900 hover:bg-emerald-50"  : "text-[#29483a] hover:text-[#075442] hover:bg-[#edf6ef]"}`}
+            : "flex items-center rounded-xl px-4 py-3 text-sm font-semibold transition-all"} ${isActive(item.href) ? "text-[#28282A]" : horizontal ? "text-slate-600 hover:text-emerald-900 hover:bg-emerald-50"  : "text-[#383336] hover:text-[#28282A] hover:bg-[#FFF1F2]"}`}
           style={{
-            background: isActive(item.href) ? "#e8f6d8" : "transparent",
-            boxShadow: isActive(item.href) && !horizontal ? "inset 4px 0 0 #65a30d" : "none",
+            background: isActive(item.href) ? "#FCE8EA" : "transparent",
+            boxShadow: isActive(item.href) && !horizontal ? "inset 4px 0 0 #D7192D" : "none",
           }}
         >
           {item.label}
@@ -352,7 +352,7 @@ export default function CRMLayout({
               href="/partnerships/mous"
               onClick={() => setMobileOpen(false)}
               className={horizontal ? "shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold" : "block rounded-lg px-3 py-2 text-sm font-bold"}
-              style={{ color: isActive("/partnerships/mous") ? "#075442" : "#29483a", background: isActive("/partnerships/mous") ? "#e8f6d8" : "transparent" }}
+              style={{ color: isActive("/partnerships/mous") ? "#28282A" : "#383336", background: isActive("/partnerships/mous") ? "#FCE8EA" : "transparent" }}
             >
               MOU
             </Link>
@@ -372,8 +372,8 @@ export default function CRMLayout({
                     ? "shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors"
                     : "block rounded-lg px-3 py-2 text-sm font-medium transition-colors"}
                   style={{
-                    color: (subItem.href === "/partnerships/mous" ? pathname === subItem.href : isActive(subItem.href)) ? "#075442" : "#5b7065",
-                    background: (subItem.href === "/partnerships/mous" ? pathname === subItem.href : isActive(subItem.href)) ? "#e8f6d8" : "transparent",
+                    color: (subItem.href === "/partnerships/mous" ? pathname === subItem.href : isActive(subItem.href)) ? "#28282A" : "#6D6568",
+                    background: (subItem.href === "/partnerships/mous" ? pathname === subItem.href : isActive(subItem.href)) ? "#FCE8EA" : "transparent",
                   }}
                 >
                   {subItem.label}
@@ -472,7 +472,7 @@ export default function CRMLayout({
                 return;
               }
               window.location.replace("/login");
-            }} className="w-full rounded-lg border border-[#d4e5d9] bg-white px-3 py-2.5 text-sm font-bold text-[#075442] transition-colors hover:bg-[#edf6ef]">
+            }} className="w-full rounded-lg border border-[#d4e5d9] bg-white px-3 py-2.5 text-sm font-bold text-[#28282A] transition-colors hover:bg-[#FFF1F2]">
               Sign out
             </button>
           </div>
@@ -494,7 +494,7 @@ export default function CRMLayout({
           style={!["/alumni", "/login"].some((route) => pathname === route || pathname.startsWith(route + "/")) ? ({
             ["--ciu-shared-banner-image" as string]: bannerImage
               ? `linear-gradient(90deg, rgba(0,83,59,.90) 0%, rgba(0,95,68,.70) 54%, rgba(0,95,68,.25) 100%), url("${bannerImage}")`
-              : "linear-gradient(110deg, #00543d 0%, #00695c 60%, #4d8b70 100%)",
+              : "linear-gradient(110deg, #00543d 0%, #D7192D 60%, #4d8b70 100%)",
           } as React.CSSProperties) : undefined}
         >
           {children}
@@ -513,7 +513,7 @@ export default function CRMLayout({
               href={item.href}
               onClick={() => setMobileOpen(false)}
               aria-current={isActive(item.href) ? "page" : undefined}
-              className={`flex min-h-14 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-3 py-3 text-xs font-semibold transition-colors ${isActive(item.href) ? "bg-[#e8f6d8] text-[#075442]" : "text-slate-500 hover:bg-emerald-50 hover:text-emerald-800"}`}
+              className={`flex min-h-14 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-3 py-3 text-xs font-semibold transition-colors ${isActive(item.href) ? "bg-[#FCE8EA] text-[#28282A]" : "text-slate-500 hover:bg-emerald-50 hover:text-emerald-800"}`}
             >
               <span>{item.label}</span>
             </Link>
